@@ -1044,7 +1044,7 @@ export const adventureNodes: AdventureNode[] = [
     scene: "cave",
     element: "water",
     encounterId: "sky-manta",
-    difficulty: 0.84,
+    difficulty: 1.4,
     reward: { gold: 24, xp: 18, evolution: 8 }
   },
   {

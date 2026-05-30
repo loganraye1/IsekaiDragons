@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { getXpToLevel } from "../game";
+import { getEffectiveEnergy, getXpToLevel } from "../game";
 import type { GameState } from "../types";
 
 function Resource({ label, value }: { label: string; value: number | string }) {
@@ -15,9 +15,12 @@ export default function ResourceBar({ state }: { state: GameState }) {
   const runLevel = state.runLevel?.level ?? 1;
   const runXp = state.runLevel?.xp ?? 0;
   const xpNeeded = getXpToLevel(runLevel);
+  const energy = getEffectiveEnergy(state);
+  const energyMax = state.energyMax ?? 25;
   return (
     <View style={styles.resourceBar}>
       <Resource label="Gold" value={state.player.gold} />
+      <Resource label="Energy" value={`${energy}/${energyMax}`} />
       <Resource label="Run Lv" value={runLevel} />
       <Resource label="Run XP" value={`${runXp}/${xpNeeded}`} />
     </View>

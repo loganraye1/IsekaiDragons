@@ -63,6 +63,50 @@ const defaultSettings: GameSettings = {
   numberFormat: "compact"
 };
 
+const ENERGY_MAX = 25;
+export const ENERGY_RUN_COST = 5;
+const ENERGY_REGEN_MS = 360_000; // +1 per 6 min
+const ENERGY_DAILY_REFILL = 25;
+
+export function getEnergyRegenMinutesLeft(state: GameState, now = Date.now()): number {
+  const elapsed = Math.max(0, now - (state.lastEnergyAt ?? now));
+  const msIntoTick = elapsed % ENERGY_REGEN_MS;
+  return Math.ceil((ENERGY_REGEN_MS - msIntoTick) / 60_000);
+}
+
+export function getEffectiveEnergy(state: GameState, now = Date.now()): number {
+  const elapsed = Math.max(0, now - (state.lastEnergyAt ?? now));
+  const ticks = Math.floor(elapsed / ENERGY_REGEN_MS);
+  return Math.min(state.energyMax ?? ENERGY_MAX, (state.energy ?? ENERGY_MAX) + ticks);
+}
+
+function applyEnergyRegen(state: GameState, now = Date.now()): GameState {
+  const elapsed = Math.max(0, now - (state.lastEnergyAt ?? now));
+  const ticks = Math.floor(elapsed / ENERGY_REGEN_MS);
+  if (ticks === 0) return state;
+  const energyMax = state.energyMax ?? ENERGY_MAX;
+  const newEnergy = Math.min(energyMax, (state.energy ?? energyMax) + ticks);
+  const newLastEnergyAt = (state.lastEnergyAt ?? now) + ticks * ENERGY_REGEN_MS;
+  return { ...state, energy: newEnergy, lastEnergyAt: newLastEnergyAt };
+}
+
+function deductEnergy(state: GameState, amount: number): GameState {
+  return { ...state, energy: Math.max(0, (state.energy ?? 0) - amount) };
+}
+
+function refundEnergy(state: GameState, amount: number): GameState {
+  const energyMax = state.energyMax ?? ENERGY_MAX;
+  return { ...state, energy: Math.min(energyMax, (state.energy ?? 0) + amount) };
+}
+
+export function getHighestClearedDifficultyId(state: GameState): AdventureDifficultyId | null {
+  for (let i = adventureDifficultyOrder.length - 1; i >= 0; i--) {
+    const id = adventureDifficultyOrder[i];
+    if (id && (state.adventureCompletions?.[id] ?? 0) > 0) return id;
+  }
+  return null;
+}
+
 export const dragonSkillDrafts: DragonSkillDraft[] = [
   {
     id: "fire-ember-aegis",
@@ -1496,7 +1540,11 @@ export const initialGameState: GameState = {
   statUpgrades: { attack: 0, defense: 0, health: 0 },
   buyUpgrades: {},
   pendingStoryCard: null,
-  runLevel: initialRunLevel
+  runLevel: initialRunLevel,
+  energy: ENERGY_MAX,
+  energyMax: ENERGY_MAX,
+  lastEnergyAt: Date.now(),
+  lastDailyEnergyRefillDate: null
 };
 
 const elementStatBonus: Record<DragonElement, Partial<Stats>> = {
@@ -3073,7 +3121,8 @@ function createAdventureRewardBundle(
   reward: AdventureReward,
   context: AdventureRewardContext,
   treasureDrop: TreasureId | null,
-  equipmentDrop: EquipmentItem | null
+  equipmentDrop: EquipmentItem | null,
+  energyRefund = 0
 ): AdventureRewardBundle {
   const lootGained = [
     reward.gold ? `${reward.gold} gold` : null,
@@ -3108,6 +3157,10 @@ function createAdventureRewardBundle(
       ? `Locked — defeat the Shadow of the First Demon Lord at stop ${runMaxSteps}`
       : "Complete the Ancient Rift to unlock drake evolution";
 
+  const goldEarned = after.adventureRun?.runGoldEarned ?? (reward.gold ?? 0);
+  const runLevelReached = after.runLevel?.level ?? 1;
+  const fightsWon = after.adventureRun?.runFightsWon ?? 0;
+
   return {
     lootGained: lootGained.length > 0 ? lootGained : ["Route knowledge gained"],
     statsImproved: statsImproved.length > 0 ? statsImproved : ["No stat jump yet — claim the next node for a visible upgrade."],
@@ -3115,25 +3168,34 @@ function createAdventureRewardBundle(
     evolutionProgress,
     nextRecommendedAdventure,
     treasureDrop: treasureDrop ?? undefined,
-    equipmentDrop: equipmentDrop ?? undefined
+    equipmentDrop: equipmentDrop ?? undefined,
+    goldEarned,
+    runLevelReached,
+    fightsWon,
+    energyRefund
   };
 }
 
-function applyMidRunReward(state: GameState, reward: AdventureReward): GameState {
+function applyMidRunReward(state: GameState, reward: AdventureReward, isFightWin = false): GameState {
   let nextState = state;
-  if ((reward.gold ?? 0) > 0 || (reward.gems ?? 0) > 0) {
+  const goldGain = reward.gold ?? 0;
+  if (goldGain > 0 || (reward.gems ?? 0) > 0) {
     nextState = {
       ...nextState,
-      player: { ...nextState.player, gold: nextState.player.gold + (reward.gold ?? 0), gems: nextState.player.gems + (reward.gems ?? 0) }
+      player: { ...nextState.player, gold: nextState.player.gold + goldGain, gems: nextState.player.gems + (reward.gems ?? 0) }
     };
   }
-  if (reward.statBoost && nextState.adventureRun) {
+  if (nextState.adventureRun) {
+    const runGoldEarned = (nextState.adventureRun.runGoldEarned ?? 0) + goldGain;
+    const runFightsWon = isFightWin ? (nextState.adventureRun.runFightsWon ?? 0) + 1 : (nextState.adventureRun.runFightsWon ?? 0);
     const current = nextState.adventureRun.eventStatBoosts ?? {};
     const merged: Partial<Stats> = { ...current };
-    for (const key of Object.keys(reward.statBoost) as Array<keyof Stats>) {
-      (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + ((reward.statBoost as Record<string, number>)[key] ?? 0);
+    if (reward.statBoost) {
+      for (const key of Object.keys(reward.statBoost) as Array<keyof Stats>) {
+        (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + ((reward.statBoost as Record<string, number>)[key] ?? 0);
+      }
     }
-    nextState = { ...nextState, adventureRun: { ...nextState.adventureRun, eventStatBoosts: merged } };
+    nextState = { ...nextState, adventureRun: { ...nextState.adventureRun, eventStatBoosts: merged, runGoldEarned, runFightsWon } };
   }
   const xpGain = (reward.xp ?? 0) + (reward.evolution ?? 0);
   if (xpGain > 0) {
@@ -3142,7 +3204,7 @@ function applyMidRunReward(state: GameState, reward: AdventureReward): GameState
   return nextState;
 }
 
-function applyAdventureReward(state: GameState, reward: AdventureReward, fallbackEvolution = 0, context: AdventureRewardContext = {}): GameState {
+function applyAdventureReward(state: GameState, reward: AdventureReward, fallbackEvolution = 0, context: AdventureRewardContext = {}, energyRefund = 0): GameState {
   if (context.status === "active") {
     return state;
   }
@@ -3171,9 +3233,10 @@ function applyAdventureReward(state: GameState, reward: AdventureReward, fallbac
     }
   };
 
+  const energyRefunded = energyRefund > 0 ? refundEnergy(withCurrencies, energyRefund) : withCurrencies;
   const evolutionGain = isChapterEvolutionMilestone(context.node) ? (permanentReward.evolution ?? fallbackEvolution) : 0;
-  const leveledState = levelUpDragon(withCurrencies, permanentReward.xp ?? 0, evolutionGain);
-  const adventureRewardBundle = createAdventureRewardBundle(state, leveledState, permanentReward, context, treasureDrop, equipmentDrop);
+  const leveledState = levelUpDragon(energyRefunded, permanentReward.xp ?? 0, evolutionGain);
+  const adventureRewardBundle = createAdventureRewardBundle(state, leveledState, permanentReward, context, treasureDrop, equipmentDrop, energyRefund);
   const rewardedState: GameState = {
     ...leveledState,
     lastAdventureRewards: adventureRewardBundle,
@@ -3292,7 +3355,7 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   let totalPlayerDamage = 0;
   let totalEnemyCounterDamage = 0;
   const quickBattleRounds = 4;
-  const quickBattleDamageMultiplier = 1.85;
+  const quickBattleDamageMultiplier = 0.9;
 
   rounds.push("Fast fight: decisive clashes resolve this battle in four rounds or less.");
   if (node?.chapter === 3) {
@@ -3603,6 +3666,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       });
     }
     case "autoQuestAction": {
+      state = applyEnergyRegen(state);
       const incompleteQuestId = idleQuestOrder.find((questId) => {
         const quest = idleQuestDefinitions[questId];
         return (state.idleQuestProgress[questId] ?? 0) < quest.target;
@@ -3961,25 +4025,35 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!state.dragon.element) {
         return { ...state, activeScreen: "egg" };
       }
+      const now = Date.now();
+      const regenState = applyEnergyRegen(state, now);
+      const currentEnergy = regenState.energy ?? ENERGY_MAX;
+      const isUnlimited = regenState.settings?.unlimitedEnergy ?? false;
+      if (!isUnlimited && currentEnergy < ENERGY_RUN_COST) {
+        return regenState;
+      }
 
       const nextDifficultyId = action.difficultyId ?? (state.adventureRun?.status === "complete"
         ? getNextAdventureDifficultyId(state.adventureRun.difficultyId)
         : "hatchlingTrail");
 
       const startStep = action.startStep ?? 1;
-      const startStats = getStartingStats(state);
+      const startStats = getStartingStats(regenState);
+      const afterEnergy = isUnlimited ? regenState : deductEnergy(regenState, ENERGY_RUN_COST);
       return {
-        ...state,
+        ...afterEnergy,
         activeScreen: "adventure",
         selectedActiveSkillId: null,
         adventureRun: {
           ...createAdventureRun(startStep, nextDifficultyId, startStats.health),
           startStats,
-          eventStatBoosts: {}
+          eventStatBoosts: {},
+          runGoldEarned: 0,
+          runFightsWon: 0
         },
         lastAdventureRewards: null,
         lastSkillDraftOffer: null,
-        pendingStoryCard: startStep === 1 ? storyCards[nextDifficultyId].intro : state.pendingStoryCard,
+        pendingStoryCard: startStep === 1 ? storyCards[nextDifficultyId].intro : regenState.pendingStoryCard,
         runLevel: initialRunLevel
       };
     }
@@ -3999,9 +4073,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         };
 
         if (!battle.won) {
+          const deathRefund = Math.min(4, Math.floor(ENERGY_RUN_COST * run.step / run.maxSteps));
+          const failedWithRefund = deathRefund > 0 ? refundEnergy(nextState, deathRefund) : nextState;
           const failedRunState = {
-            ...nextState,
-            lastAdventureRewards: createAdventureRewardBundle(state, state, {}, { node, status: "failed", nextStep: run.step }, null, null),
+            ...failedWithRefund,
+            lastAdventureRewards: createAdventureRewardBundle(failedWithRefund, failedWithRefund, {}, { node, status: "failed", nextStep: run.step }, null, null, deathRefund),
             selectedActiveSkillId: state.lastSkillDraftOffer?.skillIds.includes(state.selectedActiveSkillId ?? "") ? null : state.selectedActiveSkillId,
             adventureRun: {
               ...withAdventureHp(run, 0),
@@ -4029,10 +4105,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             nextState,
             { ...node.reward, gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp },
             18,
-            { node, status: "complete", nextStep: Math.min(run.maxSteps, run.step + 1) }
+            { node, status: "complete", nextStep: Math.min(run.maxSteps, run.step + 1) },
+            ENERGY_RUN_COST
           );
         } else {
-          nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoost: node.reward.statBoost });
+          nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoost: node.reward.statBoost }, true);
         }
 
         if ((node.kind === "elite" || node.step === 6) && !nextState.lastSkillDraftOffer?.chosenSkillId) {
@@ -4443,10 +4520,67 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             : action.state.lastLoot ?? null,
         lastSavedAt: shouldShowReturnPresence || savedPendingReturn ? lastSaveDateBefore : Date.now()
       };
-      return syncAchievements(resetDailyIfNeeded({
+      const hydratedWithEnergy = applyEnergyRegen({
         ...hydratedFinal,
         dragon: { ...hydratedFinal.dragon, stats: getStartingStats(hydratedFinal) }
-      }));
+      });
+      return syncAchievements(resetDailyIfNeeded(hydratedWithEnergy));
+    case "quickClearChapter": {
+      const now = Date.now();
+      const regenState = applyEnergyRegen(state, now);
+      const currentEnergy = regenState.energy ?? ENERGY_MAX;
+      const isUnlimited = regenState.settings?.unlimitedEnergy ?? false;
+      if (!isUnlimited && currentEnergy < ENERGY_RUN_COST) {
+        return regenState;
+      }
+      const difficultyId = getHighestClearedDifficultyId(regenState);
+      if (!difficultyId) {
+        return regenState;
+      }
+      const difficulty = getAdventureDifficulty(difficultyId);
+      const lootTier = getAdventureLootTier(regenState, difficultyId);
+      const quickClearGold = Math.max(40, 30 + lootTier * 12);
+      const treasureDrop = pickTreasure(regenState.currentArea, lootTier);
+      const treasureName = treasureDefinitions[treasureDrop].name;
+      const afterEnergy = isUnlimited ? regenState : deductEnergy(regenState, ENERGY_RUN_COST);
+      return {
+        ...afterEnergy,
+        player: { ...afterEnergy.player, gold: afterEnergy.player.gold + quickClearGold },
+        treasures: { ...afterEnergy.treasures, [treasureDrop]: (afterEnergy.treasures[treasureDrop] ?? 0) + 1 },
+        lastLoot: {
+          id: Date.now(),
+          message: `Quick Clear: ${difficulty.title} — +${quickClearGold} gold, ${treasureName}`,
+          treasureId: treasureDrop
+        }
+      };
+    }
+    case "refillEnergy": {
+      const now = Date.now();
+      const regenState = applyEnergyRegen(state, now);
+      const energyMax = regenState.energyMax ?? ENERGY_MAX;
+      if (action.gems) {
+        const gemCost = 10;
+        if ((regenState.player.gems ?? 0) < gemCost) {
+          return regenState;
+        }
+        return {
+          ...regenState,
+          player: { ...regenState.player, gems: regenState.player.gems - gemCost },
+          energy: energyMax,
+          lastEnergyAt: now
+        };
+      }
+      const todayKey = getTodayKey();
+      if (regenState.lastDailyEnergyRefillDate === todayKey) {
+        return regenState;
+      }
+      return {
+        ...regenState,
+        energy: energyMax,
+        lastEnergyAt: now,
+        lastDailyEnergyRefillDate: todayKey
+      };
+    }
     default:
       return state;
   }

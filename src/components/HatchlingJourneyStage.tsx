@@ -536,6 +536,7 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
           {activePanel === "adventure" ? (
             <AdventurePanelContent
               state={state}
+              dispatch={dispatch}
               onReturnToDen={() => {
                 dispatch({ type: "setScreen", screen: "den" });
                 setActivePanel(null);
@@ -598,7 +599,7 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
             setTutorialStep((step) => step + 1);
           }}
         />
-        <BalanceDebugPanel visible={showDebugPanel} state={state} onClose={() => setShowDebugPanel(false)} onResetSave={resetSave} />
+        <BalanceDebugPanel visible={showDebugPanel} state={state} dispatch={dispatch} onClose={() => setShowDebugPanel(false)} onResetSave={resetSave} />
         <DailyLoginRewardModal visible={shouldShowDailyLoginReward} state={state} onClaim={claimDailyLoginReward} />
         {shouldShowJourneyEventModal ? <JourneyEventModal state={state} dispatch={dispatch} /> : null}
         <StoryCardModal

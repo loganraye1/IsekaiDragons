@@ -3,6 +3,7 @@ import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "
 import {
   achievementDefinitions,
   achievementOrder,
+  adventureDifficultyDefinitions,
   canReincarnate,
   dailyGoalDefinitions,
   dailyGoalOrder,
@@ -18,11 +19,14 @@ import {
   getDragonForm,
   getDragonPower,
   getDragonSoulMultiplier,
+  getEffectiveEnergy,
+  getHighestClearedDifficultyId,
   getReincarnationSoulsGained,
   getSelectedEvolutionTrait,
   getEvolutionProgressRatio,
   getStartingStats,
   getStatUpgradeCost,
+  ENERGY_RUN_COST,
   supportingSystemRecommendations,
   treasureDefinitions,
   treasureOrder,
@@ -648,18 +652,44 @@ export function StatUpgradePanel({
 
 export function AdventurePanelContent({
   state,
+  dispatch,
   onReturnToDen,
   onEquipItem,
   onSellItem,
 }: {
   state: GameState;
+  dispatch: (action: GameAction) => void;
   onReturnToDen: () => void;
   onEquipItem: (itemId: string) => void;
   onSellItem: (itemId: string) => void;
 }) {
+  const highestClearedId = getHighestClearedDifficultyId(state);
+  const highestCleared = highestClearedId ? adventureDifficultyDefinitions[highestClearedId] : null;
+  const effectiveEnergy = getEffectiveEnergy(state);
+  const unlimitedEnergy = state.settings.unlimitedEnergy ?? false;
+  const canQuickClear = Boolean(highestCleared) && (unlimitedEnergy || effectiveEnergy >= ENERGY_RUN_COST);
+
   return (
     <>
       <CapybaraAdventureBoard state={state} onReturnToDen={onReturnToDen} compact />
+      {highestCleared ? (
+        <SectionCard title="Quick Clear" subtitle={`Instantly farm ${highestCleared.title} — no run, no refund`}>
+          <Text style={styles.quickClearDesc}>
+            Spend {ENERGY_RUN_COST} energy to instantly collect {highestCleared.title} loot (gold + treasure). Does not count as a run clear — no evolution progress.
+          </Text>
+          <Pressable
+            disabled={!canQuickClear}
+            onPress={() => dispatch({ type: "quickClearChapter" })}
+            style={[styles.quickClearButton, !canQuickClear && styles.quickClearButtonDisabled]}
+          >
+            <Text style={styles.quickClearButtonText}>
+              {canQuickClear
+                ? `Quick Clear — ${ENERGY_RUN_COST} energy`
+                : `Need ${ENERGY_RUN_COST} energy (${effectiveEnergy}/${ENERGY_RUN_COST})`}
+            </Text>
+          </Pressable>
+        </SectionCard>
+      ) : null}
       <SectionCard title="Adventure Rewards" subtitle="Hoard, gear, and collection growth from the route">
         <TreasureInventory state={state} />
       </SectionCard>
@@ -1423,5 +1453,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     marginTop: 14,
+  },
+  quickClearDesc: {
+    color: uiTheme.colors.muted,
+    fontSize: 12,
+    fontWeight: "800",
+    lineHeight: 18,
+  },
+  quickClearButton: {
+    alignItems: "center",
+    backgroundColor: uiTheme.colors.gold,
+    borderRadius: 18,
+    marginTop: 12,
+    paddingVertical: 13,
+  },
+  quickClearButtonDisabled: {
+    opacity: 0.45,
+  },
+  quickClearButtonText: {
+    color: uiTheme.colors.goldDark,
+    fontSize: 14,
+    fontWeight: "900",
   },
 });

@@ -163,18 +163,22 @@ export function GuidedPlaytestOverlay({ state, dispatch }: { state: GameState; d
 export function BalanceDebugPanel({
   visible,
   state,
+  dispatch,
   onClose,
   onResetSave
 }: {
   visible: boolean;
   state: GameState;
+  dispatch: (action: GameAction) => void;
   onClose: () => void;
   onResetSave: () => void;
 }) {
   const numberFormat = state.settings.numberFormat;
+  const unlimitedEnergy = state.settings.unlimitedEnergy ?? false;
   const rows = [
     { label: "Completed runs", value: `${state.completedAdventureRuns ?? 0}` },
     { label: "Loot tier", value: `${(state.completedAdventureRuns ?? 0) * 2}` },
+    { label: "Energy", value: `${state.energy ?? 0}/${state.energyMax ?? 25}` },
     { label: "Quest reward multiplier", value: formatMultiplier(getQuestRewardMultiplier(state)) },
     { label: "Battle damage", value: `${formatGameNumber(getBattleDamage(state), numberFormat)}` },
     { label: "Treasure drop chance", value: formatPercent(getTreasureDropChance(state)) },
@@ -203,6 +207,11 @@ export function BalanceDebugPanel({
               </View>
             ))}
           </View>
+          <DevToggleButton
+            label={unlimitedEnergy ? "Unlimited Energy: ON" : "Unlimited Energy: OFF"}
+            active={unlimitedEnergy}
+            onPress={() => dispatch({ type: "updateSettings", settings: { unlimitedEnergy: !unlimitedEnergy } })}
+          />
           <Pressable onPress={onResetSave} style={styles.debugResetButton}>
             <Text style={styles.debugResetText}>Reset Save</Text>
           </Pressable>

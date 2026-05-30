@@ -22,7 +22,10 @@ import {
   areaDefinitions,
   getQuestIntervalMs,
   treasureDefinitions,
-  treasureOrder
+  treasureOrder,
+  getEffectiveEnergy,
+  getEnergyRegenMinutesLeft,
+  ENERGY_RUN_COST
 } from "../game";
 import { enemyImages, sceneImages } from "../constants/assets";
 import DragonImage from "./DragonImage";
@@ -635,6 +638,7 @@ function CurrentAdventureEventCard({
   dispatch,
   primaryLabel,
   onPrimaryPress,
+  primaryDisabled = false,
   focused = false
 }: {
   node: AdventureNode;
@@ -643,6 +647,7 @@ function CurrentAdventureEventCard({
   dispatch?: (action: GameAction) => void;
   primaryLabel: string;
   onPrimaryPress: () => void;
+  primaryDisabled?: boolean;
   focused?: boolean;
 }) {
   const tone = getAdventureNodeTone(node.kind);
@@ -712,8 +717,8 @@ function CurrentAdventureEventCard({
           ))}
         </View>
       ) : null}
-      <Pressable onPress={onPrimaryPress} style={[styles.capybaraPrimaryCta, focused && styles.capybaraPrimaryCtaFocused, { backgroundColor: "#f8d987" }]}>
-        <Text style={styles.capybaraPrimaryCtaText}>{primaryLabel}</Text>
+      <Pressable disabled={primaryDisabled} onPress={onPrimaryPress} style={[styles.capybaraPrimaryCta, focused && styles.capybaraPrimaryCtaFocused, { backgroundColor: primaryDisabled ? "rgba(248,217,135,0.35)" : "#f8d987" }]}>
+        <Text style={[styles.capybaraPrimaryCtaText, primaryDisabled && { opacity: 0.6 }]}>{primaryLabel}</Text>
       </Pressable>
     </View>
   );
@@ -947,11 +952,20 @@ function AdventureRewardRecap({ state, focused = false, onReturnToDen }: { state
   const chapterResult = run?.status === "failed" ? "Retreat logged" : "Chapter cleared";
   const stopsCleared = run ? Math.min(run.step, run.maxSteps) : 0;
   const hpLine = run ? `${Math.max(0, run.currentHp)}/${run.maxHp} HP held` : "Ready for the next road";
+  const energyRefund = reward.energyRefund ?? 0;
+  const runLevelReached = reward.runLevelReached ?? 1;
+  const fightsWon = reward.fightsWon ?? 0;
+  const goldEarned = reward.goldEarned ?? 0;
   const summaryStats = [
     { label: "Road", value: run ? `${stopsCleared}/${run.maxSteps} stops` : "Route sealed" },
-    { label: "Vitality", value: hpLine },
-    { label: "Hoard", value: `${hoardCount} relics` }
+    { label: "Fights", value: `${fightsWon} won` },
+    { label: "Run Lv", value: `${runLevelReached}` }
   ];
+  const energyLine = energyRefund > 0
+    ? `+${energyRefund} energy refunded (net 0)`
+    : energyRefund === 0 && run?.status === "failed"
+      ? "No energy refund (fell early)"
+      : null;
 
   if (focused) {
     return (
@@ -994,6 +1008,8 @@ function AdventureRewardRecap({ state, focused = false, onReturnToDen }: { state
         ))}
       </View>
       <View style={styles.adventureRewardGrid}>
+        {goldEarned > 0 ? <AdventureRewardLine label="Gold earned" value={`+${goldEarned}`} /> : null}
+        {energyLine ? <AdventureRewardLine label="Energy" value={energyLine} /> : null}
         <AdventureRewardLine label="Stats improved" value={reward.statsImproved.join(" • ")} />
         <AdventureRewardLine label="Hoard progress" value={treasureName ? `${reward.hoardProgress} — ${treasureName}` : reward.hoardProgress} />
         <AdventureRewardLine label="Evolution progress" value={evolutionLine} />
@@ -1053,23 +1069,33 @@ function CapybaraAdventureBoard({
   const hasPendingSkillDraft = Boolean(state.lastSkillDraftOffer && !state.lastSkillDraftOffer.chosenSkillId && run?.status === "active");
   const isFightNode = activeNode.kind === "battle" || activeNode.kind === "elite" || activeNode.kind === "boss";
   const nextChapterNumber = nextDifficultyId === "drakeExpedition" ? 2 : nextDifficultyId === "shadowVale" ? 3 : nextDifficultyId === "ancientRift" ? 10 : 1;
+  const isStartingRun = !run || run.status === "failed" || run.status === "complete";
+  const effectiveEnergy = getEffectiveEnergy(state);
+  const unlimitedEnergy = state.settings.unlimitedEnergy ?? false;
+  const energyBlocked = dispatch && isStartingRun && !unlimitedEnergy && effectiveEnergy < ENERGY_RUN_COST;
+  const regenMinsLeft = energyBlocked ? getEnergyRegenMinutesLeft(state) : 0;
   const ctaLabel = !dispatch
     ? "Return to Den"
-    : !run || run.status === "failed" || run.status === "complete"
-      ? run?.status === "complete" ? `Start Chapter ${nextChapterNumber}` : "Begin Chapter 1"
-      : pendingNode
-        ? isFightNode
-          ? "Fight enemy"
-          : pendingNode.choices?.length ? "Choose" : pendingNode.kind === "shrine" ? "Pray" : pendingNode.kind === "camp" ? "Rest" : "Claim"
-        : isFightNode
-          ? "Fight"
-          : "Enter Event";
+    : energyBlocked
+      ? `Need Energy (${effectiveEnergy}/${ENERGY_RUN_COST}) — +1 in ${regenMinsLeft}m`
+      : isStartingRun
+        ? run?.status === "complete" ? `Start Chapter ${nextChapterNumber}` : "Begin Chapter 1"
+        : pendingNode
+          ? isFightNode
+            ? "Fight enemy"
+            : pendingNode.choices?.length ? "Choose" : pendingNode.kind === "shrine" ? "Pray" : pendingNode.kind === "camp" ? "Rest" : "Claim"
+          : isFightNode
+            ? "Fight"
+            : "Enter Event";
   const ctaAction = () => {
     if (!dispatch) {
       onReturnToDen?.();
       return;
     }
-    if (!run || run.status === "failed" || run.status === "complete") {
+    if (energyBlocked) {
+      return;
+    }
+    if (isStartingRun) {
       dispatch({ type: "startAdventureRun", difficultyId: nextDifficultyId });
       return;
     }
@@ -1174,7 +1200,7 @@ function CapybaraAdventureBoard({
       ) : null}
 
       {hasPendingSkillDraft ? <AdventureSkillDraftCard state={state} dispatch={dispatch} focused={focused} /> : null}
-      {!hasPendingSkillDraft ? <CurrentAdventureEventCard focused={focused} node={activeNode} runStatus={run?.status ?? "idle"} isPending={Boolean(pendingNode)} dispatch={dispatch} primaryLabel={ctaLabel} onPrimaryPress={ctaAction} /> : null}
+      {!hasPendingSkillDraft ? <CurrentAdventureEventCard focused={focused} node={activeNode} runStatus={run?.status ?? "idle"} isPending={Boolean(pendingNode)} dispatch={dispatch} primaryLabel={ctaLabel} onPrimaryPress={ctaAction} primaryDisabled={energyBlocked} /> : null}
       {(run?.status === "complete" || run?.status === "failed") && state.lastAdventureRewards ? <AdventureRewardRecap state={state} focused={focused} onReturnToDen={() => dispatch?.({ type: "setScreen", screen: "den" })} /> : null}
     </View>
   );

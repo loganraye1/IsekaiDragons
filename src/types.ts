@@ -323,6 +323,10 @@ export type AdventureRewardBundle = {
   nextRecommendedAdventure: string;
   treasureDrop?: TreasureId;
   equipmentDrop?: EquipmentItem;
+  goldEarned?: number;
+  runLevelReached?: number;
+  fightsWon?: number;
+  energyRefund?: number;
 };
 
 export type AdventureRun = {
@@ -342,12 +346,15 @@ export type AdventureRun = {
   message: string;
   startStats?: Stats;
   eventStatBoosts?: Partial<Stats>;
+  runGoldEarned?: number;
+  runFightsWon?: number;
 };
 
 export type GameSettings = {
   hapticsEnabled: boolean;
   reducedMotion: boolean;
   numberFormat: NumberFormat;
+  unlimitedEnergy?: boolean;
 };
 
 export type PlaytestNote = {
@@ -484,6 +491,10 @@ export type GameState = {
   buyUpgrades?: Partial<Record<keyof Stats, number>>;
   pendingStoryCard: StoryCard | null;
   runLevel: RunLevel;
+  energy: number;
+  energyMax: number;
+  lastEnergyAt: number;
+  lastDailyEnergyRefillDate: string | null;
 };
 
 export type GameAction =
@@ -528,4 +539,6 @@ export type GameAction =
   | { type: "buyShopItem"; itemId: string }
   | { type: "setScreen"; screen: ScreenKey }
   | { type: "resetGame" }
-  | { type: "hydrate"; state: GameState };
+  | { type: "hydrate"; state: GameState }
+  | { type: "quickClearChapter" }
+  | { type: "refillEnergy"; gems?: boolean };
