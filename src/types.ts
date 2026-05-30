@@ -219,6 +219,8 @@ export type Encounter = {
   stats: Stats;
   rewardGold: number;
   rewardXp: number;
+  rageGainMultiplier?: number;
+  rageBreathMult?: number;
 };
 
 export type AdventureReward = {
@@ -300,6 +302,12 @@ export type BattleDamageSummary = {
   totalEnemyCounterDamage: number;
 };
 
+export type RageLogEntry = {
+  round: number;
+  dragonRage: number;
+  enemyRage: number;
+};
+
 export type BattleResult = {
   encounter: Encounter;
   won: boolean;
@@ -307,6 +315,7 @@ export type BattleResult = {
   enemyHp: number;
   battleStartHp?: number;
   rounds: string[];
+  rageLog?: RageLogEntry[];
   damageSummary?: BattleDamageSummary;
   activeSkill?: ActiveSkillSummary;
   nodeKind?: AdventureNodeKind;

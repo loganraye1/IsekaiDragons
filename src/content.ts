@@ -385,7 +385,9 @@ export const encounters: Encounter[] = [
     element: "light",
     stats: { attack: 26, health: 150, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
     rewardGold: 180,
-    rewardXp: 150
+    rewardXp: 150,
+    rageGainMultiplier: 0.6,
+    rageBreathMult: 0.55
   },
   // Water floor (ch3+4)
   {

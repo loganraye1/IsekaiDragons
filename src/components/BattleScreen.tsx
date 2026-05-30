@@ -526,10 +526,14 @@ function BattleFlashCalloutRail({ battle, stats, element, title = "BATTLE TELLS"
 }
 
 type BattleExchangeEvent = {
-  actor: "dragon" | "enemy" | "skill" | "dodge" | "result";
+  actor: "dragon" | "enemy" | "skill" | "dodge" | "result" | "breath";
   label: string;
   playerDamage: number;
   enemyDamage: number;
+  dragonRage?: number;
+  enemyRage?: number;
+  dragonBreath?: boolean;
+  enemyBreath?: boolean;
 };
 
 function parseBattleExchangeDamage(line: string, pattern: RegExp) {
@@ -541,11 +545,15 @@ function getBattleExchangeEvents(battle: BattleResult): BattleExchangeEvent[] {
   const events = battle.rounds
     .map((round): BattleExchangeEvent | null => {
       if (round.startsWith("Round ")) {
+        const roundNum = Number(round.match(/^Round (\d+):/)?.[1] ?? 0);
+        const rageEntry = battle.rageLog?.find((e) => e.round === roundNum);
         return {
           actor: "dragon",
           label: round.replace(/^Round \d+: /, ""),
           playerDamage: parseBattleExchangeDamage(round, / for (\d+)/),
-          enemyDamage: 0
+          enemyDamage: 0,
+          dragonRage: rageEntry?.dragonRage,
+          enemyRage: rageEntry?.enemyRage
         };
       }
       if (round.includes("Skill trigger:")) {
@@ -570,6 +578,26 @@ function getBattleExchangeEvents(battle: BattleResult): BattleExchangeEvent[] {
           label: round,
           playerDamage: 0,
           enemyDamage: 0
+        };
+      }
+      if (round.startsWith("Rage builds —")) {
+        return {
+          actor: "breath",
+          label: round,
+          playerDamage: parseBattleExchangeDamage(round, / for (\d+)/),
+          enemyDamage: 0,
+          dragonRage: 0,
+          dragonBreath: true
+        };
+      }
+      if (round.startsWith("Enemy rage erupts")) {
+        return {
+          actor: "breath",
+          label: round,
+          playerDamage: 0,
+          enemyDamage: parseBattleExchangeDamage(round, / for (\d+)/),
+          enemyRage: 0,
+          enemyBreath: true
         };
       }
       if (round.startsWith("Fast fight result:")) {
@@ -652,12 +680,28 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   const theme = elementTheme[element];
   const exchangePulse = useRef(new Animated.Value(0)).current;
   const enemyDeathPulse = useRef(new Animated.Value(1)).current;
+  const dragonBreathPulse = useRef(new Animated.Value(0)).current;
+  const enemyBreathPulse = useRef(new Animated.Value(0)).current;
   const battleEvents = useMemo(() => (battle ? getBattleExchangeEvents(battle) : []), [battle]);
   const [battleStarted, setBattleStarted] = useState(false);
   const [currentExchangeIndex, setCurrentExchangeIndex] = useState(-1);
   const activeExchange = currentExchangeIndex >= 0 && currentExchangeIndex < battleEvents.length ? battleEvents[currentExchangeIndex] : null;
   const exchangeComplete = battleStarted && currentExchangeIndex >= battleEvents.length;
   const previousExchangeBattleId = useRef<string | null>(null);
+
+  const rageStates = useMemo(() => {
+    let dragonRage = 0;
+    let enemyRage = 0;
+    return battleEvents.map((ev) => {
+      if (ev.dragonRage !== undefined) dragonRage = ev.dragonRage;
+      if (ev.enemyRage !== undefined) enemyRage = ev.enemyRage;
+      return { dragonRage, enemyRage, dragonBreath: ev.dragonBreath ?? false, enemyBreath: ev.enemyBreath ?? false };
+    });
+  }, [battleEvents]);
+
+  const currentRageState = currentExchangeIndex >= 0 && currentExchangeIndex < rageStates.length
+    ? rageStates[currentExchangeIndex]
+    : { dragonRage: 0, enemyRage: 0, dragonBreath: false, enemyBreath: false };
 
   useEffect(() => {
     setBattleStarted(false);
@@ -699,6 +743,18 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
       Animated.timing(exchangePulse, { toValue: 0, duration: 380, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
     ]).start();
   }, [activeExchange, exchangePulse, state.settings.reducedMotion]);
+
+  useEffect(() => {
+    if (state.settings.reducedMotion) return;
+    if (currentRageState.dragonBreath) {
+      dragonBreathPulse.setValue(1);
+      Animated.timing(dragonBreathPulse, { toValue: 0, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    }
+    if (currentRageState.enemyBreath) {
+      enemyBreathPulse.setValue(1);
+      Animated.timing(enemyBreathPulse, { toValue: 0, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    }
+  }, [currentExchangeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (state.settings.reducedMotion) return;
@@ -835,6 +891,10 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
                 <View style={[styles.battleHpFill, { width: playerHpPercent as any, backgroundColor: theme.primary }]} />
               </View>
               <Text style={styles.battleHpText}>Chapter HP {animatedHp.playerHp}/{chapterMaxHp}</Text>
+              <View style={styles.battleRageTrack}>
+                <View style={[styles.battleRageFill, styles.battleRageFillDragon, { width: `${currentRageState.dragonRage}%` as any }]} />
+                <Animated.View style={[styles.battleRageFlash, { opacity: dragonBreathPulse }]} />
+              </View>
             </Animated.View>
 
             <View style={styles.battleVersusBurst}>
@@ -856,6 +916,10 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
                 <View style={[styles.battleHpFill, { width: enemyHpPercent as any, backgroundColor: "#ff5f7a" }]} />
               </View>
               <Text style={styles.battleHpText}>Enemy HP {animatedHp.enemyHp}/{battle.encounter.stats.health}</Text>
+              <View style={styles.battleRageTrack}>
+                <View style={[styles.battleRageFill, styles.battleRageFillEnemy, { width: `${currentRageState.enemyRage}%` as any }]} />
+                <Animated.View style={[styles.battleRageFlash, { opacity: enemyBreathPulse }]} />
+              </View>
             </Animated.View>
           </Animated.View>
 
@@ -1432,6 +1496,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "900",
     marginTop: 6
+  },
+  battleRageTrack: {
+    backgroundColor: "rgba(255,255,255,0.10)",
+    borderRadius: 999,
+    height: 5,
+    marginTop: 4,
+    overflow: "hidden",
+    position: "relative",
+    width: "82%"
+  },
+  battleRageFill: {
+    borderRadius: 999,
+    height: "100%"
+  },
+  battleRageFillDragon: {
+    backgroundColor: "#ffab40"
+  },
+  battleRageFillEnemy: {
+    backgroundColor: "#ff6b35"
+  },
+  battleRageFlash: {
+    backgroundColor: "#ffe082",
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0
   },
   battleFightHud: {
     backgroundColor: "rgba(8,6,17,0.72)",

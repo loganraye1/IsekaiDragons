@@ -3345,7 +3345,8 @@ const rageBreathByElement: Record<DragonElement, string> = {
 // Side-agnostic rage tick + auto-cast helper.
 // Call once per round per combatant: hitLanded = this side dealt a hit, hitTaken = received one.
 // gainMultiplier hooks combo chains, class skills, and item bonuses without touching the formula.
-// Enemy rage (next pass): call with the enemy's own rage/attackStat/element — no copy-paste needed.
+// breathMult overrides per-enemy breath strength; isEnemy switches the log prefix.
+// preFireRage = rage at cap before reset (used by UI to hold bar full until breath event).
 function tickRageAndCast(
   currentRage: number,
   hitLanded: boolean,
@@ -3353,15 +3354,20 @@ function tickRageAndCast(
   gainMultiplier: number,
   attackStat: number,
   element: DragonElement,
-  targetAlive: boolean
-): { rage: number; breathDamage: number; log: string | null } {
+  targetAlive: boolean,
+  breathMult: number = RAGE_BREATH_MULT,
+  isEnemy: boolean = false
+): { rage: number; preFireRage: number; breathDamage: number; log: string | null } {
   const gain = ((hitLanded ? RAGE_FROM_LANDING_HIT : 0) + (hitTaken ? RAGE_FROM_TAKING_HIT : 0)) * gainMultiplier;
   const newRage = currentRage + gain;
   if (newRage >= RAGE_CAP && targetAlive) {
-    const breathDamage = Math.max(1, Math.round(attackStat * RAGE_BREATH_MULT));
-    return { rage: 0, breathDamage, log: `Rage builds — ${rageBreathByElement[element]} erupts for ${breathDamage}!` };
+    const breathDamage = Math.max(1, Math.round(attackStat * breathMult));
+    const log = isEnemy
+      ? `Enemy rage erupts — ${rageBreathByElement[element]} hits for ${breathDamage}!`
+      : `Rage builds — ${rageBreathByElement[element]} erupts for ${breathDamage}!`;
+    return { rage: 0, preFireRage: RAGE_CAP, breathDamage, log };
   }
-  return { rage: newRage, breathDamage: 0, log: null };
+  return { rage: newRage, preFireRage: newRage, breathDamage: 0, log: null };
 }
 
 function createBattle(state: GameState, node?: AdventureNode): BattleResult {
@@ -3400,7 +3406,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   const quickBattleRounds = 15;
   const quickBattleDamageMultiplier = 0.9;
   let rage = 0;
+  let enemyRage = 0;
   const rageGainMultiplier = 1; // hook: combo %, counters, class skills, items multiply rage gain here
+  const rageLog: Array<{ round: number; dragonRage: number; enemyRage: number }> = [];
 
   rounds.push("The clash begins.");
   if (node?.chapter === 3) {
@@ -3478,6 +3486,24 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       totalPlayerDamage += rageResult.breathDamage;
       rounds.push(rageResult.log);
     }
+
+    const enemyRageResult = tickRageAndCast(
+      enemyRage, tookHit, true,
+      encounter.rageGainMultiplier ?? 1,
+      enemyProfile.attack,
+      encounter.element,
+      playerHp > 0,
+      encounter.rageBreathMult ?? RAGE_BREATH_MULT,
+      true
+    );
+    enemyRage = enemyRageResult.rage;
+    if (enemyRageResult.breathDamage > 0 && enemyRageResult.log) {
+      playerHp = Math.max(0, playerHp - enemyRageResult.breathDamage);
+      totalEnemyCounterDamage += enemyRageResult.breathDamage;
+      rounds.push(enemyRageResult.log);
+    }
+
+    rageLog.push({ round, dragonRage: rageResult.preFireRage, enemyRage: enemyRageResult.preFireRage });
   }
 
   if (playerHp > 0 && enemyHp > 0) {
@@ -3492,6 +3518,7 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     enemyHp,
     battleStartHp,
     rounds,
+    rageLog,
     damageSummary: {
       playerDamage: latestPlayerDamage,
       enemyCounterDamage: latestEnemyCounterDamage,
