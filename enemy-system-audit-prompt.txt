@@ -1,0 +1,17 @@
+Report only — do NOT change anything. We're adding element-themed enemies for a 5-floor elemental dungeon (2 chapters per floor: Light, Water, Earth, Fire, Dark; ch10's final boss = the Shadow of the First Demon Lord). I need to understand the enemy/combat content model before designing them.
+
+1. Where are enemies/monsters defined? Give the file, the type/interface (e.g. EnemyDefinition), and list every field an enemy has (id, name, stats, element/type?, sprite/art, abilities, etc.).
+
+2. Is there already an element or type field on enemies? If so, list the possible values and explain how it's used in combat (weakness/resistance/affinity multipliers, etc.).
+
+3. How are enemies assigned to a chapter/difficulty/node? Trace the path from "player starts chapter N" to "which enemy this node fights." Is it a per-difficulty enemy pool, a per-node enemy, a level-scaled pool, random selection? Show the code that picks the enemy.
+
+4. List the enemies that currently appear in chapters 1-10 (names + the source they're pulled from).
+
+5. How is the ch10 boss / final encounter defined? Is there a boss or elite system distinct from normal nodes? Where does the current final boss live?
+
+6. How is enemy art/sprite resolved — a registry like dragonArt.ts, or a per-enemy require? Where would new enemy art files live, and what naming convention?
+
+7. Point to exactly where I'd add (a) new element-themed enemy definitions, and (b) the mapping that assigns each floor's enemies to its two chapters.
+
+Report with file paths, line numbers, the type definitions verbatim, and the full chapter->enemy resolution path.

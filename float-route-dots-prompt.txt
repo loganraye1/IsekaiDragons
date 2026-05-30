@@ -1,0 +1,7 @@
+In AdventureScreen, the route-line track was made transparent, which left the four progress dots hard to read. Keep the track invisible (no pill bar) but make the dots clearly readable as standalone floating markers over the background. Report; small change only.
+
+1. Keep adventureRouteLine backgroundColor "transparent" (no pill track).
+2. On the dot style (adventureRouteNode): make the dots read on their own over the painted art — increase size slightly (e.g. 16 -> 20), add a subtle dark outline or shadow (e.g. a semi-transparent dark border or a small shadow) so the gold/green dots stay legible against bright or busy backgrounds. Preserve the existing state colors (gold for completed steps via defeatedCount, green #7fffc1 for the den-return node) and their logic — do not change what the dots mean, only their standalone legibility.
+3. Do not touch anything else.
+
+Run npm run typecheck and confirm the four dots still render with their gold/green states.

@@ -1,0 +1,20 @@
+The chapter backgrounds wired correctly for the node/hero cards, but the large background layer shown BEHIND THE DRAGON during an adventure and during combat still uses the idle-overworld area instead of the active run's scene. Fix that. Report at the end; do not break idle/overworld battles.
+
+Background: node.scene already carries the correct chapter/floor background (difficulty.background + the ch1 step-50 reveal). The card layer reads node.scene and works. The behind-dragon layer reads adventureAreaScenes[state.currentArea] (the idle area) and is therefore stale.
+
+=== 1. AdventureScreen.tsx — main journey backdrop ===
+Around line 414 there's the large/animated backdrop using sceneImages[adventureAreaScenes[state.currentArea]]. While an adventure run is active, change it to use the CURRENT adventure node's scene (the same node.scene the node/hero cards at ~769/792/1020 already use), so it reflects the chapter floor (and ch1's vault->meadow switch). Fall back to adventureAreaScenes[state.currentArea] only when no run is active (idle/overworld). Use the run's current node that the component already has in scope for the cards.
+
+=== 2. BattleScreen.tsx — combat backdrop ===
+The combat background behind the dragon (the component uses its own copy of the area->scene map around line 773, keyed by state.currentArea). For an ADVENTURE battle, use the battle's node scene instead; for an idle/overworld battle, keep the existing area-based background.
+- Check whether the active battle object already carries the node's scene. If it does, read it.
+- If it does NOT, thread it through: in createBattle (game.ts), copy the node's scene onto the battle object (e.g. battle.scene = node.scene), then have BattleScreen prefer battle.scene when present, falling back to the area map.
+- Determine how the code already distinguishes an adventure battle from an idle/overworld battle and use that to decide which background source applies — do not force the node scene onto idle battles.
+
+=== 3. Constraints ===
+- Do NOT change node.scene assignment, difficulty backgrounds, sceneImages, or chapter titles — those are correct.
+- Do NOT break the idle/overworld battle background (it should still use state.currentArea).
+- If convenient, the two duplicated adventureAreaScenes maps (AdventureScreen ~299, BattleScreen ~773) can stay as the idle fallback; no need to consolidate unless trivial.
+
+=== FINISH ===
+Run `npm run typecheck`. Report every line changed, how you accessed the node/battle scene in each component, and how you distinguished adventure vs idle battles. Then I'll verify on device that the dragon stands in front of the correct floor in both the adventure view and combat, and that chapter 1 flips vault->meadow at step 50.

@@ -1,0 +1,66 @@
+Wire the eleven new chapter background images into the adventure background system. This is mostly additive. Do NOT touch enemies, chapter titles, or the idle-overworld background (adventureAreaScenes / state.currentArea) — those are handled separately. Report at the end.
+
+=== STEP 0: PRECHECK (do this first, STOP if it fails) ===
+The new background images were placed in assets/adventure/. Verify these eleven files exist there, verbatim:
+  chapter-1-vault-stone.png
+  chapter-1-light-meadow.png
+  chapter-2-light.png
+  chapter-3-water.png
+  chapter-4-water.png
+  chapter-5-earth.png
+  chapter-6-earth.png
+  chapter-7-fire.png
+  chapter-8-fire.png
+  chapter-9-dark.png
+  chapter-10-dark.png
+- List the actual contents of assets/adventure/ and confirm each. If any expected file is missing OR named differently, STOP and report the actual filenames — do not guess or invent paths (a require() to a missing asset crashes the whole Metro bundle).
+- Determine the correct relative require path prefix from src/constants/assets.ts to assets/adventure/ (likely "../../assets/adventure/"). Use the REAL prefix and REAL filenames in all requires below.
+
+=== STEP 1: types.ts ===
+- Add these eleven keys to the AdventureNode["scene"] string union (keep all existing keys like forest/cave/ruins/shrine/camp/boss):
+  "vaultStone" | "lightMeadow" | "chapter2Light" | "chapter3Water" | "chapter4Water" | "chapter5Earth" | "chapter6Earth" | "chapter7Fire" | "chapter8Fire" | "chapter9Dark" | "chapter10Dark"
+- On the adventure difficulty definition type (the one with the `background` field), add this optional field IF NOT ALREADY PRESENT:
+  backgroundReveal?: { fromNode: number; scene: AdventureNode["scene"] }
+
+=== STEP 2: assets.ts — sceneImages ===
+Add eleven entries to sceneImages (using the confirmed path prefix + real filenames):
+  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.png"),
+  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.png"),
+  chapter2Light: require("../../assets/adventure/chapter-2-light.png"),
+  chapter3Water: require("../../assets/adventure/chapter-3-water.png"),
+  chapter4Water: require("../../assets/adventure/chapter-4-water.png"),
+  chapter5Earth: require("../../assets/adventure/chapter-5-earth.png"),
+  chapter6Earth: require("../../assets/adventure/chapter-6-earth.png"),
+  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.png"),
+  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.png"),
+  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.png"),
+  chapter10Dark: require("../../assets/adventure/chapter-10-dark.png"),
+Leave existing entries untouched.
+
+=== STEP 3: game.ts — honor the reveal in node scene assignment ===
+Find where node scene is set from the difficulty (scaleAdventureNodeForDifficulty / createAdventureNode, where it currently does `scene: difficulty.background`). Replace that assignment so a reveal kicks in once the node's step reaches fromNode:
+  const reveal = difficulty.backgroundReveal;
+  const scene = reveal && node.step >= reveal.fromNode ? reveal.scene : difficulty.background;
+  // assign `scene` where it previously assigned difficulty.background
+Use the node's step value (ch1 has 60 steps). If this logic already exists from a prior edit, leave it and just confirm it works with node.step. Only ch1 uses backgroundReveal.
+
+=== STEP 4: game.ts — set each chapter's background ===
+In adventureDifficultyDefinitions, set the `background` field for each (change ONLY the background field + add backgroundReveal to ch1; do not rename ids or titles):
+  hatchlingTrail   (ch1):  background: "vaultStone",  backgroundReveal: { fromNode: 50, scene: "lightMeadow" }
+  drakeExpedition  (ch2):  background: "chapter2Light"
+  shadowVale       (ch3):  background: "chapter3Water"
+  emberDepths      (ch4):  background: "chapter4Water"
+  stonebackCrossing(ch5):  background: "chapter5Earth"
+  crystalCrag      (ch6):  background: "chapter6Earth"
+  moonlessHollow   (ch7):  background: "chapter7Fire"
+  skyRuins         (ch8):  background: "chapter8Fire"
+  riftEdge         (ch9):  background: "chapter9Dark"
+  ancientRift      (ch10): background: "chapter10Dark"
+
+=== STEP 5: leave alone ===
+- Do NOT change adventureAreaScenes (the idle journey strip) in AdventureScreen.tsx / BattleScreen.tsx.
+- Do NOT change chapter titles or any enemy/encounter data.
+- Do NOT remove existing scene keys (forest/cave/ruins/shrine/camp/boss) even though chapters no longer use them — the idle strip still does.
+
+=== FINISH ===
+Run `npm run typecheck`. Report: the precheck file results, every line changed, and confirm chapter 1 now starts on vaultStone and switches to lightMeadow at step 50.

@@ -3176,6 +3176,22 @@ function createAdventureRewardBundle(
   };
 }
 
+function reconcileRunHp(state: GameState, healOnPositiveDelta: boolean): GameState {
+  const run = state.adventureRun;
+  if (!run || run.status !== "active") return state;
+  const newMax = getRunEffectiveStats(state).health;
+  const oldMax = run.maxHp;
+  if (newMax === oldMax) return state;
+  const delta = newMax - oldMax;
+  const newCurrent = healOnPositiveDelta
+    ? Math.min(newMax, run.currentHp + Math.max(0, delta))
+    : Math.min(newMax, run.currentHp);
+  return {
+    ...state,
+    adventureRun: { ...run, maxHp: newMax, currentHp: Math.max(0, newCurrent) }
+  };
+}
+
 function applyMidRunReward(state: GameState, reward: AdventureReward, isFightWin = false): GameState {
   let nextState = state;
   const goldGain = reward.gold ?? 0;
@@ -3197,10 +3213,14 @@ function applyMidRunReward(state: GameState, reward: AdventureReward, isFightWin
     }
     nextState = { ...nextState, adventureRun: { ...nextState.adventureRun, eventStatBoosts: merged, runGoldEarned, runFightsWon } };
   }
+  // Reconcile after event stat boost: heal on positive HP delta (shrine/camp rewards raise both ceiling and current).
+  nextState = reconcileRunHp(nextState, true);
   const xpGain = (reward.xp ?? 0) + (reward.evolution ?? 0);
   if (xpGain > 0) {
     nextState = { ...nextState, runLevel: applyRunLevelXp(nextState.runLevel ?? initialRunLevel, xpGain) };
   }
+  // Reconcile after possible level-up: ceiling only (level HP gains don't auto-heal).
+  nextState = reconcileRunHp(nextState, false);
   return nextState;
 }
 
@@ -4215,7 +4235,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case "resolveAdventureChoice": {
       const run = state.adventureRun;
-      const node = getAdventureNodeById(action.nodeId);
+      const node = run?.nodes.find((item) => item.id === action.nodeId) ?? getAdventureNodeById(action.nodeId);
       const choice = node?.choices?.find((item) => item.id === action.choiceId);
       if (!run || !node || !choice || run.pendingNodeId !== node.id) {
         return state;
@@ -4296,7 +4316,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case "selectLevelUpCard": {
       const chosen = state.runLevel?.pendingLevelUpCards?.find((card) => card.id === action.cardId);
       if (!chosen || !state.runLevel) return state;
-      return {
+      const withCard = {
         ...state,
         runLevel: {
           ...state.runLevel,
@@ -4304,6 +4324,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           pendingLevelUpCards: null
         }
       };
+      // Ceiling-only: positive HP cards raise the max without healing; negative HP cards clamp current.
+      return reconcileRunHp(withCard, false);
     }
     case "claimQuest": {
       const quest = quests.find((item) => item.id === action.questId);

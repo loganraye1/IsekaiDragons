@@ -1,0 +1,25 @@
+Wire the five element-specific starting-den backgrounds into elementDenBackgrounds.
+
+Five den background files have been placed at assets/den/{element}-hatchling-den-v1.png for fire, water, earth, light, and dark.
+
+1. FIRST verify all five files exist on disk at exactly these paths:
+   assets/den/fire-hatchling-den-v1.png
+   assets/den/water-hatchling-den-v1.png
+   assets/den/earth-hatchling-den-v1.png
+   assets/den/light-hatchling-den-v1.png
+   assets/den/dark-hatchling-den-v1.png
+   List any that are missing and STOP if any are — a require() pointing at a missing asset crashes the entire Metro bundle.
+
+2. In src/constants/assets.ts, update elementDenBackgrounds so every element points to its own file (water/earth/light/dark currently fall back to sceneImages.cave):
+
+export const elementDenBackgrounds: Record<DragonElement, ImageSourcePropType> = {
+  fire: require("../../assets/den/fire-hatchling-den-v1.png"),
+  water: require("../../assets/den/water-hatchling-den-v1.png"),
+  earth: require("../../assets/den/earth-hatchling-den-v1.png"),
+  light: require("../../assets/den/light-hatchling-den-v1.png"),
+  dark: require("../../assets/den/dark-hatchling-den-v1.png"),
+};
+
+3. Don't change anything else. The den lookup (denBackgroundSource = elementDenBackgrounds[element] in HatchlingJourneyStage.tsx) already keys by element, so no other code changes are needed.
+
+Run npm run typecheck and report the file-existence check results and what changed.

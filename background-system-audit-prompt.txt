@@ -1,0 +1,16 @@
+Report only — do NOT change anything. We're about to add element-specific starting-den backgrounds and, later, story-tied area backgrounds. Map the current background system so the new art is the right shape and wires cleanly.
+
+=== DEN BACKGROUND ===
+1. Find where the den screen (HatchlingJourneyStage.tsx) sets its background image. Report the variable/source (elementDenBackgrounds? a single import?) and the import from assets.ts.
+2. Is the den background keyed by element? By chapter or den-tier (the den-evolution arc: cracked vault -> claimed vault -> forest lair -> town -> legendary)? Or is it a single static image? Show the lookup and what EACH element currently resolves to (e.g. do water/earth/light/dark all fall back to the fire den image?).
+3. Report the actual pixel dimensions and aspect ratio of the existing den background file(s) (e.g. assets/den/fire-hatchling-den-v1.png), how it's displayed (resizeMode cover/contain, full-screen or framed), and roughly where the dragon sprite is composited over it (so new art keeps that focal area clear).
+4. Report the folder + filename convention for den art.
+
+=== SCENE / AREA BACKGROUNDS ===
+5. List the sceneImages entries (keys + file paths) and their dimensions/aspect. How are they selected in AdventureScreen.tsx and BattleScreen.tsx — by area, by chapter, by node, by difficulty? Show the mapping.
+6. How do the current scene names (forest-path, ruins-cavern, ancient-shrine, dragon-camp, rift-boss) map to the story areas (Warden's Vault, Mystic Meadow, Ember Forest, Shadow Vale, Ancient Rift, Void Nest)? Note which areas have no dedicated background yet.
+
+=== OTHER ===
+7. What is artValidationBackgrounds (imported by DragonDisplay and others) — what is it for and where does it render?
+
+Report file paths, line numbers, dimensions, and the lookup logic for each.

@@ -1,0 +1,15 @@
+On the adventure journey screen there's a path/track graphic along the BOTTOM of the screen that now clashes with the new floor backgrounds (which already have a painted stone path). Identify it and remove it ONLY if it's purely decorative. Report; don't break the node UI.
+
+1. In AdventureScreen.tsx, starting around line 414, list every visual layer rendered in the journey stage from back to front: the moving backdrop (line 414), the scrim/gradient, the `adventureRouteLine` view (~417), and anything after it. For each, say what it renders (image, styled View, gradient, dots/markers) and where it's positioned (is it pinned to the bottom of the screen?).
+
+2. Identify specifically what draws the "path" along the bottom — is it:
+   (a) a purely decorative styled element (e.g. adventureRouteLine drawing a track/line/path with no interactive content), or
+   (b) an element that also contains the node markers / stop dots / progress indicators the player interacts with, or
+   (c) part of the background image itself (positioning/contentFit cropping)?
+
+3. THEN:
+   - If it's (a) purely decorative and redundant with the background's painted path: hide/remove just that decorative path graphic (leave everything else, especially node markers, intact).
+   - If it's (b) — carries node markers/progress: DO NOT remove it. Instead report exactly what it contains so we can decide whether to restyle (e.g. make the track subtler/transparent) rather than delete.
+   - If it's (c) — background positioning: report the current contentFit/position and suggest the minimal style change.
+
+Run `npm run typecheck` if you change anything. Report which case it was, what you changed (if anything), and what the bottom path element actually is.

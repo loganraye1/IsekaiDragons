@@ -1,0 +1,13 @@
+Report only — do NOT change anything. We're making story-tied area backgrounds for chapters 1-10. Map exactly which backgrounds those chapters use so we generate the right ones.
+
+1. List the difficulties/chapters that cover chapters 1 through 10 (e.g. hatchlingTrail, drakeExpedition, shadowVale, any chapter 4-9 sprint difficulties, ancientRift). For each, show its `chapter` number, its title, and which AreaId it maps to (and HOW state.currentArea is set per chapter — is there a chapter->area mapping, or does the adventure graph drive it?).
+
+2. For the adventure nodes that appear in chapters 1-10, list every distinct per-node `scene` key used (forest / ruins / cave / shrine / camp / boss / etc.). The node backgrounds come from node.scene, so I need the full set of scene keys that show up in this range.
+
+3. For each AreaId and each scene key found above, report the current background file it resolves to (from sceneImages / the area->scene map).
+
+4. Story gap check: does "Warden's Vault" exist anywhere as an AreaId or scene key? Per the story, chapter 1 begins sealed in the Warden's Vault (a dungeon), then escapes into the Mystic Meadow. Right now, what background does the very start of chapter 1 actually show — a dungeon, or the meadow/forest? If we wanted a dedicated Vault background, would that require adding a new AreaId/scene key, or is there an existing slot to fill?
+
+5. Confirm whether the area->scene map is duplicated in AdventureScreen.tsx and BattleScreen.tsx (we may consolidate it when wiring).
+
+Report with file paths, line numbers, the chapter->area->scene chain, and the current file for each slot.

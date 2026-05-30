@@ -1,0 +1,14 @@
+There's an image layer rendered BEHIND the main chapter/scene background (the one we wired to the run's node scene) on the adventure and battle screens. The goal: make that behind-layer show the SAME image as the foreground scene, so the whole screen is the floor. First map the layers, then unify only if there's a genuine separate layer.
+
+1. ADVENTURE screen: list every background-ish layer from the screen root down to adventureJourneyStage — the top-level screen/container background (solid color or image), any full-screen backdrop or GameStage-level background image, and the stage's adventureJourneyMovingBackdrop (the chapter scene we already wired). For each, say exactly what it renders (image source / color) and its size/position.
+
+2. BATTLE screen: same — identify the screen-level background behind the battle stage vs the in-stage scene background that uses battle.scene. Report what each shows.
+
+3. THEN, only if there is a separate background image or default/static layer sitting BEHIND the scene background:
+   - Change it to use the SAME scene source as the foreground — the adventure run's current node scene on the adventure screen, and battle.scene on the battle screen (same fallbacks already in place for idle/no-run).
+   - If a full-bleed duplicate looks too busy, the clean treatment is the same image dimmed or blurred behind, with the sharp scene in the stage — but reuse the same source either way.
+   - Keep idle/overworld and any non-adventure screens working (preserve their existing fallback).
+
+4. If the "behind" layer turns out to be just a solid color or the scene itself (no separate image), report that — no change needed, and tell me what's actually back there.
+
+Run npm run typecheck if you change anything. Report each layer you found, what it rendered before, and what you changed.

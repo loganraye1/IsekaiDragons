@@ -24,6 +24,7 @@ import {
   getEvolutionProgressRatio,
   isNearEvolutionExcitement,
   getDragonForm,
+  getEffectiveEnergy,
   getOfflineGoldReward
 } from "../game";
 import { clearGameState } from "../storage";
@@ -443,6 +444,7 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
           <HudBar
             gold={formatGameNumber(state.player.gold, numberFormat)}
             gems={formatGameNumber(state.player.gems, numberFormat)}
+            energy={`${getEffectiveEnergy(state)}/${state.energyMax ?? 25}`}
             onLongPress={__DEV__ ? () => setShowDebugPanel(true) : undefined}
           />
         ) : null}
@@ -640,11 +642,12 @@ export function getPanelTitle(panel: IdlePanelKey | null) {
 }
 
 
-export function HudBar({ gold, gems, onLongPress }: { gold: string; gems: string; onLongPress?: () => void }) {
+export function HudBar({ gold, gems, energy, onLongPress }: { gold: string; gems: string; energy?: string; onLongPress?: () => void }) {
   return (
     <Pressable style={styles.hudBar} onLongPress={onLongPress} delayLongPress={850}>
       <StatPill icon="✦" label="Gold" value={gold} large />
       <StatPill icon="💎" label="Gems" value={gems} />
+      {energy !== undefined ? <StatPill icon="⚡" label="Energy" value={energy} /> : null}
     </Pressable>
   );
 }
