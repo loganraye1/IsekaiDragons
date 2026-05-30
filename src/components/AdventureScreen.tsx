@@ -603,22 +603,35 @@ function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: 
   const runActive = state.adventureRun?.status === "active";
   const reducedMotion = state.settings.reducedMotion;
 
-  const fadeIn = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const cardAnims = useRef([
+    new Animated.Value(reducedMotion ? 1 : 0),
+    new Animated.Value(reducedMotion ? 1 : 0),
+    new Animated.Value(reducedMotion ? 1 : 0)
+  ]).current;
 
   const skillKey = offer?.skillIds.join(",") ?? "";
 
   useEffect(() => {
-    if (!offer || reducedMotion) return;
-    fadeIn.setValue(0);
-    const anim = Animated.timing(fadeIn, {
-      toValue: 1,
-      duration: 400,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [skillKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!offer) return;
+    if (reducedMotion) {
+      cardAnims.forEach((a) => a.setValue(1));
+      return;
+    }
+    cardAnims.forEach((a) => a.setValue(0));
+    const stagger = Animated.parallel(
+      cardAnims.map((anim, i) =>
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 400,
+          delay: i * 200,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true
+        })
+      )
+    );
+    stagger.start();
+    return () => stagger.stop();
+  }, [skillKey, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!offer || offer.chosenSkillId || !runActive) return null;
 
@@ -630,23 +643,35 @@ function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: 
     <View style={[styles.fireSkillChoiceRecap, focused && styles.fireSkillChoiceRecapFocused]}>
       <Text style={styles.fireSkillChoiceKicker}>Choose a skill</Text>
       <Text style={styles.fireSkillChoiceTitle}>Pick one run skill for the road ahead.</Text>
-      <Animated.View style={[styles.fireSkillChoiceGrid, { opacity: fadeIn }]}>
-        {offeredSkills.map((skill) => (
-          <Pressable
+      <View style={styles.fireSkillChoiceGrid}>
+        {offeredSkills.map((skill, index) => (
+          <Animated.View
             key={skill.id}
-            disabled={!dispatch}
-            onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
-            style={({ pressed }) => [styles.skillReelCard, styles.skillReelCardInner, pressed && styles.skillReelCardPressed]}
+            style={[
+              styles.skillReelCard,
+              {
+                opacity: cardAnims[index],
+                transform: [{
+                  translateY: cardAnims[index].interpolate({ inputRange: [0, 1], outputRange: [8, 0] })
+                }]
+              }
+            ]}
           >
-            <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
-            <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
-            <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
-          </Pressable>
+            <Pressable
+              disabled={!dispatch}
+              onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
+              style={({ pressed }) => [styles.skillReelCardInner, pressed && styles.skillReelCardPressed]}
+            >
+              <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
+              <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
+              <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
+            </Pressable>
+          </Animated.View>
         ))}
-      </Animated.View>
+      </View>
       {/* Reroll slot: "Reroll (N left)" affordance wires in here
           rerolls available = evolution count (hatchling=0, drake=1, dragon=2, wyrm=3) from state.dragon.stage
-          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → anim re-runs */}
+          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → stagger re-runs */}
     </View>
   );
 }

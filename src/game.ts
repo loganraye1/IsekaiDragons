@@ -686,22 +686,11 @@ export function getDragonPathBattleModifier(state: GameState) {
 export const ACTIVE_SKILL_CROSS_PATH_GOLD_COST = 250;
 
 function createEliteSkillDraftOffer(state: GameState, node: AdventureNode): EliteSkillDraftOffer {
-  const path = state.dragon.path ? dragonPathDefinitions[state.dragon.path] : null;
-  const element = path?.element ?? state.dragon.element ?? "fire";
-  const role = path?.role ?? "raider";
-  const prioritized = [
-    ...dragonSkillDrafts.filter((skill) => skill.elementFocus === element && skill.roleFocus === role),
-    ...dragonSkillDrafts.filter((skill) => skill.elementFocus === element && skill.roleFocus !== role),
-    ...dragonSkillDrafts.filter((skill) => skill.elementFocus !== element && skill.roleFocus === role),
-    ...dragonSkillDrafts
-  ];
-  const skillIds = Array.from(new Set(prioritized.map((skill) => skill.id))).slice(0, 3);
-
   return {
     sourceNodeId: node.id,
     sourceNodeTitle: node.title,
     offeredAt: Date.now(),
-    skillIds,
+    skillIds: pickSkillDraftCards(state),
     chosenSkillId: null,
     reason: node.kind === "elite"
       ? "Elite victory: choose one run skill for the rest of this adventure."
@@ -1232,6 +1221,21 @@ const runCardPool: RunCard[] = [
 
 const RUN_LEVEL_XP_PER_LEVEL = 100;
 const RARITY_WEIGHTS: Record<RunCardRarity, number> = { common: 60, rare: 30, mythic: 10 };
+
+function pickSkillDraftCards(state: GameState): string[] {
+  const path = state.dragon.path ? dragonPathDefinitions[state.dragon.path] : null;
+  const element = path?.element ?? state.dragon.element ?? "fire";
+  const role = path?.role ?? "raider";
+  const elementPool = dragonSkillDrafts.filter((s) => s.elementFocus === element);
+  const crossPool = dragonSkillDrafts.filter((s) => s.elementFocus !== element);
+  // tier 1: element + role match; tier 2: element only; tier 3: cross-element fill when pool is thin
+  const tier1 = [...elementPool.filter((s) => s.roleFocus === role)].sort(() => Math.random() - 0.5);
+  const tier2 = [...elementPool.filter((s) => s.roleFocus !== role)].sort(() => Math.random() - 0.5);
+  const tier3 = [...crossPool].sort(() => Math.random() - 0.5);
+  const seen = new Set<string>();
+  const unique = [...tier1, ...tier2, ...tier3].filter((s) => !seen.has(s.id) && Boolean(seen.add(s.id)));
+  return unique.slice(0, 3).map((s) => s.id);
+}
 
 function pickRunLevelUpCards(): RunCard[] {
   const totalWeight = RARITY_WEIGHTS.common + RARITY_WEIGHTS.rare + RARITY_WEIGHTS.mythic;
