@@ -20,6 +20,8 @@ import {
   getDragonSoulMultiplier,
   getReincarnationSoulsGained,
   getSelectedEvolutionTrait,
+  getEvolutionProgressRatio,
+  getStartingStats,
   getStatUpgradeCost,
   supportingSystemRecommendations,
   treasureDefinitions,
@@ -502,19 +504,20 @@ export function StatsPanelContent({ state }: { state: GameState }) {
   const numberFormat = state.settings.numberFormat;
   const battleDamage = getBattleDamage(state);
   const dragonPower = getDragonPower(state);
+  const baseStats = getStartingStats(state);
   const combatRows: Array<{ title: string; detail: string; value: string }> = [
-    { title: "Attack", detail: "Raises every breath and claw hit.", value: `${state.dragon.stats.attack}` },
-    { title: "Defense", detail: "Cuts incoming damage before block/dodge results.", value: `${state.dragon.stats.defense}` },
-    { title: "Speed", detail: "Improves tempo and slightly improves crit/dodge feel.", value: `${state.dragon.stats.speed}` },
-    { title: "Block", detail: "Chance to reduce an enemy hit instead of eating the full blow.", value: `${state.dragon.stats.block}%` },
-    { title: "Dodge", detail: "Chance to fully avoid an enemy hit.", value: `${state.dragon.stats.dodge}%` },
-    { title: "Crit / Crit DMG", detail: "Chance to spike damage and how hard the spike lands.", value: `${state.dragon.stats.critChance}% / ${state.dragon.stats.critDamage}%` },
+    { title: "Attack", detail: "Raises every breath and claw hit.", value: `${baseStats.attack}` },
+    { title: "Defense", detail: "Cuts incoming damage before block/dodge results.", value: `${baseStats.defense}` },
+    { title: "Speed", detail: "Improves tempo and slightly improves crit/dodge feel.", value: `${baseStats.speed}` },
+    { title: "Block", detail: "Chance to reduce an enemy hit instead of eating the full blow.", value: `${baseStats.block}%` },
+    { title: "Dodge", detail: "Chance to fully avoid an enemy hit.", value: `${baseStats.dodge}%` },
+    { title: "Crit / Crit DMG", detail: "Chance to spike damage and how hard the spike lands.", value: `${baseStats.critChance}% / ${baseStats.critDamage}%` },
   ];
 
   return (
     <>
-      <SectionCard title="Dragon Stats" subtitle={`${state.dragon.name} | Lv ${state.dragon.level} | Power ${formatGameNumber(dragonPower, numberFormat)}`}>
-        <StatsGrid stats={state.dragon.stats} />
+      <SectionCard title="Dragon Stats" subtitle={`${state.dragon.name} | Power ${formatGameNumber(dragonPower, numberFormat)}`}>
+        <StatsGrid stats={baseStats} />
       </SectionCard>
       <SectionCard title="Combat Impact" subtitle={`Estimated hit: ${formatGameNumber(battleDamage, numberFormat)} damage`}>
         {combatRows.map((row) => (
@@ -761,8 +764,11 @@ export function RebirthPanelContent({ state, onReincarnate }: { state: GameState
 export default function DenScreen({ state, dispatch }: { state: GameState; dispatch: (action: GameAction) => void }) {
   const form = getDragonForm(state.dragon.stage, state.dragon.element);
   const theme = state.dragon.element ? elementTheme[state.dragon.element] : elementTheme.fire;
-  const evolutionCopy =
-    state.dragon.stage === "wyrm" ? "Final form awakened" : `${state.dragon.evolution}% toward the next evolution`;
+  const evolutionProgress = getEvolutionProgressRatio(state);
+  const runsCompleted = state.completedAdventureRuns ?? 0;
+  const evolutionCopy = state.dragon.stage === "wyrm"
+    ? "Final form awakened"
+    : `${runsCompleted} chapters completed`;
 
   return (
     <View>
@@ -771,7 +777,7 @@ export default function DenScreen({ state, dispatch }: { state: GameState; dispa
         <Text style={[styles.elementBadge, { color: theme.secondary }]}>{theme.label} Affinity</Text>
         <Text style={styles.panelTitle}>{form.name}</Text>
         <Text style={styles.bodyText}>{form.description}</Text>
-        <ProgressBar progress={state.dragon.evolution / 100} color={theme.primary} label={evolutionCopy} />
+        <ProgressBar progress={evolutionProgress} color={theme.primary} label={evolutionCopy} />
       </View>
       <StatsGrid stats={state.dragon.stats} />
       <View style={styles.panel}>

@@ -2,7 +2,13 @@ import type { ImageSourcePropType } from "react-native";
 import type { AdventureNode, DragonElement, DragonStage } from "../types";
 
 export type ArtValidationBackgroundKey = "mysticMeadow" | "emberWoods" | "tideCavern" | "stonebackHills";
-export type EnemyImageKey = "slime" | "boar" | "wisp" | "knight" | "manta" | "chimera";
+export type EnemyImageKey =
+  | "gleam-moth" | "dawn-sentinel" | "sunmane-lion" | "aurora-warden"
+  | "tidecaller-serpent" | "deepmaw-angler" | "coral-golem"
+  | "crag-tortoise" | "quartz-stag" | "granite-brute"
+  | "cinder-hound" | "ashwing-phoenix" | "magma-colossus"
+  | "void-wretch" | "gloom-hound" | "wraith-knight" | "shadow-demon-lord"
+  | "shade-wisp" | "creeping-shade" | "hollow-shade";
 
 export const eggImages: Record<DragonElement, ImageSourcePropType> = {
   fire: require("../../assets/dragons/fire/egg.png"),
@@ -59,7 +65,18 @@ export const sceneImages: Record<AdventureNode["scene"], ImageSourcePropType> = 
   cave: require("../../assets/optimized/battle/ruins-cavern-fast.jpg"),
   shrine: require("../../assets/optimized/battle/ancient-shrine-fast.jpg"),
   camp: require("../../assets/optimized/battle/dragon-camp-fast.jpg"),
-  boss: require("../../assets/optimized/battle/rift-boss-fast.jpg")
+  boss: require("../../assets/optimized/battle/rift-boss-fast.jpg"),
+  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.png"),
+  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.png"),
+  chapter2Light: require("../../assets/adventure/chapter-2-light.png"),
+  chapter3Water: require("../../assets/adventure/chapter-3-water.png"),
+  chapter4Water: require("../../assets/adventure/chapter-4-water.png"),
+  chapter5Earth: require("../../assets/adventure/chapter-5-earth.png"),
+  chapter6Earth: require("../../assets/adventure/chapter-6-earth.png"),
+  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.png"),
+  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.png"),
+  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.png"),
+  chapter10Dark: require("../../assets/adventure/chapter-10-dark.png"),
 };
 
 export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { label: string; source: ImageSourcePropType }> = {
@@ -71,10 +88,10 @@ export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { labe
 
 export const elementDenBackgrounds: Record<DragonElement, ImageSourcePropType> = {
   fire: require("../../assets/den/fire-hatchling-den-v1.png"),
-  water: sceneImages.cave,
-  earth: sceneImages.cave,
-  light: sceneImages.cave,
-  dark: sceneImages.cave
+  water: require("../../assets/den/water-hatchling-den-v1.png"),
+  earth: require("../../assets/den/earth-hatchling-den-v1.png"),
+  light: require("../../assets/den/light-hatchling-den-v1.png"),
+  dark: require("../../assets/den/dark-hatchling-den-v1.png"),
 };
 
 export const hatchlingImages: Record<DragonElement, ImageSourcePropType> = {
@@ -136,10 +153,24 @@ export const auraEffects: Record<DragonElement, any> = {
 export const evolutionBurstEffect = require("../../assets/effects/evolution_burst.json");
 
 export const enemyImages: Record<EnemyImageKey, ImageSourcePropType> = {
-  slime: require("../../assets/optimized/battle/bouncy-slime-cutout-fast.png"),
-  boar: require("../../assets/optimized/battle/briar-boar-cutout-fast.png"),
-  wisp: require("../../assets/optimized/battle/willow-wisp-cutout-fast.png"),
-  knight: require("../../assets/optimized/battle/ruin-knight-cutout-fast.png"),
-  manta: require("../../assets/optimized/battle/sky-manta-cutout-fast.png"),
-  chimera: require("../../assets/optimized/battle/rift-chimera-cutout-fast.png")
+  "gleam-moth":          require("../../assets/enemies/gleam-moth-cutout-fast.png"),
+  "dawn-sentinel":       require("../../assets/enemies/dawn-sentinel-cutout-fast.png"),
+  "aurora-warden":       require("../../assets/enemies/dawn-sentinel-cutout-fast.png"),
+  "sunmane-lion":        require("../../assets/enemies/sunmane-lion-cutout-fast.png"),
+  "tidecaller-serpent":  require("../../assets/enemies/tidecaller-serpent-cutout-fast.png"),
+  "deepmaw-angler":      require("../../assets/enemies/deepmaw-angler-cutout-fast.png"),
+  "coral-golem":         require("../../assets/enemies/coral-golem-cutout-fast.png"),
+  "crag-tortoise":       require("../../assets/enemies/crag-tortoise-cutout-fast.png"),
+  "quartz-stag":         require("../../assets/enemies/quartz-stag-cutout-fast.png"),
+  "granite-brute":       require("../../assets/enemies/granite-brute-cutout-fast.png"),
+  "cinder-hound":        require("../../assets/enemies/cinder-hound-cutout-fast.png"),
+  "ashwing-phoenix":     require("../../assets/enemies/ashwing-phoenix-cutout-fast.png"),
+  "magma-colossus":      require("../../assets/enemies/magma-colossus-cutout-fast.png"),
+  "void-wretch":         require("../../assets/enemies/void-wretch-cutout-fast.png"),
+  "gloom-hound":         require("../../assets/enemies/gloom-hound-cutout-fast.png"),
+  "wraith-knight":       require("../../assets/enemies/wraith-knight-cutout-fast.png"),
+  "shadow-demon-lord":   require("../../assets/enemies/shadow-demon-lord-cutout-fast.png"),
+  "shade-wisp":          require("../../assets/enemies/shade-wisp-cutout-fast.png"),
+  "creeping-shade":      require("../../assets/enemies/creeping-shade-cutout-fast.png"),
+  "hollow-shade":        require("../../assets/enemies/hollow-shade-cutout-fast.png"),
 };

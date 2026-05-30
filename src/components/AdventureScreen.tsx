@@ -3,6 +3,7 @@ import { Animated, Easing, Image, ImageBackground, Pressable, ScrollView, StyleS
 import { LinearGradient } from "expo-linear-gradient";
 import { adventureNodes, elementTheme, encounters } from "../content";
 import {
+  adventureDifficultyDefinitions,
   dragonPathDefinitions,
   dragonSkillDrafts,
   fireStarterAdventureMilestones,
@@ -285,12 +286,21 @@ function LightSunbeamSpiresRouteBriefPanel() {
 function AdventureJourneyScene({ state, onReturnToDen, focused = false }: { state: GameState; onReturnToDen: () => void; focused?: boolean }) {
   const element = state.dragon.element ?? "fire";
   const run = state.adventureRun;
-  const pendingNode = run?.pendingNodeId ? getAdventureNodeById(run.pendingNodeId) : null;
+  const preStartDifficultyId = run?.status === "complete"
+    ? getNextAdventureDifficultyId(run.difficultyId)
+    : "hatchlingTrail";
+  const preStartScene = adventureDifficultyDefinitions[preStartDifficultyId].background;
+  const pendingNode = run?.pendingNodeId
+    ? (run.nodes.find((n) => n.id === run.pendingNodeId) ?? getAdventureNodeById(run.pendingNodeId))
+    : null;
   const currentNode = pendingNode ?? run?.nodes.find((node) => node.step === run.step) ?? run?.nodes[0] ?? null;
   const isFightStop = Boolean(pendingNode && (pendingNode.kind === "battle" || pendingNode.kind === "elite" || pendingNode.kind === "boss"));
   const showEnemyEncounter = !focused || isFightStop;
+  const currentEncounter = currentNode?.encounterId
+    ? (encounters.find((e) => e.id === currentNode.encounterId) ?? null)
+    : null;
   const enemyImageKey = currentNode?.encounterId
-    ? getAutoBattleEnemyImageKey(encounters.find((item) => item.id === currentNode.encounterId)?.name ?? state.autoBattle.enemyName, state.autoBattle.areaId)
+    ? getAutoBattleEnemyImageKey(currentNode.encounterId, state.autoBattle.areaId)
     : getAutoBattleEnemyImageKey(state.autoBattle.enemyName, state.autoBattle.areaId);
   const safeEnemyMaxHp = Math.max(1, state.autoBattle.enemyMaxHp);
   const enemyHpPercent = Math.max(0, Math.min(100, Math.round((state.autoBattle.enemyHp / safeEnemyMaxHp) * 100)));
@@ -411,7 +421,7 @@ function AdventureJourneyScene({ state, onReturnToDen, focused = false }: { stat
   return (
     <View style={[styles.adventureJourneyStage, focused && styles.adventureJourneyStageFocused]}>
       <Animated.View style={[styles.adventureJourneyMovingBackdrop, backgroundStyle]}>
-        <SafeExpoImage source={sceneImages[adventureAreaScenes[state.currentArea]]} style={styles.adventureJourneyBackdrop} contentFit="cover" transition={200} />
+        <SafeExpoImage source={sceneImages[run?.status === "active" ? (run.nodes[0]?.scene ?? preStartScene) : preStartScene]} style={styles.adventureJourneyBackdrop} contentFit="cover" transition={200} />
       </Animated.View>
       <LinearGradient colors={["rgba(8,6,17,0.12)", "rgba(8,6,17,0.82)"]} style={styles.adventureJourneyScrim} />
       <View style={styles.adventureRouteLine}>
@@ -433,7 +443,7 @@ function AdventureJourneyScene({ state, onReturnToDen, focused = false }: { stat
         <View style={styles.adventureEnemyEncounter}>
           <Animated.View style={[styles.adventureClashBurst, clashStyle]} />
           <Image source={enemyImages[enemyImageKey]} style={styles.adventureEnemySprite} resizeMode="contain" />
-          <Text style={styles.adventureEnemyName}>{state.autoBattle.enemyName}</Text>
+          <Text style={styles.adventureEnemyName}>{currentEncounter?.name ?? state.autoBattle.enemyName}</Text>
           <View style={styles.adventureEnemyHpTrack}>
             <View style={[styles.adventureEnemyHpFill, { width: `${enemyHpPercent}%` as any }]} />
           </View>
@@ -1015,16 +1025,21 @@ function CapybaraAdventureBoard({
   const run = state.adventureRun;
   const element = state.dragon.element ?? "fire";
   const theme = elementTheme[element];
-  const pendingNode = run?.pendingNodeId ? getAdventureNodeById(run.pendingNodeId) : null;
+  const pendingNode = run?.pendingNodeId
+    ? (run.nodes.find((n) => n.id === run.pendingNodeId) ?? getAdventureNodeById(run.pendingNodeId))
+    : null;
   const activeNode = pendingNode ?? run?.nodes.find((node) => node.step === run.step) ?? run?.nodes[0] ?? adventureNodes[0];
-  const heroScene = activeNode?.scene ?? (run?.status === "complete" ? "boss" : "forest");
+  const nextDifficultyId: AdventureDifficultyId = run?.status === "complete" ? getNextAdventureDifficultyId(run.difficultyId) : "hatchlingTrail";
+  const heroScene: AdventureNode["scene"] = run?.status === "active"
+    ? (activeNode?.scene ?? adventureDifficultyDefinitions[nextDifficultyId].background)
+    : adventureDifficultyDefinitions[nextDifficultyId].background;
   const power = getDragonPower(state);
   const totalTreasures = treasureOrder.reduce((total, treasureId) => total + (state.treasures[treasureId] ?? 0), 0);
   const chapterMatch = run?.title.match(/Chapter (\d+)/);
   const chapterLabel = chapterMatch ? `Chapter ${chapterMatch[1]}` : "Chapter 1";
-  const displayMaxSteps = run && chapterLabel === "Chapter 1" ? Math.max(run.maxSteps, 60) : run?.maxSteps;
+  const displayMaxSteps = run?.maxSteps;
   const progressLabel = run ? `${chapterLabel} • Stop ${run.step}/${displayMaxSteps}` : "Chapter 1 ready";
-  const progress = run ? Math.min(1, Math.max(0, (run.step - 1) / (displayMaxSteps ?? run.maxSteps))) : 0;
+  const progress = run ? Math.min(1, Math.max(0, (run.step - 1) / run.maxSteps)) : 0;
   const boostedStats = getRunCardBoostedStats(state);
   const chapterHpCurrent = run?.currentHp ?? state.dragon.stats.health;
   const chapterHpMax = run?.maxHp ?? state.dragon.stats.health;
@@ -1037,7 +1052,6 @@ function CapybaraAdventureBoard({
   const message = run?.message ?? "The Ember Gate opens. Choose a route stop and keep the hatchling moving.";
   const hasPendingSkillDraft = Boolean(state.lastSkillDraftOffer && !state.lastSkillDraftOffer.chosenSkillId && run?.status === "active");
   const isFightNode = activeNode.kind === "battle" || activeNode.kind === "elite" || activeNode.kind === "boss";
-  const nextDifficultyId: AdventureDifficultyId = run?.status === "complete" ? getNextAdventureDifficultyId(run.difficultyId) : "hatchlingTrail";
   const nextChapterNumber = nextDifficultyId === "drakeExpedition" ? 2 : nextDifficultyId === "shadowVale" ? 3 : nextDifficultyId === "ancientRift" ? 10 : 1;
   const ctaLabel = !dispatch
     ? "Return to Den"
@@ -1264,7 +1278,7 @@ const styles = StyleSheet.create({
   },
   adventureRouteLine: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.13)",
+    backgroundColor: "transparent",
     borderRadius: 999,
     flexDirection: "row",
     height: 8,
@@ -1278,11 +1292,11 @@ const styles = StyleSheet.create({
   },
   adventureRouteNode: {
     backgroundColor: "rgba(255,255,255,0.42)",
-    borderColor: "rgba(255,255,255,0.28)",
+    borderColor: "rgba(0,0,0,0.55)",
     borderRadius: 999,
-    borderWidth: 1,
-    height: 16,
-    width: 16
+    borderWidth: 2,
+    height: 20,
+    width: 20
   },
   adventureRouteNodeActive: {
     backgroundColor: uiTheme.colors.gold,

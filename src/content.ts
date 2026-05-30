@@ -350,59 +350,192 @@ export const dragonForms: DragonForm[] = [
 ];
 
 export const encounters: Encounter[] = [
+  // Light floor (ch1+2) — gentle/early
   {
-    id: "slime",
+    id: "gleam-moth",
     stage: 1,
-    name: "Bouncy Slime",
-    element: "water",
-    stats: { attack: 8, health: 42, defense: 2, speed: 4, block: 3, dodge: 3, critChance: 4, critDamage: 135 },
-    rewardGold: 18,
-    rewardXp: 16
+    name: "Gleam Moth",
+    element: "light",
+    stats: { attack: 10, health: 48, defense: 2, speed: 7, block: 3, dodge: 8, critChance: 6, critDamage: 140 },
+    rewardGold: 20,
+    rewardXp: 18
   },
   {
-    id: "boar",
+    id: "dawn-sentinel",
+    stage: 1,
+    name: "Dawn Sentinel",
+    element: "light",
+    stats: { attack: 13, health: 60, defense: 5, speed: 4, block: 7, dodge: 4, critChance: 5, critDamage: 136 },
+    rewardGold: 24,
+    rewardXp: 20
+  },
+  {
+    id: "sunmane-lion",
     stage: 2,
-    name: "Briar Boar",
-    element: "earth",
-    stats: { attack: 13, health: 62, defense: 5, speed: 3, block: 8, dodge: 2, critChance: 5, critDamage: 140 },
-    rewardGold: 28,
-    rewardXp: 24
+    name: "Sunmane Lion",
+    element: "light",
+    stats: { attack: 18, health: 78, defense: 5, speed: 8, block: 5, dodge: 6, critChance: 9, critDamage: 148 },
+    rewardGold: 32,
+    rewardXp: 26
   },
   {
-    id: "willow-wisp",
+    id: "aurora-warden",
+    stage: 1,
+    name: "Aurora Crown Warden",
+    element: "light",
+    stats: { attack: 26, health: 150, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
+    rewardGold: 180,
+    rewardXp: 150
+  },
+  // Water floor (ch3+4)
+  {
+    id: "tidecaller-serpent",
     stage: 3,
-    name: "Willow Wisp",
-    element: "fire",
-    stats: { attack: 18, health: 74, defense: 4, speed: 8, block: 4, dodge: 9, critChance: 9, critDamage: 155 },
-    rewardGold: 42,
+    name: "Tidecaller Serpent",
+    element: "water",
+    stats: { attack: 21, health: 84, defense: 5, speed: 9, block: 4, dodge: 11, critChance: 10, critDamage: 158 },
+    rewardGold: 46,
+    rewardXp: 38
+  },
+  {
+    id: "deepmaw-angler",
+    stage: 3,
+    name: "Deepmaw Angler",
+    element: "water",
+    stats: { attack: 19, health: 98, defense: 9, speed: 4, block: 8, dodge: 5, critChance: 7, critDamage: 148 },
+    rewardGold: 44,
     rewardXp: 36
   },
   {
-    id: "ruin-knight",
+    id: "coral-golem",
     stage: 4,
-    name: "Ruin Knight",
-    element: "earth",
-    stats: { attack: 25, health: 116, defense: 9, speed: 5, block: 12, dodge: 4, critChance: 7, critDamage: 150 },
-    rewardGold: 70,
-    rewardXp: 58
-  },
-  {
-    id: "sky-manta",
-    stage: 5,
-    name: "Sky Manta",
+    name: "Coral Golem",
     element: "water",
-    stats: { attack: 32, health: 142, defense: 10, speed: 10, block: 10, dodge: 10, critChance: 12, critDamage: 165 },
-    rewardGold: 95,
-    rewardXp: 82
+    stats: { attack: 30, health: 135, defense: 13, speed: 3, block: 15, dodge: 2, critChance: 6, critDamage: 144 },
+    rewardGold: 75,
+    rewardXp: 62
+  },
+  // Earth floor (ch5+6)
+  {
+    id: "crag-tortoise",
+    stage: 4,
+    name: "Crag Tortoise",
+    element: "earth",
+    stats: { attack: 23, health: 122, defense: 15, speed: 2, block: 17, dodge: 2, critChance: 5, critDamage: 140 },
+    rewardGold: 68,
+    rewardXp: 56
   },
   {
-    id: "sun-lancer",
+    id: "quartz-stag",
+    stage: 4,
+    name: "Quartz Stag",
+    element: "earth",
+    stats: { attack: 28, health: 110, defense: 10, speed: 8, block: 9, dodge: 6, critChance: 9, critDamage: 150 },
+    rewardGold: 72,
+    rewardXp: 60
+  },
+  {
+    id: "granite-brute",
+    stage: 5,
+    name: "Granite Brute",
+    element: "earth",
+    stats: { attack: 36, health: 152, defense: 14, speed: 4, block: 13, dodge: 3, critChance: 7, critDamage: 147 },
+    rewardGold: 96,
+    rewardXp: 80
+  },
+  // Fire floor (ch7+8)
+  {
+    id: "cinder-hound",
+    stage: 5,
+    name: "Cinder Hound",
+    element: "fire",
+    stats: { attack: 34, health: 138, defense: 9, speed: 13, block: 8, dodge: 9, critChance: 13, critDamage: 162 },
+    rewardGold: 92,
+    rewardXp: 78
+  },
+  {
+    id: "ashwing-phoenix",
+    stage: 5,
+    name: "Ashwing Phoenix",
+    element: "fire",
+    stats: { attack: 36, health: 130, defense: 7, speed: 14, block: 6, dodge: 12, critChance: 16, critDamage: 170 },
+    rewardGold: 100,
+    rewardXp: 84
+  },
+  {
+    id: "magma-colossus",
     stage: 6,
-    name: "Sun Lancer",
-    element: "light",
-    stats: { attack: 36, health: 156, defense: 9, speed: 12, block: 8, dodge: 12, critChance: 14, critDamage: 172 },
+    name: "Magma Colossus",
+    element: "fire",
+    stats: { attack: 42, health: 172, defense: 15, speed: 4, block: 11, dodge: 3, critChance: 8, critDamage: 154 },
+    rewardGold: 118,
+    rewardXp: 96
+  },
+  // Dark floor (ch9+10)
+  {
+    id: "void-wretch",
+    stage: 6,
+    name: "Void Wretch",
+    element: "dark",
+    stats: { attack: 34, health: 148, defense: 8, speed: 11, block: 6, dodge: 13, critChance: 14, critDamage: 168 },
+    rewardGold: 108,
+    rewardXp: 90
+  },
+  {
+    id: "gloom-hound",
+    stage: 6,
+    name: "Gloom Hound",
+    element: "dark",
+    stats: { attack: 39, health: 162, defense: 10, speed: 10, block: 8, dodge: 10, critChance: 12, critDamage: 165 },
     rewardGold: 112,
-    rewardXp: 92
+    rewardXp: 94
+  },
+  {
+    id: "wraith-knight",
+    stage: 7,
+    name: "Wraith Knight",
+    element: "dark",
+    stats: { attack: 46, health: 185, defense: 13, speed: 8, block: 11, dodge: 8, critChance: 15, critDamage: 172 },
+    rewardGold: 138,
+    rewardXp: 112
+  },
+  // Dark boss
+  {
+    id: "shadow-demon-lord",
+    stage: 10,
+    name: "Shadow of the First Demon Lord",
+    element: "dark",
+    stats: { attack: 65, health: 290, defense: 20, speed: 12, block: 16, dodge: 12, critChance: 20, critDamage: 200 },
+    rewardGold: 500,
+    rewardXp: 400
+  },
+  // Shadow minions — dark element, recur across all floors except ch1
+  {
+    id: "shade-wisp",
+    stage: 2,
+    name: "Shade Wisp",
+    element: "dark",
+    stats: { attack: 12, health: 55, defense: 3, speed: 8, block: 3, dodge: 8, critChance: 7, critDamage: 140 },
+    rewardGold: 25,
+    rewardXp: 22
+  },
+  {
+    id: "creeping-shade",
+    stage: 3,
+    name: "Creeping Shade",
+    element: "dark",
+    stats: { attack: 16, health: 72, defense: 4, speed: 6, block: 4, dodge: 7, critChance: 8, critDamage: 146 },
+    rewardGold: 38,
+    rewardXp: 32
+  },
+  {
+    id: "hollow-shade",
+    stage: 4,
+    name: "Hollow Shade",
+    element: "dark",
+    stats: { attack: 22, health: 105, defense: 7, speed: 6, block: 6, dodge: 8, critChance: 10, critDamage: 154 },
+    rewardGold: 58,
+    rewardXp: 48
   }
 ];
 
@@ -1103,7 +1236,7 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "titan-stone-hoard",
     step: 30,
-    kind: "elite",
+    kind: "boss",
     title: "Titan Stone Hoard",
     description: "A colossal stone guardian rises from the hoard itself for the middle elite trial of defense, block, and armor-breaking damage.",
     scene: "boss",

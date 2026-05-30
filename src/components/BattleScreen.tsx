@@ -9,31 +9,32 @@ import { gameStageToArtStage } from "../constants/dragonArt";
 import { uiTheme } from "../constants/theme";
 import type { AreaId, AdventureNode, BattleResult, DragonElement, DragonPathId, Encounter, GameAction, GameState, ScreenKey, Stats } from "../types";
 
-export function getAutoBattleEnemyImageKey(enemyName: string, areaId: AreaId): EnemyImageKey {
-  const normalizedName = enemyName.toLowerCase();
+export function getAutoBattleEnemyImageKey(encounterIdOrName: string, areaId: AreaId): EnemyImageKey {
+  // Direct encounter ID lookup (adventure battle path)
+  if (encounterIdOrName in enemyImages) return encounterIdOrName as EnemyImageKey;
 
-  if (normalizedName.includes("slime") || normalizedName.includes("crab")) return "slime";
-  if (normalizedName.includes("wisp") || normalizedName.includes("sprite") || normalizedName.includes("spirit")) return "wisp";
-  if (normalizedName.includes("boar") || normalizedName.includes("wolf") || normalizedName.includes("stag") || normalizedName.includes("ram")) return "boar";
-  if (normalizedName.includes("goblin") || normalizedName.includes("golem") || normalizedName.includes("sentinel")) return "knight";
-  if (normalizedName.includes("serpent") || normalizedName.includes("harpy") || normalizedName.includes("drake")) return "manta";
-  if (normalizedName.includes("void") || normalizedName.includes("nightmare") || normalizedName.includes("rift")) return "chimera";
+  // Keyword fallback for auto-battle display names
+  const n = encounterIdOrName.toLowerCase();
+  if (n.includes("shadow") || n.includes("demon") || n.includes("void") || n.includes("rift")) return "void-wretch";
+  if (n.includes("shade") || n.includes("wisp") || n.includes("sprite") || n.includes("spirit")) return "shade-wisp";
+  if (n.includes("wraith") || n.includes("knight") || n.includes("sentinel") || n.includes("goblin")) return "wraith-knight";
+  if (n.includes("moth") || n.includes("gleam")) return "gleam-moth";
+  if (n.includes("lion") || n.includes("wolf") || n.includes("stag") || n.includes("boar") || n.includes("ram")) return "sunmane-lion";
+  if (n.includes("hound") || n.includes("gloom")) return "gloom-hound";
+  if (n.includes("cinder") || n.includes("ash") || n.includes("ember")) return "cinder-hound";
+  if (n.includes("phoenix")) return "ashwing-phoenix";
+  if (n.includes("colossus") || n.includes("magma") || n.includes("golem") || n.includes("brute")) return "granite-brute";
+  if (n.includes("serpent") || n.includes("angler") || n.includes("tide") || n.includes("reef")) return "tidecaller-serpent";
+  if (n.includes("tortoise") || n.includes("crag") || n.includes("stone") || n.includes("rock")) return "crag-tortoise";
 
   switch (areaId) {
-    case "mysticMeadow":
-      return "slime";
-    case "emberWoods":
-      return "boar";
-    case "tideCavern":
-      return "wisp";
-    case "stonebackHills":
-      return "boar";
-    case "skyRuins":
-      return "manta";
-    case "voidNest":
-      return "chimera";
-    default:
-      return "slime";
+    case "mysticMeadow":  return "gleam-moth";
+    case "emberWoods":    return "cinder-hound";
+    case "tideCavern":    return "tidecaller-serpent";
+    case "stonebackHills": return "crag-tortoise";
+    case "skyRuins":      return "ashwing-phoenix";
+    case "voidNest":      return "void-wretch";
+    default:              return "gleam-moth";
   }
 }
 
@@ -754,7 +755,7 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
     );
   }
 
-  const enemyImageKey = getAutoBattleEnemyImageKey(battle.encounter.name, state.currentArea);
+  const enemyImageKey = getAutoBattleEnemyImageKey(battle.encounter.id, state.currentArea);
   const boostedStats = getRunCardBoostedStats(state);
   const chapterMaxHp = state.adventureRun?.maxHp ?? state.dragon.stats.health;
   const chapterStartHp = battle.battleStartHp ?? (state.adventureRun?.status === "active"
@@ -778,7 +779,7 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
     skyRuins: "shrine",
     voidNest: "boss"
   };
-  const battleScene: AdventureNode["scene"] = battle.nodeKind === "boss" ? "boss" : battle.nodeKind === "elite" ? "ruins" : areaSceneMap[state.currentArea];
+  const battleScene: AdventureNode["scene"] = battle.scene ?? areaSceneMap[state.currentArea];
   const fightCue = !battleStarted
     ? "Square up — tap Start Battle when ready"
     : exchangeComplete
@@ -862,7 +863,7 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
                   <Text style={styles.battleDamageBadgeText}>{enemyDamageBadgeText}</Text>
                 </Animated.View>
               ) : null}
-              <Text style={styles.battleCombatantName}>{battle.title ?? battle.encounter.name}</Text>
+              <Text style={styles.battleCombatantName}>{battle.encounter.name}</Text>
               <View style={styles.battleHpTrack}>
                 <View style={[styles.battleHpFill, { width: enemyHpPercent as any, backgroundColor: "#ff5f7a" }]} />
               </View>

@@ -195,27 +195,27 @@ type JourneyObjective = {
 const journeyObjectives: JourneyObjective[] = [
   {
     title: "Follow the glowing trail",
-    description: "A bouncy slime blocks the first trail marker.",
+    description: "A gleam moth blocks the first trail marker.",
     reward: "+12 XP, +8 gold",
-    enemy: "slime"
+    enemy: "gleam-moth"
   },
   {
     title: "Sniff out a treasure cache",
-    description: "A briar boar guards a buried pouch of dragon coins.",
+    description: "A sunmane lion guards a buried pouch of dragon coins.",
     reward: "+28 gold, +5 gold",
-    enemy: "boar"
+    enemy: "sunmane-lion"
   },
   {
     title: "Reach the first dragon shrine",
-    description: "A willow wisp tests whether the hatchling can focus its breath.",
+    description: "A shade wisp tests whether the hatchling can focus its breath.",
     reward: "+10 gold, +8% evolution",
-    enemy: "wisp"
+    enemy: "shade-wisp"
   },
   {
     title: "Challenge the rift path",
-    description: "The rift chimera appears as the first true boss objective.",
+    description: "A void wretch appears as the first true boss objective.",
     reward: "+50 XP, +25 gold",
-    enemy: "chimera"
+    enemy: "void-wretch"
   }
 ];
 

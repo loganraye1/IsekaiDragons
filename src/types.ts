@@ -245,7 +245,7 @@ export type AdventureNode = {
   kind: AdventureNodeKind;
   title: string;
   description: string;
-  scene: "forest" | "ruins" | "cave" | "shrine" | "camp" | "boss";
+  scene: "forest" | "ruins" | "cave" | "shrine" | "camp" | "boss" | "vaultStone" | "lightMeadow" | "chapter2Light" | "chapter3Water" | "chapter4Water" | "chapter5Earth" | "chapter6Earth" | "chapter7Fire" | "chapter8Fire" | "chapter9Dark" | "chapter10Dark";
   element?: DragonElement;
   encounterId?: string;
   difficulty: number;
@@ -310,6 +310,7 @@ export type BattleResult = {
   damageSummary?: BattleDamageSummary;
   activeSkill?: ActiveSkillSummary;
   nodeKind?: AdventureNodeKind;
+  scene?: AdventureNode["scene"];
   title?: string;
   rewardSummary?: string;
 };
@@ -339,6 +340,8 @@ export type AdventureRun = {
   pendingNodeId: string | null;
   status: "idle" | "active" | "complete" | "failed";
   message: string;
+  startStats?: Stats;
+  eventStatBoosts?: Partial<Stats>;
 };
 
 export type GameSettings = {
@@ -478,6 +481,7 @@ export type GameState = {
   journeyEvents: JourneyEventState;
   returnPresence: ReturnPresenceState;
   statUpgrades: { attack: number; defense: number; health: number };
+  buyUpgrades?: Partial<Record<keyof Stats, number>>;
   pendingStoryCard: StoryCard | null;
   runLevel: RunLevel;
 };

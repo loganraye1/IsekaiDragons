@@ -15,7 +15,9 @@ import {
   View
 } from "react-native";
 import {
+  adventureDifficultyDefinitions,
   dragonPathDefinitions,
+  getNextAdventureDifficultyId,
   getQuestIntervalMs,
   getEvolutionChapterRequirement,
   canEvolveToNextStage,
@@ -400,12 +402,28 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
     ]);
   };
 
+  const run = state.adventureRun;
+  const adventurePreStartDifficultyId = run?.status === "complete"
+    ? getNextAdventureDifficultyId(run.difficultyId)
+    : "hatchlingTrail";
+  const adventureNodeScene = run?.status === "active"
+    ? run.nodes[0]?.scene
+    : adventureDifficultyDefinitions[adventurePreStartDifficultyId].background;
+  const battleNodeScene = state.lastBattle?.scene;
+  const nonDevBgSource = state.activeScreen === "den"
+    ? denBackgroundSource
+    : state.activeScreen === "battle" && battleNodeScene
+      ? sceneImages[battleNodeScene]
+      : state.activeScreen === "adventure" && adventureNodeScene
+        ? sceneImages[adventureNodeScene]
+        : sceneImages.forest;
+
   return (
     <Animated.View style={[styles.guidedStage, evolutionFeedbackStyle]}>
       <DragonDisplay
         element={element}
         dragonSource={getDragonStageImage(state.dragon.stage, element)}
-        backgroundSource={__DEV__ && artValidationMode.enabled ? artValidationBackgrounds[artValidationMode.backgroundKey].source : state.activeScreen === "den" ? denBackgroundSource : sceneImages.forest}
+        backgroundSource={__DEV__ && artValidationMode.enabled ? artValidationBackgrounds[artValidationMode.backgroundKey].source : nonDevBgSource}
         floatingText={floatingReward?.text}
         floatingTextKey={floatingReward?.id}
         showEvolutionBurst={burstKey > 0 && !state.settings.reducedMotion}
@@ -480,7 +498,7 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
             />
           </>
         ) : null}
-        {state.lastLoot && !effectiveReturnPresence?.active && shouldShowLootPopup(state.lastLoot) ? <LootPopup key={state.lastLoot.id} event={state.lastLoot} /> : null}
+        {state.activeScreen !== "battle" && state.lastLoot && !effectiveReturnPresence?.active && shouldShowLootPopup(state.lastLoot) ? <LootPopup key={state.lastLoot.id} event={state.lastLoot} /> : null}
 
         {state.activeScreen === "den" ? <BottomNav
           activePanel={activePanel}
@@ -584,11 +602,11 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
         <DailyLoginRewardModal visible={shouldShowDailyLoginReward} state={state} onClaim={claimDailyLoginReward} />
         {shouldShowJourneyEventModal ? <JourneyEventModal state={state} dispatch={dispatch} /> : null}
         <StoryCardModal
-          card={state.pendingStoryCard ?? null}
+          card={state.activeScreen !== "battle" ? (state.pendingStoryCard ?? null) : null}
           onDismiss={() => dispatch({ type: "dismissStoryCard" })}
         />
         <LevelUpModal
-          cards={state.runLevel?.pendingLevelUpCards ?? null}
+          cards={state.activeScreen !== "battle" ? (state.runLevel?.pendingLevelUpCards ?? null) : null}
           level={state.runLevel?.level ?? 0}
           onSelect={(cardId) => dispatch({ type: "selectLevelUpCard", cardId })}
         />

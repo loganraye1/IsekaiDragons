@@ -1494,6 +1494,7 @@ export const initialGameState: GameState = {
     lastSaveDateAfter: null
   },
   statUpgrades: { attack: 0, defense: 0, health: 0 },
+  buyUpgrades: {},
   pendingStoryCard: null,
   runLevel: initialRunLevel
 };
@@ -1910,8 +1911,8 @@ function hasEvolutionTrait(state: GameState, traitId: EvolutionTraitId) {
 
 const EVOLUTION_CHAPTER_REQUIREMENTS: Partial<Record<DragonStage, number>> = {
   hatchling: 10,
-  drake: 30,
-  dragon: 60
+  drake: 50,
+  dragon: 100
 };
 
 export function getEvolutionChapterRequirement(stage: DragonStage): number | null {
@@ -2340,127 +2341,204 @@ function addStats(stats: Stats, boost: Partial<Stats>): Stats {
   };
 }
 
-export const adventureDifficultyDefinitions: Record<AdventureDifficultyId, { id: AdventureDifficultyId; chapter: number; title: string; nodeCount: 10 | 30 | 60; background: AdventureNode["scene"]; enemyFamilies: string[]; difficultyMultiplier: number; lootTierBonus: number; unlockCompletions: number; description: string }> = {
+function stageStatBonus(stage: DragonStage, base: Stats): Partial<Stats> {
+  const m = stage === "wyrm" ? 0.8 : stage === "dragon" ? 0.5 : stage === "drake" ? 0.25 : 0;
+  if (m === 0) return {};
+  return {
+    attack: Math.floor(base.attack * m),
+    health: Math.floor(base.health * m),
+    defense: Math.floor(base.defense * m),
+    speed: Math.floor(base.speed * m),
+    block: Math.floor(base.block * m),
+    dodge: Math.floor(base.dodge * m),
+    critChance: Math.floor(base.critChance * m),
+    critDamage: Math.floor(base.critDamage * m)
+  };
+}
+
+function statUpgradeBonus(statUpgrades: { attack: number; defense: number; health: number } | undefined): Partial<Stats> {
+  return {
+    attack: (statUpgrades?.attack ?? 0) * 5,
+    defense: (statUpgrades?.defense ?? 0) * 3,
+    health: (statUpgrades?.health ?? 0) * 10
+  };
+}
+
+function buyUpgradeStatBonus(buyUpgrades: Partial<Record<keyof Stats, number>>): Partial<Stats> {
+  const result: Partial<Stats> = {};
+  for (const key of Object.keys(buyUpgrades) as Array<keyof Stats>) {
+    const count = buyUpgrades[key] ?? 0;
+    if (count === 0) continue;
+    (result as Record<string, number>)[key] = key === "health" ? count * 16 : key === "speed" ? count * 1 : count * 3;
+  }
+  return result;
+}
+
+function shopItemStatBonus(inventory: string[]): Partial<Stats> {
+  const result: Partial<Stats> = {};
+  for (const id of inventory) {
+    const item = shopItems.find((s) => s.id === id);
+    if (!item) continue;
+    for (const key of Object.keys(item.statBoost) as Array<keyof Stats>) {
+      (result as Record<string, number>)[key] = ((result as Record<string, number>)[key] ?? 0) + ((item.statBoost as Record<string, number>)[key] ?? 0);
+    }
+  }
+  return result;
+}
+
+export function getStartingStats(state: GameState): Stats {
+  const element = state.dragon.element ?? "fire";
+  const base = addStats(baseStats, elementStatBonus[element]);
+  const withStage = addStats(base, stageStatBonus(state.dragon.stage, base));
+  const withPath = state.dragon.path ? addStats(withStage, dragonPathDefinitions[state.dragon.path].statBoost) : withStage;
+  const withStatUpgrades = addStats(withPath, statUpgradeBonus(state.statUpgrades));
+  const withBuyUpgrades = addStats(withStatUpgrades, buyUpgradeStatBonus(state.buyUpgrades ?? {}));
+  return addStats(withBuyUpgrades, shopItemStatBonus(state.player.inventory));
+}
+
+export const adventureDifficultyDefinitions: Record<AdventureDifficultyId, { id: AdventureDifficultyId; chapter: number; title: string; nodeCount: 10 | 30 | 60; background: AdventureNode["scene"]; backgroundReveal?: { fromNode: number; scene: AdventureNode["scene"] }; enemyFamilies: string[]; difficultyMultiplier: number; lootTierBonus: number; unlockCompletions: number; description: string; element: DragonElement; enemyPool: string[]; bossEncounterId?: string }> = {
   hatchlingTrail: {
     id: "hatchlingTrail",
     chapter: 1,
     title: "Chapter 1: Warden's Gate",
-    nodeCount: 60,
-    background: "forest",
-    enemyFamilies: ["cinder slimes", "ember boars", "fire wisps", "coaljaw sentinels", "gatefire captains"],
+    nodeCount: 30,
+    background: "vaultStone",
+    backgroundReveal: { fromNode: 22, scene: "lightMeadow" },
+    enemyFamilies: ["gleam moths", "dawn sentinels", "sunmane lions"],
     difficultyMultiplier: 0.78,
     lootTierBonus: 0,
     unlockCompletions: 0,
-    // Contract note: full-length 60-stop Chapter 1 Fire adventure.
-    description: "The hatchling's first steps out of the Warden's Vault wind through trader tents, cinder crossings, shrines, treasure caches, and elite ambushes. The Meadow's creatures are already wrong — something is coordinating them. The path ends at the Warden's Gate boss before the world opens up."
+    element: "light",
+    enemyPool: ["gleam-moth", "dawn-sentinel", "sunmane-lion"],
+    bossEncounterId: "aurora-warden",
+    description: "The hatchling's first 30 steps out of the Warden's Vault wind through light crossings, shrines, trader camps, and elite ambushes. The Meadow's creatures are already coordinated. The Aurora Crown Warden waits at step 30 — pass it and the chapter closes."
   },
   drakeExpedition: {
     id: "drakeExpedition",
     chapter: 2,
-    title: "Chapter 2: Sunbeam Spires Path",
+    title: "Chapter 2: Sunbeam Spires",
     nodeCount: 30,
-    background: "cave",
-    enemyFamilies: ["reef slimes", "sky mantas", "moonwell guardians", "gemhide boars", "crystal golems", "radiant wisps", "sun lancers"],
+    background: "chapter2Light",
+    enemyFamilies: ["gleam moths", "dawn sentinels", "sunmane lions"],
     difficultyMultiplier: 1,
     lootTierBonus: 2,
     unlockCompletions: 1,
-    description: "The drake's element has crystallized and the Shadow Minions have noticed. This 30-stop expedition chains Water Moonwell, Earth Crystal Crag, and Light Sunbeam Spires — tide movement, rune markets, radiant wisp crossings, Sun Lancer duels, and a hoard payoff. The creatures here are further corrupted than anything in the Meadow. Some remember what they used to be."
+    element: "light",
+    enemyPool: ["gleam-moth", "dawn-sentinel", "sunmane-lion"],
+    description: "The drake's element has crystallized and the Shadow Minions have noticed. This 30-stop expedition through the Sunbeam Spires chains light corridors, radiant shrines, and hoard caches. The creatures here are further corrupted than anything near the Vault. Some remember what they used to be."
   },
   shadowVale: {
     id: "shadowVale",
     chapter: 3,
-    title: "Chapter 3: Shadow Vale",
+    title: "Chapter 3: Tideglass Hollow",
     nodeCount: 30,
-    background: "ruins",
-    enemyFamilies: ["duskmire slimes", "gloam bats", "nightglass sentinels", "shadow boars", "eclipse knights", "void wisps"],
+    background: "chapter3Water",
+    enemyFamilies: ["tidecaller serpents", "deepmaw anglers", "coral golems"],
     difficultyMultiplier: 1.12,
     lootTierBonus: 3,
     unlockCompletions: 2,
-    description: "The Shadow Vale is what the Meadow becomes when the Rift pressure gets heavy enough. The creatures here were ordinary once — the duskmire slimes, the gloam bats, the eclipse knights. Something hollowed them out and filled the space with Void. Thirty stops through eclipse camps, nightglass ambushes, and hidden shrines end at the Shadow Hoard Warden before the long climb to Chapter 10."
+    element: "water",
+    enemyPool: ["tidecaller-serpent", "deepmaw-angler", "coral-golem"],
+    description: "Tideglass Hollow sits where the tide meets the cavern shelf — glass-still water above, pressure and predators below. Thirty stops through flooded passages, tidal shrines, and deepmaw ambushes end at the Hollow Warden before the descent continues."
   },
   emberDepths: {
     id: "emberDepths",
     chapter: 4,
-    title: "Chapter 4: Ember Depths",
+    title: "Chapter 4: Drowned Galleries",
     nodeCount: 30,
-    background: "cave",
-    enemyFamilies: ["cinder golems", "ash crawlers", "forge sentinels", "ember boars", "coalclaw wardens"],
+    background: "chapter4Water",
+    enemyFamilies: ["tidecaller serpents", "deepmaw anglers", "coral golems"],
     difficultyMultiplier: 1.20,
     lootTierBonus: 4,
     unlockCompletions: 4,
-    description: "The Ember Depths are the fire-and-earth roots beneath the Ember Woods — forge caverns the Elder Wyrm's era used for tempering. The Rift filled them with Void pressure between the coal seams. Thirty stops through ash corridors, smoldering shrines, and forge relics end at the Ember Depths Warden."
+    element: "water",
+    enemyPool: ["tidecaller-serpent", "deepmaw-angler", "coral-golem"],
+    description: "The Drowned Galleries are flooded ruin-halls the Rift pressure submerged generations ago. Thirty stops through sunken corridors, coral formations, and Drowned Gallery ambushes end at the Gallery Warden."
   },
   stonebackCrossing: {
     id: "stonebackCrossing",
     chapter: 5,
-    title: "Chapter 5: Stoneback Sprint",
+    title: "Chapter 5: Stoneback",
     nodeCount: 10,
-    background: "ruins",
-    enemyFamilies: ["rock boars", "stone golems", "basalt rams", "stoneback wardens"],
+    background: "chapter5Earth",
+    enemyFamilies: ["crag tortoises", "quartz stags", "granite brutes"],
     difficultyMultiplier: 1.22,
     lootTierBonus: 4,
     unlockCompletions: 5,
-    description: "Ten stops, two warden-class bosses. The Stoneback Hills garrison once held this crossing against the Rift's second push. The garrison dragons are gone. Their orders remain, absorbed by the Stone Golems and Basalt Rams that still patrol the route. Cross fast."
+    element: "earth",
+    enemyPool: ["crag-tortoise", "quartz-stag", "granite-brute"],
+    description: "Ten stops, two warden-class bosses. The Stoneback Hills garrison once held this crossing against the Rift's second push. The garrison dragons are gone. Their orders remain, absorbed by the Crag Tortoises and Granite Brutes that still patrol the route. Cross fast."
   },
   crystalCrag: {
     id: "crystalCrag",
     chapter: 6,
     title: "Chapter 6: Crystal Crag",
     nodeCount: 30,
-    background: "cave",
-    enemyFamilies: ["cave crabs", "pearl serpents", "drowned spirits", "crystal golems", "tide wardens"],
+    background: "chapter6Earth",
+    enemyFamilies: ["crag tortoises", "quartz stags", "granite brutes"],
     difficultyMultiplier: 1.23,
     lootTierBonus: 5,
     unlockCompletions: 6,
-    description: "Crystal Crag is where Tide Cavern meets the Stoneback shelf — water pressure and earth pressure in the same passage, Void pressure threading between them. Thirty stops through flooded corridors, crystal formations, and Drowned Spirit ambushes end at the Crystal Crag Warden."
+    element: "earth",
+    enemyPool: ["crag-tortoise", "quartz-stag", "granite-brute"],
+    description: "Crystal Crag is where the Stoneback shelf meets the deep earth — quartz formations and granite pressure in the same passage, Void threading between the seams. Thirty stops through crystal corridors, Quartz Stag ambushes, and Granite Brute standoffs end at the Crystal Crag Warden."
   },
   moonlessHollow: {
     id: "moonlessHollow",
     chapter: 7,
-    title: "Chapter 7: Moonless Hollow",
+    title: "Chapter 7: Ember Depths",
     nodeCount: 10,
-    background: "ruins",
-    enemyFamilies: ["hollow bats", "void-tree wraiths", "rootveil hunters", "hollow wardens"],
+    background: "chapter7Fire",
+    enemyFamilies: ["cinder hounds", "ashwing phoenixes", "magma colossi"],
     difficultyMultiplier: 1.24,
     lootTierBonus: 5,
     unlockCompletions: 7,
-    description: "Ten stops, two warden-class bosses. The Moonless Hollow is a dark-forest depression the Rift chose as a containment vessel — it stored something here and sealed the exits with two wardens. Whatever it stored is no longer distinguishable from the Hollow itself. Move through before the distinction stops mattering."
+    element: "fire",
+    enemyPool: ["cinder-hound", "ashwing-phoenix", "magma-colossus"],
+    description: "Ten stops, two warden-class bosses. The Ember Depths are fire-root corridors the Elder Wyrm's era used for forge tempering. The Rift filled them with Void pressure between the coal seams. Two wardens hold the exits. Move through fast."
   },
   skyRuins: {
     id: "skyRuins",
     chapter: 8,
-    title: "Chapter 8: Sky Ruins",
+    title: "Chapter 8: Ashfall Forge",
     nodeCount: 30,
-    background: "shrine",
-    enemyFamilies: ["cloud harpies", "storm sentinels", "aether drakes", "citadel wardens"],
+    background: "chapter8Fire",
+    enemyFamilies: ["cinder hounds", "ashwing phoenixes", "magma colossi"],
     difficultyMultiplier: 1.26,
     lootTierBonus: 6,
     unlockCompletions: 8,
-    description: "The Sunbeam Citadel was a Light dragon capital before the first Rift surge. Thirty stops through its ruins: automated Storm Sentinel patrols, Cloud Harpy rookeries, Aether Drake flight corridors, and the intact Sunbeam shrine the Rift couldn't repurpose. The Sky Ruins Warden runs the Citadel's final protection protocol."
+    element: "fire",
+    enemyPool: ["cinder-hound", "ashwing-phoenix", "magma-colossus"],
+    description: "The Ashfall Forge is what remains of the old fire citadel — forge-halls and cooling chambers now choked with Void pressure. Thirty stops through ash corridors, Ashwing Phoenix rookeries, and Magma Colossus standoffs end at the Forge Warden."
   },
   riftEdge: {
     id: "riftEdge",
     chapter: 9,
-    title: "Chapter 9: Rift Edge",
+    title: "Chapter 9: Shadow Vale",
     nodeCount: 10,
-    background: "boss",
-    enemyFamilies: ["rift scouts", "void pressure wraiths", "herald outriders", "edge wardens"],
+    background: "chapter9Dark",
+    enemyFamilies: ["void wretches", "gloom hounds", "wraith knights"],
     difficultyMultiplier: 1.28,
     lootTierBonus: 6,
     unlockCompletions: 9,
-    description: "Ten stops, three warden-class bosses. The Void pressure here has direction — everything points toward the Ancient Rift. The Rift's immune response has deployed three escalating wardens as a final screen. The Shadow of the First Demon Lord is one chapter ahead. The edge wardens are its advance notice that something is coming."
+    element: "dark",
+    enemyPool: ["void-wretch", "gloom-hound", "wraith-knight"],
+    description: "Ten stops, three warden-class bosses. The Void pressure here has direction — everything points toward the Ancient Rift. Void Wretches and Wraith Knights patrol the approach. The Shadow of the First Demon Lord is one chapter ahead. The wardens here are its advance notice that something is coming."
   },
   ancientRift: {
     id: "ancientRift",
     chapter: 10,
-    title: "Chapter 10: Ancient Rift",
+    title: "Chapter 10: The Moonless Throne",
     nodeCount: 60,
-    background: "boss",
-    enemyFamilies: ["rift heralds", "ancient wyrms", "void bosses"],
+    background: "chapter10Dark",
+    enemyFamilies: ["void wretches", "gloom hounds", "wraith knights"],
     difficultyMultiplier: 1.32,
     lootTierBonus: 5,
     unlockCompletions: 3,
-    description: "Chapter 10 is a 60-stop mythic adventure through the Ancient Rift. The Shadow of the First Demon Lord waits at stop 60 — defeat it to break the seal and unlock drake evolution."
+    element: "dark",
+    enemyPool: ["void-wretch", "gloom-hound", "wraith-knight"],
+    bossEncounterId: "shadow-demon-lord",
+    description: "Chapter 10 is a 60-stop mythic descent through the Moonless Throne. The Shadow of the First Demon Lord waits at stop 60 — defeat it to break the seal and unlock drake evolution."
   }
 };
 
@@ -2706,6 +2784,48 @@ function getRiftEdgeNodeDescription(node: AdventureNode, step: number) {
   return "The Rift Edge is ten stops of concentrated Void pressure, three warden-class encounters, and the last measured distance between you and the Ancient Rift. The Shadow of the First Demon Lord can be felt from here.";
 }
 
+const hatchlingTrailBattleTitles: Partial<Record<number, string>> = {
+  3: "Glimmer Slime Crossing",
+  6: "Sunhide Boar Charge",
+  9: "Radiant Wisp Ambush",
+  10: "Dawnward Sentinel",
+  12: "Prism Slime Crossing",
+  15: "Gleamwing Dive",
+  18: "Lightwell Gate",
+  21: "Sunspire Basecamp",
+  24: "Prism Vow Trial",
+  27: "Dawn Sentinel Gate",
+  30: "Aurora Crown Warden",
+};
+
+const hatchlingTrailBattleDescriptions: Partial<Record<number, string>> = {
+  3: "Crystalline slimes block the crossing, refracting light in unpredictable arcs. Dodge or shatter them before their formations close.",
+  6: "A sunhide boar bursts through radiant undergrowth. Fast and direct — its telegraphed charge doesn't make it easier to stop.",
+  9: "Light-born wisps converge from above, drawn by the dragon's aura. Curious first, aggressive second — both phases are dangerous.",
+  10: "A Vault perimeter construct holds its checkpoint. It was told to guard the gate. No one told it the Vault's purpose had changed.",
+  12: "Prism slimes fill the meadow crossing, splitting light into angles that obscure impact windows. Read timing, not color.",
+  15: "A gleamwing manta circles high before diving — light-fast, precise, and committed once it commits. Dodge windows are narrow.",
+  18: "The lightwell's crossing guardian holds a narrow approach. Ancient in placement, deliberate in movement — it hasn't updated its threat assessment in a long time.",
+  21: "Dawn sentinels at the sunspire basecamp move with more coordination than the earlier scouts. Something near the gate is directing them.",
+  24: "The prism trial is a combat test set at the shrine's approach — not to block entry, but to measure what arrives.",
+  27: "Two sentinels hold the final approach, reinforced by whatever has been coordinating the meadow since the first crossing.",
+  30: "The Aurora Crown Warden is what the Vault's gate was built around — not protecting the gate, but testing what arrives at it. Pass it and the chapter closes.",
+};
+
+function getHatchlingTrailNodeTitle(node: AdventureNode, step: number): string {
+  if (node.kind === "battle" || node.kind === "elite" || node.kind === "boss") {
+    return hatchlingTrailBattleTitles[step] ?? node.title;
+  }
+  return node.title;
+}
+
+function getHatchlingTrailNodeDescription(node: AdventureNode, step: number): string {
+  if (node.kind === "battle" || node.kind === "elite" || node.kind === "boss") {
+    return hatchlingTrailBattleDescriptions[step] ?? node.description;
+  }
+  return node.description;
+}
+
 const SHADOW_DEMON_LORD_TITLE = "Shadow of the First Demon Lord";
 const SHADOW_DEMON_LORD_DESCRIPTION =
   "A memory the Rift could not dissolve — the echo of the last soul who tried to command the Void before it consumed them. It does not fight out of hatred. It fights because it must know whether you are worthy of what comes next. Prove your power here, and the seal that has held back your drake form will finally crack. Fall here, and the Rift takes you instead.";
@@ -2716,6 +2836,9 @@ const SPRINT_CHAPTER_BOSS_STOPS: Partial<Record<AdventureDifficultyId, number[]>
   riftEdge: [3, 7, 10]
 };
 
+const shadowPool = ["shade-wisp", "creeping-shade", "hollow-shade"];
+const SHADOW_EVERY = 4;
+
 function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, difficultyId: AdventureDifficultyId): AdventureNode {
   const difficulty = getAdventureDifficulty(difficultyId);
   const cycle = Math.floor((step - 1) / 60);
@@ -2724,6 +2847,23 @@ function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, diff
   const sprintBossStops = SPRINT_CHAPTER_BOSS_STOPS[difficultyId];
   const isSprintBoss = sprintBossStops?.includes(step) ?? false;
   const resolvedKind = isSprintBoss ? ("boss" as const) : node.kind;
+
+  // Encounter + element resolution
+  const isBossNode = resolvedKind === "boss";
+  const isCombatNode = resolvedKind === "battle" || resolvedKind === "elite";
+  const isChOne = difficulty.chapter === 1;
+  const isShadowNode = !isChOne && isCombatNode && !isBossNode && step % SHADOW_EVERY === 0;
+
+  const getEncounterId = (): string => {
+    if (isBossNode && difficulty.bossEncounterId) return difficulty.bossEncounterId;
+    if (isShadowNode) return shadowPool[(Math.floor(step / SHADOW_EVERY) - 1) % shadowPool.length] ?? shadowPool[0];
+    return difficulty.enemyPool[(step - 1) % difficulty.enemyPool.length] ?? node.encounterId ?? "";
+  };
+
+  const getNodeElement = (): DragonElement => {
+    if (isShadowNode) return "dark";
+    return difficulty.element;
+  };
 
   const getTitle = () => {
     if (isAncientRiftFinalBoss) return SHADOW_DEMON_LORD_TITLE;
@@ -2734,6 +2874,7 @@ function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, diff
     if (difficultyId === "moonlessHollow") return getMoonlessHollowNodeTitle({ ...node, kind: resolvedKind }, step);
     if (difficultyId === "skyRuins") return getSkyRuinsNodeTitle({ ...node, kind: resolvedKind }, step);
     if (difficultyId === "riftEdge") return getRiftEdgeNodeTitle({ ...node, kind: resolvedKind }, step);
+    if (difficultyId === "hatchlingTrail") return getHatchlingTrailNodeTitle({ ...node, kind: resolvedKind }, step);
     return cycle > 0 ? `${difficulty.title}: ${node.title}` : node.title;
   };
 
@@ -2746,6 +2887,7 @@ function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, diff
     if (difficultyId === "moonlessHollow") return getMoonlessHollowNodeDescription({ ...node, kind: resolvedKind }, step);
     if (difficultyId === "skyRuins") return getSkyRuinsNodeDescription({ ...node, kind: resolvedKind }, step);
     if (difficultyId === "riftEdge") return getRiftEdgeNodeDescription({ ...node, kind: resolvedKind }, step);
+    if (difficultyId === "hatchlingTrail") return getHatchlingTrailNodeDescription({ ...node, kind: resolvedKind }, step);
     return node.description;
   };
 
@@ -2757,8 +2899,9 @@ function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, diff
     chapter: difficulty.chapter,
     chapterStop: step,
     evolutionMilestone: isAncientRiftFinalBoss,
-    scene: difficulty.background,
-    element: shadowVale ? "dark" : node.element,
+    scene: (difficulty.backgroundReveal && step >= difficulty.backgroundReveal.fromNode ? difficulty.backgroundReveal.scene : difficulty.background),
+    encounterId: getEncounterId(),
+    element: getNodeElement(),
     title: getTitle(),
     description: getDescription(),
     difficulty: Math.round((node.difficulty * difficulty.difficultyMultiplier + cycle * 0.12) * 100) / 100
@@ -2980,6 +3123,29 @@ function createAdventureRewardBundle(
   };
 }
 
+function applyMidRunReward(state: GameState, reward: AdventureReward): GameState {
+  let nextState = state;
+  if ((reward.gold ?? 0) > 0 || (reward.gems ?? 0) > 0) {
+    nextState = {
+      ...nextState,
+      player: { ...nextState.player, gold: nextState.player.gold + (reward.gold ?? 0), gems: nextState.player.gems + (reward.gems ?? 0) }
+    };
+  }
+  if (reward.statBoost && nextState.adventureRun) {
+    const current = nextState.adventureRun.eventStatBoosts ?? {};
+    const merged: Partial<Stats> = { ...current };
+    for (const key of Object.keys(reward.statBoost) as Array<keyof Stats>) {
+      (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + ((reward.statBoost as Record<string, number>)[key] ?? 0);
+    }
+    nextState = { ...nextState, adventureRun: { ...nextState.adventureRun, eventStatBoosts: merged } };
+  }
+  const xpGain = (reward.xp ?? 0) + (reward.evolution ?? 0);
+  if (xpGain > 0) {
+    nextState = { ...nextState, runLevel: applyRunLevelXp(nextState.runLevel ?? initialRunLevel, xpGain) };
+  }
+  return nextState;
+}
+
 function applyAdventureReward(state: GameState, reward: AdventureReward, fallbackEvolution = 0, context: AdventureRewardContext = {}): GameState {
   if (context.status === "active") {
     return state;
@@ -3026,43 +3192,17 @@ function applyAdventureReward(state: GameState, reward: AdventureReward, fallbac
   return treasureDrop ? addDailyProgress(rewardedState, "earnTreasure1", 1) : rewardedState;
 }
 
-function levelUpDragon(state: GameState, xpGain: number, evolutionGain: number): GameState {
-  let xp = state.dragon.xp + xpGain;
-  let level = state.dragon.level;
-  let stats = state.dragon.stats;
-
-  while (xp >= getXpToLevel(level)) {
-    xp -= getXpToLevel(level);
-    level += 1;
-    stats = addStats(stats, { attack: 3, health: 12, defense: 1, speed: level % 2 === 0 ? 1 : 0 });
-  }
-
-  const evolution = Math.min(100, state.dragon.evolution + evolutionGain);
-  const nextStage = getNextStage(state.dragon.stage, evolution, level);
-
-  return {
-    ...state,
-    dragon: {
-      ...state.dragon,
-      level,
-      xp,
-      evolution,
-      stage: nextStage,
-      stats
-    }
-  };
+function levelUpDragon(state: GameState, _xpGain: number, _evolutionGain: number): GameState {
+  const nextStage = getNextStage(state.dragon.stage, state.completedAdventureRuns ?? 0);
+  if (nextStage === state.dragon.stage) return state;
+  const withNewStage = { ...state, dragon: { ...state.dragon, stage: nextStage } };
+  return { ...withNewStage, dragon: { ...withNewStage.dragon, stats: getStartingStats(withNewStage) } };
 }
 
-function getNextStage(stage: DragonStage, evolution: number, level: number): DragonStage {
-  if (level >= 8 && evolution >= 100) {
-    return "wyrm";
-  }
-  if (level >= 4 && evolution >= 55) {
-    return "drake";
-  }
-  if (stage === "egg" && evolution >= 10) {
-    return "hatchling";
-  }
+function getNextStage(stage: DragonStage, completedRuns: number): DragonStage {
+  if (stage === "dragon" && completedRuns >= 100) return "wyrm";
+  if (stage === "drake" && completedRuns >= 50) return "dragon";
+  if (stage === "hatchling" && completedRuns >= 10) return "drake";
   return stage;
 }
 
@@ -3091,25 +3231,35 @@ function getAdventureEnemyPressureMultiplier(node?: AdventureNode) {
   return Math.round((0.94 + routeProgress * 0.14) * 100) / 100;
 }
 
-export function getRunCardBoostedStats(state: GameState): Stats {
+function computeLevelGains(level: number): Partial<Stats> {
+  if (level <= 1) return {};
+  return {
+    attack: (level - 1) * 3,
+    health: (level - 1) * 12,
+    defense: level - 1,
+    speed: Math.floor((level - 1) / 2)
+  };
+}
+
+export function getRunEffectiveStats(state: GameState): Stats {
+  const run = state.adventureRun;
+  const startStats = run?.startStats ?? getStartingStats(state);
+  const levelGains = computeLevelGains(state.runLevel?.level ?? 1);
+  const eventBoosts = run?.eventStatBoosts ?? {};
+  const baseForRun = addStats(addStats(startStats, levelGains), eventBoosts);
   const activeRunCards = state.runLevel?.activeCards ?? [];
-  if (activeRunCards.length === 0) return state.dragon.stats;
+  if (activeRunCards.length === 0) return baseForRun;
   const delta = activeRunCards.reduce<Partial<Stats>>((acc, card) => {
     for (const key of Object.keys(card.statEffects) as Array<keyof Stats>) {
       (acc as Record<string, number>)[key] = ((acc as Record<string, number>)[key] ?? 0) + (card.statEffects[key] ?? 0);
     }
     return acc;
   }, {});
-  return {
-    attack: state.dragon.stats.attack + (delta.attack ?? 0),
-    health: state.dragon.stats.health + (delta.health ?? 0),
-    defense: state.dragon.stats.defense + (delta.defense ?? 0),
-    speed: state.dragon.stats.speed + (delta.speed ?? 0),
-    block: state.dragon.stats.block + (delta.block ?? 0),
-    dodge: state.dragon.stats.dodge + (delta.dodge ?? 0),
-    critChance: state.dragon.stats.critChance + (delta.critChance ?? 0),
-    critDamage: state.dragon.stats.critDamage + (delta.critDamage ?? 0)
-  };
+  return addStats(baseForRun, delta);
+}
+
+export function getRunCardBoostedStats(state: GameState): Stats {
+  return getRunEffectiveStats(state);
 }
 
 function createBattle(state: GameState, node?: AdventureNode): BattleResult {
@@ -3120,7 +3270,6 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   const encounter = node
     ? {
         ...baseEncounter,
-        name: node.title,
         element: node.element ?? baseEncounter.element,
         stats: scaleStats(baseEncounter.stats, node.difficulty),
         rewardGold: baseEncounter.rewardGold + (node.reward.gold ?? 0),
@@ -3244,6 +3393,7 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     },
     activeSkill: summarizeActiveSkill(activeSkill, activeSkillBonus.combatEffect),
     nodeKind: node?.kind,
+    scene: node?.scene,
     title: node?.title,
     rewardSummary: node ? summarizeReward({ ...node.reward, gold: encounter.rewardGold, xp: encounter.rewardXp }) : undefined
   };
@@ -3388,16 +3538,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const defaultActiveSkill = dragonSkillDrafts.find((skill) => skill.elementFocus === path.element && skill.roleFocus === path.role) ?? null;
 
-      return {
+      const withPath = {
         ...state,
         selectedActiveSkillId: defaultActiveSkill?.id ?? state.selectedActiveSkillId,
         dragon: {
           ...state.dragon,
           path: action.pathId,
-          stats: addStats(state.dragon.stats, path.statBoost),
           chosenTraits: Array.from(new Set([...state.dragon.chosenTraits, `path:${action.pathId}`]))
         }
       };
+      return { ...withPath, dragon: { ...withPath.dragon, stats: getStartingStats(withPath) } };
     }
     case "selectActiveSkill": {
       const selectedSkill = dragonSkillDrafts.find((skill) => skill.id === action.skillId);
@@ -3431,11 +3581,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         phase: "journey",
-        journeyStep: Math.min(3, state.journeyStep + 1),
-        dragon: {
-          ...state.dragon,
-          evolution: Math.min(100, state.dragon.evolution + 4)
-        }
+        journeyStep: Math.min(3, state.journeyStep + 1)
       };
     }
     case "evolveDragon": {
@@ -3446,21 +3592,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      return syncAchievements({
+      const newStage = getManualNextStage(state.dragon.stage);
+      const evolvedState = {
         ...state,
-        dragon: {
-          ...state.dragon,
-          stage: getManualNextStage(state.dragon.stage),
-          evolution: 0,
-          stats: addStats(state.dragon.stats, { attack: 10, health: 35, defense: 4, speed: 2 })
-        },
+        dragon: { ...state.dragon, stage: newStage },
         selectedEvolutionTraits:
           state.dragon.stage === "hatchling" && action.traitId
-            ? {
-                ...state.selectedEvolutionTraits,
-                drake: action.traitId
-              }
+            ? { ...state.selectedEvolutionTraits, drake: action.traitId }
             : state.selectedEvolutionTraits
+      };
+      return syncAchievements({
+        ...evolvedState,
+        dragon: { ...evolvedState.dragon, stats: getStartingStats(evolvedState) }
       });
     }
     case "autoQuestAction": {
@@ -3828,10 +3971,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         : "hatchlingTrail");
 
       const startStep = action.startStep ?? 1;
+      const startStats = getStartingStats(state);
       return {
         ...state,
         activeScreen: "adventure",
-        adventureRun: createAdventureRun(startStep, nextDifficultyId, state.dragon.stats.health),
+        selectedActiveSkillId: null,
+        adventureRun: {
+          ...createAdventureRun(startStep, nextDifficultyId, startStats.health),
+          startStats,
+          eventStatBoosts: {}
+        },
         lastAdventureRewards: null,
         lastSkillDraftOffer: null,
         pendingStoryCard: startStep === 1 ? storyCards[nextDifficultyId].intro : state.pendingStoryCard,
@@ -3879,16 +4028,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           }
         };
         const chapterFinalBoss = isChapterFinalBoss(run, node);
-        nextState = applyAdventureReward(
-          nextState,
-          {
-            ...node.reward,
-            gold: battle.encounter.rewardGold,
-            xp: battle.encounter.rewardXp
-          },
-          chapterFinalBoss ? 18 : node.kind === "elite" || node.kind === "boss" ? 12 : 8,
-          { node, status: chapterFinalBoss ? "complete" : "active", nextStep: Math.min(run.maxSteps, run.step + 1) }
-        );
+        if (chapterFinalBoss) {
+          nextState = applyAdventureReward(
+            nextState,
+            { ...node.reward, gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp },
+            18,
+            { node, status: "complete", nextStep: Math.min(run.maxSteps, run.step + 1) }
+          );
+        } else {
+          nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoost: node.reward.statBoost });
+        }
 
         if ((node.kind === "elite" || node.step === 6) && !nextState.lastSkillDraftOffer?.chosenSkillId) {
           const runSkillDraftOffer = createEliteSkillDraftOffer(nextState, node);
@@ -3936,8 +4085,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       if (run.pendingNodeId === node.id && !node.choices?.length) {
-        const rewardedState = applyAdventureReward(state, node.reward, 3, { node, status: "active", nextStep: Math.min(run.maxSteps, run.step + 1) });
-        const recoveredRun = withAdventureRecoveryStop(run, node);
+        const rewardedState = applyMidRunReward(state, node.reward);
+        const recoveredRun = withAdventureRecoveryStop(rewardedState.adventureRun ?? run, node);
         const shrineXpGain = (node.kind === "shrine" || node.kind === "camp") ? 15 : 0;
         const shrineRunLevel = shrineXpGain > 0 ? applyRunLevelXp(rewardedState.runLevel ?? initialRunLevel, shrineXpGain) : rewardedState.runLevel;
         const recoveryMessage = node.kind === "shrine"
@@ -3999,8 +4148,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      const rewardedState = applyAdventureReward(state, choice.reward, 4, { node, status: "active", nextStep: Math.min(run.maxSteps, run.step + 1) });
-      const recoveredRun = withAdventureRecoveryStop(run, node);
+      const rewardedState = applyMidRunReward(state, choice.reward);
+      const recoveredRun = withAdventureRecoveryStop(rewardedState.adventureRun ?? run, node);
       const recoveryMessage = node.kind === "shrine"
         ? `${choice.label} chosen. Shrine light restored Chapter HP; choose your next stop.`
         : node.kind === "camp"
@@ -4028,7 +4177,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return nextState;
       }
 
-      nextState = {
+      return {
         ...nextState,
         player: {
           ...nextState.player,
@@ -4038,54 +4187,36 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           stagesCleared: Math.max(nextState.player.stagesCleared, battle.encounter.stage)
         }
       };
-
-      return levelUpDragon(nextState, battle.encounter.rewardXp, 12 + battle.encounter.stage * 3);
     }
     case "buyUpgrade": {
       const cost = getUpgradeCost(state, action.stat);
       if (state.player.gold < cost) {
         return state;
       }
-      const boost: Partial<Stats> =
-        action.stat === "health" ? { health: 16 } : action.stat === "speed" ? { speed: 1 } : { [action.stat]: 3 };
-
-      return addDailyProgress({
+      const newBuyUpgrades = {
+        ...(state.buyUpgrades ?? {}),
+        [action.stat]: ((state.buyUpgrades ?? {})[action.stat] ?? 0) + 1
+      };
+      const withBuy = {
         ...state,
-        dragon: {
-          ...state.dragon,
-          stats: addStats(state.dragon.stats, boost),
-          evolution: Math.min(100, state.dragon.evolution + 5)
-        },
-        player: {
-          ...state.player,
-          gold: state.player.gold - cost,
-          upgradesBought: state.player.upgradesBought + 1
-        }
+        buyUpgrades: newBuyUpgrades,
+        player: { ...state.player, gold: state.player.gold - cost, upgradesBought: state.player.upgradesBought + 1 }
+      };
+      return addDailyProgress({
+        ...withBuy,
+        dragon: { ...withBuy.dragon, stats: getStartingStats(withBuy) }
       }, "buyUpgrade3", 1);
     }
     case "upgradeStats": {
       const currentLevel = (state.statUpgrades ?? { attack: 0, defense: 0, health: 0 })[action.stat];
       const upgradeCost = getStatUpgradeCost(action.stat, currentLevel);
       if (state.player.gold < upgradeCost) return state;
-      const statBoost: Partial<Stats> =
-        action.stat === "attack" ? { attack: 5 } :
-        action.stat === "defense" ? { defense: 3 } :
-        { health: 10 };
-      return {
-        ...state,
-        dragon: {
-          ...state.dragon,
-          stats: addStats(state.dragon.stats, statBoost)
-        },
-        player: {
-          ...state.player,
-          gold: state.player.gold - upgradeCost
-        },
-        statUpgrades: {
-          ...(state.statUpgrades ?? { attack: 0, defense: 0, health: 0 }),
-          [action.stat]: currentLevel + 1
-        }
+      const newStatUpgrades = {
+        ...(state.statUpgrades ?? { attack: 0, defense: 0, health: 0 }),
+        [action.stat]: currentLevel + 1
       };
+      const withUpgrade = { ...state, player: { ...state.player, gold: state.player.gold - upgradeCost }, statUpgrades: newStatUpgrades };
+      return { ...withUpgrade, dragon: { ...withUpgrade.dragon, stats: getStartingStats(withUpgrade) } };
     }
     case "dismissStoryCard":
       return { ...state, pendingStoryCard: null };
@@ -4124,20 +4255,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!item || state.player.inventory.includes(item.id) || state.player.gold < item.cost) {
         return state;
       }
-
-      return {
+      const withItem = {
         ...state,
-        dragon: {
-          ...state.dragon,
-          stats: addStats(state.dragon.stats, item.statBoost),
-          evolution: Math.min(100, state.dragon.evolution + 7)
-        },
-        player: {
-          ...state.player,
-          gold: state.player.gold - item.cost,
-          inventory: [...state.player.inventory, item.id]
-        }
+        player: { ...state.player, gold: state.player.gold - item.cost, inventory: [...state.player.inventory, item.id] }
       };
+      return { ...withItem, dragon: { ...withItem.dragon, stats: getStartingStats(withItem) } };
     }
     case "setScreen":
       return { ...state, activeScreen: action.screen };
@@ -4223,6 +4345,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ...initialGameState.statUpgrades,
           ...(action.state.statUpgrades ?? {})
         },
+        buyUpgrades: action.state.buyUpgrades ?? {},
         pendingStoryCard: null,
         runLevel: {
           ...initialRunLevel,
@@ -4282,7 +4405,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           lastSaveDateAfter: null
         });
       }
-      return syncAchievements(resetDailyIfNeeded({
+      const hydratedFinal: GameState = {
         ...hydrated,
         player: {
           ...hydrated.player,
@@ -4323,6 +4446,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               }
             : action.state.lastLoot ?? null,
         lastSavedAt: shouldShowReturnPresence || savedPendingReturn ? lastSaveDateBefore : Date.now()
+      };
+      return syncAchievements(resetDailyIfNeeded({
+        ...hydratedFinal,
+        dragon: { ...hydratedFinal.dragon, stats: getStartingStats(hydratedFinal) }
       }));
     default:
       return state;
