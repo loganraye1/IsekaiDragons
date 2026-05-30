@@ -598,30 +598,26 @@ function AdventureNodeStrip({ nodes, currentNode, clearedNodeIds }: { nodes: Adv
   );
 }
 
-const SKILL_REEL_SPIN_MS = 1100;
-const SKILL_CARD_HEIGHT = 70;
-const SKILL_REEL_PASSES = 3;
-
 function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: GameState; dispatch?: (action: GameAction) => void; focused?: boolean }) {
   const offer = state.lastSkillDraftOffer;
   const runActive = state.adventureRun?.status === "active";
   const reducedMotion = state.settings.reducedMotion;
 
-  const reelSpin = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const fadeIn = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
   const skillKey = offer?.skillIds.join(",") ?? "";
 
   useEffect(() => {
     if (!offer || reducedMotion) return;
-    reelSpin.setValue(0);
-    const spin = Animated.timing(reelSpin, {
+    fadeIn.setValue(0);
+    const anim = Animated.timing(fadeIn, {
       toValue: 1,
-      duration: SKILL_REEL_SPIN_MS,
-      easing: Easing.out(Easing.cubic),
+      duration: 400,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true
     });
-    spin.start();
-    return () => spin.stop();
+    anim.start();
+    return () => anim.stop();
   }, [skillKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!offer || offer.chosenSkillId || !runActive) return null;
@@ -630,46 +626,27 @@ function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: 
     .map((skillId) => dragonSkillDrafts.find((skill) => skill.id === skillId))
     .filter(Boolean) as typeof dragonSkillDrafts;
 
-  const stripTranslateY = reelSpin.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -(SKILL_CARD_HEIGHT * SKILL_REEL_PASSES)]
-  });
-  const reelOpacity = reelSpin.interpolate({
-    inputRange: [0, 0.55, 1],
-    outputRange: [0.35, 0.6, 1]
-  });
-
   return (
     <View style={[styles.fireSkillChoiceRecap, focused && styles.fireSkillChoiceRecapFocused]}>
       <Text style={styles.fireSkillChoiceKicker}>Choose a skill</Text>
       <Text style={styles.fireSkillChoiceTitle}>Pick one run skill for the road ahead.</Text>
-      <View style={styles.fireSkillChoiceGrid}>
+      <Animated.View style={[styles.fireSkillChoiceGrid, { opacity: fadeIn }]}>
         {offeredSkills.map((skill) => (
-          <View key={skill.id} style={[styles.skillReelCard, styles.skillReelWindow]}>
-            <Animated.View style={{ transform: [{ translateY: stripTranslateY }], opacity: reelOpacity }}>
-              {Array.from({ length: SKILL_REEL_PASSES }, (_, i) => (
-                <View key={i} style={[styles.skillReelCardInner, styles.skillReelStripItem]}>
-                  <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
-                  <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
-                  <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
-                </View>
-              ))}
-              <Pressable
-                disabled={!dispatch}
-                onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
-                style={({ pressed }) => [styles.skillReelCardInner, styles.skillReelStripItem, pressed && styles.skillReelCardPressed]}
-              >
-                <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
-                <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
-                <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
-              </Pressable>
-            </Animated.View>
-          </View>
+          <Pressable
+            key={skill.id}
+            disabled={!dispatch}
+            onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
+            style={({ pressed }) => [styles.skillReelCard, styles.skillReelCardInner, pressed && styles.skillReelCardPressed]}
+          >
+            <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
+            <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
+            <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
+          </Pressable>
         ))}
-      </View>
+      </Animated.View>
       {/* Reroll slot: "Reroll (N left)" affordance wires in here
           rerolls available = evolution count (hatchling=0, drake=1, dragon=2, wyrm=3) from state.dragon.stage
-          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → spin re-runs */}
+          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → anim re-runs */}
     </View>
   );
 }
@@ -1111,7 +1088,12 @@ function CapybaraAdventureBoard({
     { label: "Defense", value: `${boostedStats.defense}` }
   ];
   const message = run?.message ?? "The Ember Gate opens. Choose a route stop and keep the hatchling moving.";
-  const hasPendingSkillDraft = Boolean(state.lastSkillDraftOffer && !state.lastSkillDraftOffer.chosenSkillId && run?.status === "active");
+  const hasPendingSkillDraft = Boolean(
+    state.lastSkillDraftOffer &&
+    !state.lastSkillDraftOffer.chosenSkillId &&
+    run?.status === "active" &&
+    state.lastSkillDraftOffer.skillIds.every((id) => dragonSkillDrafts.some((s) => s.id === id))
+  );
   const isFightNode = activeNode.kind === "battle" || activeNode.kind === "elite" || activeNode.kind === "boss";
   const nextChapterNumber = nextDifficultyId === "drakeExpedition" ? 2 : nextDifficultyId === "shadowVale" ? 3 : nextDifficultyId === "ancientRift" ? 10 : 1;
   const isStartingRun = !run || run.status === "failed" || run.status === "complete";
@@ -2602,13 +2584,6 @@ const styles = StyleSheet.create({
   skillReelCard: {
     flexBasis: "30%",
     flexGrow: 1
-  },
-  skillReelWindow: {
-    height: SKILL_CARD_HEIGHT,
-    overflow: "hidden"
-  },
-  skillReelStripItem: {
-    height: SKILL_CARD_HEIGHT
   },
   skillReelCardInner: {
     backgroundColor: "rgba(255,248,239,0.08)",

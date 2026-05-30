@@ -4519,12 +4519,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         lastBattle: action.state.lastBattle ?? null,
         adventureRun: normalizeAdventureRun(action.state.adventureRun, shouldNormalizeStarterHatchling ? starterHatchlingStats.health : action.state.dragon?.stats?.health ?? initialGameState.dragon.stats.health),
         lastAdventureRewards: action.state.lastAdventureRewards ?? null,
-        lastSkillDraftOffer: action.state.lastSkillDraftOffer
-          ? {
-              ...action.state.lastSkillDraftOffer,
-              chosenSkillId: action.state.lastSkillDraftOffer.chosenSkillId ?? null
-            }
-          : null,
+        lastSkillDraftOffer: (() => {
+          const saved = action.state.lastSkillDraftOffer;
+          if (!saved) return null;
+          // Discard offers whose skillIds don't exist in current dragonSkillDrafts (stale from old save)
+          const allResolvable = saved.skillIds.every((id) => dragonSkillDrafts.some((s) => s.id === id));
+          if (!allResolvable) return null;
+          return { ...saved, chosenSkillId: saved.chosenSkillId ?? null };
+        })(),
         eggAnswers: action.state.eggAnswers ?? {},
         eggTaps: action.state.eggTaps ?? initialGameState.eggTaps,
         activeScreen: action.state.activeScreen ?? initialGameState.activeScreen
