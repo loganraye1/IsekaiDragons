@@ -440,23 +440,15 @@ function FireBreathCombatVisual({ state, element = state.dragon.element ?? "fire
   );
 }
 
-export function BattleTacticPreview({ node, encounter, focused = false }: { node: AdventureNode; encounter: Encounter; focused?: boolean }) {
-  const playerAdvantage = getElementMatchupMultiplier(node.element ?? "fire", encounter.element) > 1;
-  const enemyAdvantage = getElementMatchupMultiplier(encounter.element, node.element ?? "fire") > 1;
-  const shadowVale = node.chapter === 3;
-  const tacticChips = [
-    { label: "ATK", detail: playerAdvantage ? "advantage breath" : shadowVale ? "veil pierce" : "steady bite" },
-    { label: "DEF", detail: enemyAdvantage ? "brace counter" : shadowVale ? "guard HP" : "hold ground" },
-    { label: "SPD", detail: node.difficulty >= 1 ? "first swing" : "safe opener" }
-  ];
+export function BattleTacticPreview({ node: _node, encounter: _encounter, focused = false }: { node: AdventureNode; encounter: Encounter; focused?: boolean }) {
+  const tacticChips = ["ATK", "DEF", "SPD"];
 
   return (
     <View style={[styles.battleTacticPreview, focused && styles.battleTacticPreviewFocused]}>
       <View style={styles.battleTacticChipRow}>
-        {tacticChips.map((chip) => (
-          <View key={chip.label} style={styles.battleTacticChip}>
-            <Text style={styles.battleTacticChipLabel}>{chip.label}</Text>
-            <Text numberOfLines={1} style={styles.battleTacticChipText}>{chip.detail}</Text>
+        {tacticChips.map((label) => (
+          <View key={label} style={styles.battleTacticChip}>
+            <Text style={styles.battleTacticChipLabel}>{label}</Text>
           </View>
         ))}
       </View>
@@ -1197,12 +1189,6 @@ const styles = StyleSheet.create({
     color: "#ffb347",
     fontSize: 10,
     fontWeight: "900"
-  },
-  battleTacticChipText: {
-    color: "#d8cfef",
-    fontSize: 10,
-    fontWeight: "800",
-    marginTop: 1
   },
   battleFullScreenArena: {
     flex: 1,

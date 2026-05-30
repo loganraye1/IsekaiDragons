@@ -32,7 +32,7 @@ import DragonImage from "./DragonImage";
 import { gameStageToArtStage } from "../constants/dragonArt";
 import { uiTheme } from "../constants/theme";
 import { SafeExpoImage } from "../ui/SafeMedia";
-import { getAutoBattleEnemyImageKey, BattleTacticPreview } from "./BattleScreen";
+import { getAutoBattleEnemyImageKey } from "./BattleScreen";
 import type { AdventureDifficultyId, AdventureNode, AreaId, GameAction, GameSettings, GameState, Stats } from "../types";
 import { formatGameNumber, formatStat, formatBoost } from "../utils/format";
 
@@ -298,7 +298,7 @@ function AdventureJourneyScene({ state, onReturnToDen, focused = false }: { stat
     : null;
   const currentNode = pendingNode ?? run?.nodes.find((node) => node.step === run.step) ?? run?.nodes[0] ?? null;
   const isFightStop = Boolean(pendingNode && (pendingNode.kind === "battle" || pendingNode.kind === "elite" || pendingNode.kind === "boss"));
-  const showEnemyEncounter = !focused || isFightStop;
+  const showEnemyEncounter = isFightStop;
   const currentEncounter = currentNode?.encounterId
     ? (encounters.find((e) => e.id === currentNode.encounterId) ?? null)
     : null;
@@ -698,23 +698,26 @@ function CurrentAdventureEventCard({
       <Text numberOfLines={focused ? 2 : 2} style={[styles.capybaraEventText, focused && styles.capybaraEventTextFocused]}>{runStatus === "idle" ? "The Ember Gate opens under warm ashfall." : node.description}</Text>
       {node.chapter === 3 ? <ShadowPressureReadout focused={focused} /> : null}
       {recoveryPreview ? <Text style={[styles.capybaraEnemyHint, focused && styles.capybaraEnemyHintFocused]} numberOfLines={focused ? 1 : 2}>{recoveryPreview}</Text> : null}
-      {encounter && !focused ? <Text style={styles.capybaraEnemyHint}>Enemy base: {encounter.name} • x{node.difficulty.toFixed(2)}</Text> : null}
-      {focused && encounter ? <Text style={[styles.capybaraEnemyHint, styles.capybaraEnemyHintFocused]} numberOfLines={1}>Enemy: {encounter.name}</Text> : null}
-      {encounter ? <BattleTacticPreview node={node} encounter={encounter} focused={focused} /> : null}
+      {encounter && !focused && isFightEvent ? <Text style={styles.capybaraEnemyHint}>Enemy base: {encounter.name} • x{node.difficulty.toFixed(2)}</Text> : null}
+      {focused && encounter && isFightEvent ? <Text style={[styles.capybaraEnemyHint, styles.capybaraEnemyHintFocused]} numberOfLines={1}>Enemy: {encounter.name}</Text> : null}
       <FireSkillChoiceRecap node={node} focused={focused} />
       {choices?.length && (!focused || isPending) ? (
         <View style={styles.capybaraChoiceGrid}>
-          {node.choices?.map((choice) => (
-            <Pressable
-              key={choice.id}
-              disabled={!dispatch || !isPending}
-              onPress={() => dispatch?.({ type: "resolveAdventureChoice", nodeId: node.id, choiceId: choice.id })}
-              style={[styles.capybaraChoiceButton, focused && styles.capybaraChoiceButtonFocused, !isPending && styles.capybaraChoiceButtonDisabled]}
-            >
-              <Text style={[styles.capybaraChoiceTitle, focused && styles.capybaraChoiceTitleFocused]}>{choice.label}</Text>
-              <Text numberOfLines={focused ? 1 : undefined} style={[styles.capybaraChoiceText, focused && styles.capybaraChoiceTextFocused]}>{choice.description}</Text>
-            </Pressable>
-          ))}
+          {node.choices?.map((choice) => {
+            const rewardText = formatAdventureReward(choice.reward);
+            return (
+              <Pressable
+                key={choice.id}
+                disabled={!dispatch || !isPending}
+                onPress={() => dispatch?.({ type: "resolveAdventureChoice", nodeId: node.id, choiceId: choice.id })}
+                style={[styles.capybaraChoiceButton, focused && styles.capybaraChoiceButtonFocused, !isPending && styles.capybaraChoiceButtonDisabled]}
+              >
+                <Text style={[styles.capybaraChoiceTitle, focused && styles.capybaraChoiceTitleFocused]}>{choice.label}</Text>
+                <Text style={[styles.capybaraChoiceText, focused && styles.capybaraChoiceTextFocused]}>{choice.description}</Text>
+                {rewardText !== "story progress" ? <RewardChips rewardText={rewardText} /> : null}
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
       <Pressable disabled={primaryDisabled} onPress={onPrimaryPress} style={[styles.capybaraPrimaryCta, focused && styles.capybaraPrimaryCtaFocused, { backgroundColor: primaryDisabled ? "rgba(248,217,135,0.35)" : "#f8d987" }]}>
@@ -1059,7 +1062,6 @@ function CapybaraAdventureBoard({
   const boostedStats = getRunCardBoostedStats(state);
   const chapterHpCurrent = run?.currentHp ?? state.dragon.stats.health;
   const chapterHpMax = run?.maxHp ?? state.dragon.stats.health;
-  const chapterHpLabel = `Chapter HP ${chapterHpCurrent}/${chapterHpMax}`;
   const persistentChapterStats = [
     { label: "Health", value: `${chapterHpCurrent}/${chapterHpMax}` },
     { label: "Attack", value: `${boostedStats.attack}` },
@@ -1134,7 +1136,6 @@ function CapybaraAdventureBoard({
         ) : (
           <View style={styles.capybaraFocusedMiniHud}>
             <Text style={styles.capybaraFocusedMiniHudText}>{progressLabel}</Text>
-            <Text style={[styles.capybaraFocusedMiniHudText, { color: theme.primary }]}>{theme.label} • {chapterHpLabel}</Text>
           </View>
         )}
         {dispatch ? (

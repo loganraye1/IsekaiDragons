@@ -3361,10 +3361,10 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   let latestEnemyCounterDamage = 0;
   let totalPlayerDamage = 0;
   let totalEnemyCounterDamage = 0;
-  const quickBattleRounds = 4;
+  const quickBattleRounds = 15;
   const quickBattleDamageMultiplier = 0.9;
 
-  rounds.push("Fast fight: decisive clashes resolve this battle in four rounds or less.");
+  rounds.push("The clash begins.");
   if (node?.chapter === 3) {
     rounds.push(`Shadow pressure: enemy damage ramps from guarded early ambushes to ${Math.round(enemyPressureMultiplier * 100)}% pressure at this stop.`);
   }
@@ -3434,14 +3434,8 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   }
 
   if (playerHp > 0 && enemyHp > 0) {
-    const wonByPressure = playerHp / getRunCardBoostedStats(state).health >= enemyHp / encounter.stats.health;
-    if (wonByPressure) {
-      enemyHp = 0;
-      rounds.push("Fast fight result: your dragon wins by overwhelming momentum.");
-    } else {
-      playerHp = 0;
-      rounds.push("Fast fight result: the encounter forces a retreat.");
-    }
+    playerHp = 0;
+    rounds.push("Fast fight result: the encounter forces a retreat.");
   }
 
   return {
