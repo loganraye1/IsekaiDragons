@@ -2985,11 +2985,7 @@ function getAdventureHpAfterFight(run: AdventureRun, battle: BattleResult, node:
   if (!battle.won) {
     return 0;
   }
-  if (node.kind === "boss") {
-    return run.maxHp;
-  }
-  const recovery = Math.max(4, Math.ceil(run.maxHp * 0.12));
-  return Math.min(run.maxHp, Math.max(1, battle.playerHp) + recovery);
+  return Math.max(1, battle.playerHp);
 }
 
 function withAdventureHp(run: AdventureRun, currentHp: number) {
