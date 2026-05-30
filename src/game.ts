@@ -3328,6 +3328,42 @@ export function getRunCardBoostedStats(state: GameState): Stats {
   return getRunEffectiveStats(state);
 }
 
+// ─── Rage mechanic ──────────────────────────────────────────────────────────
+const RAGE_CAP = 100;
+const RAGE_FROM_LANDING_HIT = 40;
+const RAGE_FROM_TAKING_HIT = 25;
+const RAGE_BREATH_MULT = 0.35;
+
+const rageBreathByElement: Record<DragonElement, string> = {
+  fire: "Inferno Breath",
+  water: "Glacial Breath",
+  earth: "Venom Burst",
+  light: "Radiant Burst",
+  dark: "Shadow Strike"
+};
+
+// Side-agnostic rage tick + auto-cast helper.
+// Call once per round per combatant: hitLanded = this side dealt a hit, hitTaken = received one.
+// gainMultiplier hooks combo chains, class skills, and item bonuses without touching the formula.
+// Enemy rage (next pass): call with the enemy's own rage/attackStat/element — no copy-paste needed.
+function tickRageAndCast(
+  currentRage: number,
+  hitLanded: boolean,
+  hitTaken: boolean,
+  gainMultiplier: number,
+  attackStat: number,
+  element: DragonElement,
+  targetAlive: boolean
+): { rage: number; breathDamage: number; log: string | null } {
+  const gain = ((hitLanded ? RAGE_FROM_LANDING_HIT : 0) + (hitTaken ? RAGE_FROM_TAKING_HIT : 0)) * gainMultiplier;
+  const newRage = currentRage + gain;
+  if (newRage >= RAGE_CAP && targetAlive) {
+    const breathDamage = Math.max(1, Math.round(attackStat * RAGE_BREATH_MULT));
+    return { rage: 0, breathDamage, log: `Rage builds — ${rageBreathByElement[element]} erupts for ${breathDamage}!` };
+  }
+  return { rage: newRage, breathDamage: 0, log: null };
+}
+
 function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   const baseEncounter =
     encounters.find((item) => item.id === node?.encounterId) ??
@@ -3363,6 +3399,8 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   let totalEnemyCounterDamage = 0;
   const quickBattleRounds = 15;
   const quickBattleDamageMultiplier = 0.9;
+  let rage = 0;
+  const rageGainMultiplier = 1; // hook: combo %, counters, class skills, items multiply rage gain here
 
   rounds.push("The clash begins.");
   if (node?.chapter === 3) {
@@ -3399,6 +3437,7 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       break;
     }
 
+    let tookHit = false;
     if (rollCombatChance(dragonProfile.dodgeChance)) {
       rounds.push(`${encounter.name} lunges, but your dragon dodged with ${dragonProfile.speed} speed and ${Math.round(dragonProfile.dodgeChance * 100)}% dodge.`);
       const activeSkillDodgeCounter = resolveActiveSkillDodgeCounter(activeSkill, true, dragonProfile);
@@ -3407,29 +3446,37 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
         totalPlayerDamage += activeSkillDodgeCounter.damage;
         rounds.push(activeSkillDodgeCounter.log);
       }
-      continue;
+    } else {
+      tookHit = true;
+      const enemyCrit = rollCombatChance(enemyProfile.critChance);
+      const blocked = rollCombatChance(dragonProfile.blockChance);
+      const rawEnemyDamage = Math.max(
+        3,
+        Math.round(
+          ((enemyProfile.attack * disadvantage + enemyProfile.speedTempo) - dragonProfile.defense) *
+            enemyPressureMultiplier *
+            (1 - Math.min(0.85, pathBattleModifier.damageReduction + activeSkillBonus.damageReduction)) *
+            (enemyCrit ? enemyProfile.critDamage : 1)
+        )
+      );
+      const enemyDamage = blocked ? Math.max(1, Math.round(rawEnemyDamage * (1 - dragonProfile.blockReduction))) : rawEnemyDamage;
+      playerHp = Math.max(0, playerHp - enemyDamage);
+      latestEnemyCounterDamage = enemyDamage;
+      totalEnemyCounterDamage += enemyDamage;
+      rounds.push(`${encounter.name} strikes back for ${enemyDamage}${enemyCrit ? " CRIT" : ""}${blocked ? `; blocked ${rawEnemyDamage - enemyDamage} damage with ${Math.round(dragonProfile.blockChance * 100)}% block` : ""}.`);
+      const activeSkillBlockCounter = resolveActiveSkillBlockCounter(activeSkill, blocked, rawEnemyDamage, enemyDamage);
+      if (activeSkillBlockCounter.damage > 0) {
+        enemyHp = Math.max(0, enemyHp - activeSkillBlockCounter.damage);
+        rounds.push(activeSkillBlockCounter.log);
+      }
     }
 
-    const enemyCrit = rollCombatChance(enemyProfile.critChance);
-    const blocked = rollCombatChance(dragonProfile.blockChance);
-    const rawEnemyDamage = Math.max(
-      3,
-      Math.round(
-        ((enemyProfile.attack * disadvantage + enemyProfile.speedTempo) - dragonProfile.defense) *
-          enemyPressureMultiplier *
-          (1 - Math.min(0.85, pathBattleModifier.damageReduction + activeSkillBonus.damageReduction)) *
-          (enemyCrit ? enemyProfile.critDamage : 1)
-      )
-    );
-    const enemyDamage = blocked ? Math.max(1, Math.round(rawEnemyDamage * (1 - dragonProfile.blockReduction))) : rawEnemyDamage;
-    playerHp = Math.max(0, playerHp - enemyDamage);
-    latestEnemyCounterDamage = enemyDamage;
-    totalEnemyCounterDamage += enemyDamage;
-    rounds.push(`${encounter.name} strikes back for ${enemyDamage}${enemyCrit ? " CRIT" : ""}${blocked ? `; blocked ${rawEnemyDamage - enemyDamage} damage with ${Math.round(dragonProfile.blockChance * 100)}% block` : ""}.`);
-    const activeSkillBlockCounter = resolveActiveSkillBlockCounter(activeSkill, blocked, rawEnemyDamage, enemyDamage);
-    if (activeSkillBlockCounter.damage > 0) {
-      enemyHp = Math.max(0, enemyHp - activeSkillBlockCounter.damage);
-      rounds.push(activeSkillBlockCounter.log);
+    const rageResult = tickRageAndCast(rage, true, tookHit, rageGainMultiplier, dragonProfile.attack, dragonElement, enemyHp > 0);
+    rage = rageResult.rage;
+    if (rageResult.breathDamage > 0 && rageResult.log) {
+      enemyHp = Math.max(0, enemyHp - rageResult.breathDamage);
+      totalPlayerDamage += rageResult.breathDamage;
+      rounds.push(rageResult.log);
     }
   }
 

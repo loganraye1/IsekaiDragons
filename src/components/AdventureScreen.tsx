@@ -598,35 +598,76 @@ function AdventureNodeStrip({ nodes, currentNode, clearedNodeIds }: { nodes: Adv
   );
 }
 
+const SKILL_REEL_SPIN_MS = 480;
+const SKILL_REEL_STAGGER_MS = 180;
+
 function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: GameState; dispatch?: (action: GameAction) => void; focused?: boolean }) {
   const offer = state.lastSkillDraftOffer;
   const runActive = state.adventureRun?.status === "active";
-  if (!offer || offer.chosenSkillId || !runActive) {
-    return null;
-  }
+  const reducedMotion = state.settings.reducedMotion;
+
+  const anim0 = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const anim1 = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const anim2 = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+
+  const skillKey = offer?.skillIds.join(",") ?? "";
+
+  useEffect(() => {
+    if (!offer || reducedMotion) return;
+    anim0.setValue(0);
+    anim1.setValue(0);
+    anim2.setValue(0);
+    const spin = Animated.stagger(SKILL_REEL_STAGGER_MS, [
+      Animated.timing(anim0, { toValue: 1, duration: SKILL_REEL_SPIN_MS, easing: Easing.out(Easing.back(1.3)), useNativeDriver: true }),
+      Animated.timing(anim1, { toValue: 1, duration: SKILL_REEL_SPIN_MS, easing: Easing.out(Easing.back(1.3)), useNativeDriver: true }),
+      Animated.timing(anim2, { toValue: 1, duration: SKILL_REEL_SPIN_MS, easing: Easing.out(Easing.back(1.3)), useNativeDriver: true })
+    ]);
+    spin.start();
+    return () => spin.stop();
+  }, [skillKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!offer || offer.chosenSkillId || !runActive) return null;
 
   const offeredSkills = offer.skillIds
     .map((skillId) => dragonSkillDrafts.find((skill) => skill.id === skillId))
     .filter(Boolean) as typeof dragonSkillDrafts;
+
+  const cardAnims = [anim0, anim1, anim2];
 
   return (
     <View style={[styles.fireSkillChoiceRecap, focused && styles.fireSkillChoiceRecapFocused]}>
       <Text style={styles.fireSkillChoiceKicker}>Choose a skill</Text>
       <Text style={styles.fireSkillChoiceTitle}>Pick one run skill for the road ahead.</Text>
       <View style={styles.fireSkillChoiceGrid}>
-        {offeredSkills.map((skill) => (
-          <Pressable
-            key={skill.id}
-            disabled={!dispatch}
-            onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
-            style={styles.fireSkillChoiceChip}
-          >
-            <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
-            <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
-            {!focused ? <Text style={styles.fireSkillChoicePayoff}>{skill.effect}</Text> : null}
-          </Pressable>
-        ))}
+        {offeredSkills.map((skill, index) => {
+          const anim = cardAnims[index] ?? anim0;
+          return (
+            <Animated.View
+              key={skill.id}
+              style={[
+                styles.skillReelCard,
+                {
+                  opacity: anim,
+                  transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-50, 0] }) }]
+                }
+              ]}
+            >
+              <Pressable
+                disabled={!dispatch}
+                onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
+                style={({ pressed }) => [styles.skillReelCardInner, pressed && styles.skillReelCardPressed]}
+              >
+                <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
+                <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
+                <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
+              </Pressable>
+            </Animated.View>
+          );
+        })}
       </View>
+      {/* Reroll slot: "Reroll (N left)" affordance wires in here
+          rerolls available = evolution count (hatchling=0, drake=1, dragon=2, wyrm=3) from state.dragon.stage
+          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → spin re-runs */}
     </View>
   );
 }
@@ -2555,6 +2596,29 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 13,
     marginTop: 2
+  },
+  skillReelCard: {
+    flexBasis: "30%",
+    flexGrow: 1
+  },
+  skillReelCardInner: {
+    backgroundColor: "rgba(255,248,239,0.08)",
+    borderColor: "rgba(255,179,71,0.22)",
+    borderRadius: 13,
+    borderWidth: 1,
+    flex: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 6
+  },
+  skillReelCardPressed: {
+    backgroundColor: "rgba(255,179,71,0.18)"
+  },
+  skillReelEffect: {
+    color: "#ffd280",
+    fontSize: 10,
+    fontWeight: "800",
+    lineHeight: 13,
+    marginTop: 3
   },
   capybaraPrimaryCta: {
     alignItems: "center",
