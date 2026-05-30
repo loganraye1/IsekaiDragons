@@ -3219,8 +3219,6 @@ function applyMidRunReward(state: GameState, reward: AdventureReward, isFightWin
   if (xpGain > 0) {
     nextState = { ...nextState, runLevel: applyRunLevelXp(nextState.runLevel ?? initialRunLevel, xpGain) };
   }
-  // Reconcile after possible level-up: ceiling only (level HP gains don't auto-heal).
-  nextState = reconcileRunHp(nextState, false);
   return nextState;
 }
 
@@ -3310,22 +3308,11 @@ function getAdventureEnemyPressureMultiplier(node?: AdventureNode) {
   return Math.round((0.94 + routeProgress * 0.14) * 100) / 100;
 }
 
-function computeLevelGains(level: number): Partial<Stats> {
-  if (level <= 1) return {};
-  return {
-    attack: (level - 1) * 3,
-    health: (level - 1) * 12,
-    defense: level - 1,
-    speed: Math.floor((level - 1) / 2)
-  };
-}
-
 export function getRunEffectiveStats(state: GameState): Stats {
   const run = state.adventureRun;
   const startStats = run?.startStats ?? getStartingStats(state);
-  const levelGains = computeLevelGains(state.runLevel?.level ?? 1);
   const eventBoosts = run?.eventStatBoosts ?? {};
-  const baseForRun = addStats(addStats(startStats, levelGains), eventBoosts);
+  const baseForRun = addStats(startStats, eventBoosts);
   const activeRunCards = state.runLevel?.activeCards ?? [];
   if (activeRunCards.length === 0) return baseForRun;
   const delta = activeRunCards.reduce<Partial<Stats>>((acc, card) => {

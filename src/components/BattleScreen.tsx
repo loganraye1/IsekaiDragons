@@ -452,10 +452,6 @@ export function BattleTacticPreview({ node, encounter, focused = false }: { node
 
   return (
     <View style={[styles.battleTacticPreview, focused && styles.battleTacticPreviewFocused]}>
-      <Text style={styles.battleTacticKicker}>Fight readout</Text>
-      <Text numberOfLines={focused ? 1 : 2} style={styles.battleTacticTitle}>
-        {shadowVale ? "Shadow Vale: Light/Dark pressure can swing the fight." : playerAdvantage ? "Element advantage: press the breath attack." : enemyAdvantage ? "Enemy pressure: block, dodge, then counter." : "Even matchup: stats decide the exchange."}
-      </Text>
       <View style={styles.battleTacticChipRow}>
         {tacticChips.map((chip) => (
           <View key={chip.label} style={styles.battleTacticChip}>
@@ -1181,18 +1177,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.07)",
     gap: 5,
     padding: 8
-  },
-  battleTacticKicker: {
-    color: "#f8d987",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-    textTransform: "uppercase"
-  },
-  battleTacticTitle: {
-    color: "#fff8ef",
-    fontSize: 12,
-    fontWeight: "900"
   },
   battleTacticChipRow: {
     flexDirection: "row",
