@@ -33,7 +33,6 @@ import { adventureNodes, eggChoices, elementTheme, encounters, quests, shopItems
 import { BALANCE } from "./src/balance";
 import {
   gameReducer,
-  dragonSkillDrafts,
   fireStarterAdventureMilestones,
   productiveWorkNowSlices,
   v02UpdateObjectives,
@@ -100,7 +99,7 @@ import ParticleField from "./src/ui/ParticleField";
 import DragonDisplay, { type AnticipationLevel, type ReturnPresencePhase, type EvolutionMomentPhase, type DragonPathRevealAccent, type ArtValidationMode, defaultArtValidationMode } from "./src/components/DragonDisplay";
 import EggAwakeningStage from "./src/components/EggAwakeningStage";
 import BattleScreen, { getAutoBattleEnemyImageKey, BattleTacticPreview } from "./src/components/BattleScreen";
-import AdventureScreen, { AdventureJourneyScene, CapybaraAdventureBoard } from "./src/components/AdventureScreen";
+import AdventureScreen from "./src/components/AdventureScreen";
 import DenScreen, { SectionCard, EmptyState, PrimaryButton, StatsPanelContent, AdventurePanelContent, GoalsPanelContent, RebirthPanelContent, EvolutionChoiceModal, ReincarnationConfirmModal } from "./src/components/DenScreen";
 import { OnboardingModal, DailyLoginRewardModal, JourneyEventModal, AchievementsModal, DailyGoalsModal, LootPopup, ReturnPresenceToast, PresenceDebugOverlay, PresenceVisualCue, type PresenceTestOverrides } from "./src/components/Modals";
 import { getAutoCompletedGuidedStepIds, GuidedPlaytestOverlay, BalanceDebugPanel, TestChecklist, createBalanceSnapshotExport, DevToggleButton, HatchlingReviewModal, DrakeContinuityReviewPanel, PlaytestNotesPanel, guidedPlaytestSteps } from "./src/components/DevTools";
@@ -3760,69 +3759,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textTransform: "uppercase",
     letterSpacing: 0.3
-  },
-  skillDraftPanel: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderColor: "rgba(255,255,255,0.12)",
-    borderRadius: 18,
-    borderWidth: 1,
-    marginTop: 8,
-    padding: 10
-  },
-  skillDraftGrid: {
-    gap: 7,
-    marginTop: 8
-  },
-  skillDraftCard: {
-    backgroundColor: "rgba(0,0,0,0.16)",
-    borderColor: "rgba(248,217,135,0.18)",
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 9
-  },
-  skillDraftCardSelected: {
-    backgroundColor: "rgba(248,217,135,0.12)",
-    borderColor: "rgba(248,217,135,0.72)"
-  },
-  skillDraftArchetype: {
-    color: "#f8d987",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.1
-  },
-  skillDraftName: {
-    color: "#fff8ef",
-    fontSize: 15,
-    fontWeight: "900",
-    marginTop: 3
-  },
-  skillDraftLine: {
-    color: "#d8cfef",
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 4
-  },
-  skillDraftSynergy: {
-    color: "#a7f3ff",
-    fontSize: 12,
-    fontWeight: "800",
-    lineHeight: 17,
-    marginTop: 6
-  },
-  skillDraftPayoff: {
-    color: "#fde68a",
-    fontSize: 12,
-    fontWeight: "800",
-    lineHeight: 17,
-    marginTop: 6
-  },
-  skillDraftHooks: {
-    color: "#f8d987",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.4,
-    marginTop: 8,
-    textTransform: "uppercase"
   },
   hintText: {
     color: "#bdb2df",

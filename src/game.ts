@@ -23,7 +23,6 @@ import {
   EquipmentItem,
   EquipmentRarity,
   EquipmentSlot,
-  EliteSkillDraftOffer,
   EvolutionTraitId,
   OfflineRewardBundle,
   StoryCard,
@@ -685,39 +684,13 @@ export function getDragonPathBattleModifier(state: GameState) {
 
 export const ACTIVE_SKILL_CROSS_PATH_GOLD_COST = 250;
 
-function createEliteSkillDraftOffer(state: GameState, node: AdventureNode): EliteSkillDraftOffer {
-  return {
-    sourceNodeId: node.id,
-    sourceNodeTitle: node.title,
-    offeredAt: Date.now(),
-    skillIds: pickSkillDraftCards(state),
-    chosenSkillId: null,
-    reason: node.kind === "elite"
-      ? "Elite victory: choose one run skill for the rest of this adventure."
-      : "Battle insight: choose one run skill for the rest of this adventure."
-  };
-}
-
 export function getActiveSkillUnlockState(state: GameState, skill: DragonSkillDraft) {
   const pathId = state.dragon.path;
-  const runDraftOffer = state.adventureRun?.status === "active" && state.lastSkillDraftOffer?.skillIds.includes(skill.id)
-    ? state.lastSkillDraftOffer
-    : null;
-  if (runDraftOffer?.chosenSkillId === skill.id || (runDraftOffer && !runDraftOffer.chosenSkillId)) {
-    return {
-      unlocked: true,
-      requirement: runDraftOffer.chosenSkillId === skill.id
-        ? `Temporary run skill picked: ${runDraftOffer.sourceNodeTitle}.`
-        : `Choose one temporary run skill from ${runDraftOffer.sourceNodeTitle}.`,
-      isPathDefault: false,
-      cost: 0
-    };
-  }
 
   if (!pathId) {
     return {
       unlocked: false,
-      requirement: "Choose a dragon path first or earn a temporary adventure skill draft.",
+      requirement: "Choose a dragon path to slot a skill.",
       isPathDefault: false,
       cost: 0
     };
@@ -729,33 +702,6 @@ export function getActiveSkillUnlockState(state: GameState, skill: DragonSkillDr
     return {
       unlocked: true,
       requirement: "Unlocked: default path skill.",
-      isPathDefault,
-      cost: 0
-    };
-  }
-
-  if (state.lastSkillDraftOffer?.skillIds.includes(skill.id)) {
-    if (state.lastSkillDraftOffer.chosenSkillId === skill.id) {
-      return {
-        unlocked: true,
-        requirement: `Draft picked: ${state.lastSkillDraftOffer.sourceNodeTitle}.`,
-        isPathDefault,
-        cost: 0
-      };
-    }
-
-    if (!state.lastSkillDraftOffer.chosenSkillId) {
-      return {
-        unlocked: true,
-        requirement: `Choose one draft skill from ${state.lastSkillDraftOffer.sourceNodeTitle}.`,
-        isPathDefault,
-        cost: 0
-      };
-    }
-
-    return {
-      unlocked: false,
-      requirement: `Locked: draft pick already spent on ${state.lastSkillDraftOffer.chosenSkillId}.`,
       isPathDefault,
       cost: 0
     };
@@ -1222,21 +1168,6 @@ const runCardPool: RunCard[] = [
 const RUN_LEVEL_XP_PER_LEVEL = 100;
 const RARITY_WEIGHTS: Record<RunCardRarity, number> = { common: 60, rare: 30, mythic: 10 };
 
-function pickSkillDraftCards(state: GameState): string[] {
-  const path = state.dragon.path ? dragonPathDefinitions[state.dragon.path] : null;
-  const element = path?.element ?? state.dragon.element ?? "fire";
-  const role = path?.role ?? "raider";
-  const elementPool = dragonSkillDrafts.filter((s) => s.elementFocus === element);
-  const crossPool = dragonSkillDrafts.filter((s) => s.elementFocus !== element);
-  // tier 1: element + role match; tier 2: element only; tier 3: cross-element fill when pool is thin
-  const tier1 = [...elementPool.filter((s) => s.roleFocus === role)].sort(() => Math.random() - 0.5);
-  const tier2 = [...elementPool.filter((s) => s.roleFocus !== role)].sort(() => Math.random() - 0.5);
-  const tier3 = [...crossPool].sort(() => Math.random() - 0.5);
-  const seen = new Set<string>();
-  const unique = [...tier1, ...tier2, ...tier3].filter((s) => !seen.has(s.id) && Boolean(seen.add(s.id)));
-  return unique.slice(0, 3).map((s) => s.id);
-}
-
 function pickRunLevelUpCards(): RunCard[] {
   const totalWeight = RARITY_WEIGHTS.common + RARITY_WEIGHTS.rare + RARITY_WEIGHTS.mythic;
   const roll = Math.random() * totalWeight;
@@ -1512,7 +1443,6 @@ export const initialGameState: GameState = {
   },
   completedAdventureRuns: 0,
   lastAdventureRewards: null,
-  lastSkillDraftOffer: null,
   hasSeenIntro: false,
   tutorialCompleted: false,
   lastLoginRewardDate: null,
@@ -3689,29 +3619,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case "selectActiveSkill": {
       const selectedSkill = dragonSkillDrafts.find((skill) => skill.id === action.skillId);
-      const isActiveRunDraftChoice = Boolean(
-        selectedSkill &&
-          state.adventureRun?.status === "active" &&
-          state.lastSkillDraftOffer?.skillIds.includes(selectedSkill.id) &&
-          !state.lastSkillDraftOffer.chosenSkillId
-      );
-      if (!selectedSkill || (!isActiveRunDraftChoice && !getActiveSkillUnlockState(state, selectedSkill).unlocked)) {
+      if (!selectedSkill || !getActiveSkillUnlockState(state, selectedSkill).unlocked) {
         return state;
       }
-
-      const shouldClaimEliteDraftChoice = isActiveRunDraftChoice ||
-        (state.lastSkillDraftOffer?.skillIds.includes(selectedSkill.id) &&
-        !state.lastSkillDraftOffer.chosenSkillId &&
-        !(state.dragon.path && getActiveSkillUnlockState(state, selectedSkill).isPathDefault));
-
       return {
         ...state,
-        lastSkillDraftOffer: shouldClaimEliteDraftChoice && state.lastSkillDraftOffer
-          ? {
-              ...state.lastSkillDraftOffer,
-              chosenSkillId: selectedSkill.id
-            }
-          : state.lastSkillDraftOffer,
         selectedActiveSkillId: selectedSkill.id
       };
     }
@@ -4131,7 +4043,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           runFightsWon: 0
         },
         lastAdventureRewards: null,
-        lastSkillDraftOffer: null,
         pendingStoryCard: startStep === 1 ? storyCards[nextDifficultyId].intro : regenState.pendingStoryCard,
         runLevel: initialRunLevel
       };
@@ -4157,7 +4068,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           const failedRunState = {
             ...failedWithRefund,
             lastAdventureRewards: createAdventureRewardBundle(failedWithRefund, failedWithRefund, {}, { node, status: "failed", nextStep: run.step }, null, null, deathRefund),
-            selectedActiveSkillId: state.lastSkillDraftOffer?.skillIds.includes(state.selectedActiveSkillId ?? "") ? null : state.selectedActiveSkillId,
+            selectedActiveSkillId: state.selectedActiveSkillId,
             adventureRun: {
               ...withAdventureHp(run, 0),
               visitedNodeIds: [...run.visitedNodeIds, node.id],
@@ -4191,15 +4102,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoost: node.reward.statBoost }, true);
         }
 
-        if ((node.kind === "elite" || node.step === 6) && !nextState.lastSkillDraftOffer?.chosenSkillId) {
-          const runSkillDraftOffer = createEliteSkillDraftOffer(nextState, node);
-          nextState = {
-            ...nextState,
-            lastSkillDraftOffer: runSkillDraftOffer,
-            lastLoot: null
-          };
-        }
-
         const battleXpGain = (node.kind === "boss" || node.kind === "elite") ? 55 : 35;
         const updatedRunLevel = applyRunLevelXp(nextState.runLevel ?? initialRunLevel, battleXpGain);
         nextState = { ...nextState, runLevel: updatedRunLevel };
@@ -4219,7 +4121,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           : "Boss defeated. Chapter summary unlocked.";
         return {
           ...completionProgressState,
-          selectedActiveSkillId: chapterFinalBoss && state.lastSkillDraftOffer?.skillIds.includes(state.selectedActiveSkillId ?? "") ? null : completionProgressState.selectedActiveSkillId,
+          selectedActiveSkillId: completionProgressState.selectedActiveSkillId,
           pendingStoryCard: chapterFinalBoss ? storyCards[run.difficultyId].outro : completionProgressState.pendingStoryCard,
           lastLoot: ancientRiftFinalBossWon
             ? {
@@ -4523,14 +4425,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         lastBattle: action.state.lastBattle ?? null,
         adventureRun: normalizeAdventureRun(action.state.adventureRun, shouldNormalizeStarterHatchling ? starterHatchlingStats.health : action.state.dragon?.stats?.health ?? initialGameState.dragon.stats.health),
         lastAdventureRewards: action.state.lastAdventureRewards ?? null,
-        lastSkillDraftOffer: (() => {
-          const saved = action.state.lastSkillDraftOffer;
-          if (!saved) return null;
-          // Discard offers whose skillIds don't exist in current dragonSkillDrafts (stale from old save)
-          const allResolvable = saved.skillIds.every((id) => dragonSkillDrafts.some((s) => s.id === id));
-          if (!allResolvable) return null;
-          return { ...saved, chosenSkillId: saved.chosenSkillId ?? null };
-        })(),
         eggAnswers: action.state.eggAnswers ?? {},
         eggTaps: action.state.eggTaps ?? initialGameState.eggTaps,
         activeScreen: action.state.activeScreen ?? initialGameState.activeScreen

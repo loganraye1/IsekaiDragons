@@ -5,7 +5,6 @@ import { adventureNodes, elementTheme, encounters } from "../content";
 import {
   adventureDifficultyDefinitions,
   dragonPathDefinitions,
-  dragonSkillDrafts,
   fireStarterAdventureMilestones,
   productiveWorkNowSlices,
   v02UpdateObjectives,
@@ -545,34 +544,6 @@ function ShadowPressureReadout({ focused = false }: { focused?: boolean }) {
   );
 }
 
-function FireSkillChoiceRecap({ node, focused = false }: { node: AdventureNode; focused?: boolean }) {
-  if (node.kind !== "elite") {
-    return null;
-  }
-
-  const fireSkillChoices = [
-    { name: "Ash Warden", hook: "block + defense", payoff: "protect the hoard with counter-burns" },
-    { name: "Inferno Raider", hook: "attack + crit", payoff: "burst through enemies with Overheat Fang" },
-    { name: "Sunscale Guide", hook: "speed + dodge", payoff: "read the route and control tempo" }
-  ];
-
-  return (
-    <View style={[styles.fireSkillChoiceRecap, focused && styles.fireSkillChoiceRecapFocused]}>
-      <Text style={styles.fireSkillChoiceKicker}>Skill reward ahead</Text>
-      <Text style={styles.fireSkillChoiceTitle}>Win this elite fight to choose a new run skill.</Text>
-      <View style={styles.fireSkillChoiceGrid}>
-        {fireSkillChoices.map((choice) => (
-          <View key={choice.name} style={styles.fireSkillChoiceChip}>
-            <Text style={styles.fireSkillChoiceName}>{choice.name}</Text>
-            <Text style={styles.fireSkillChoiceHook}>{choice.hook}</Text>
-            {!focused ? <Text style={styles.fireSkillChoicePayoff}>{choice.payoff}</Text> : null}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 function AdventureNodeStrip({ nodes, currentNode, clearedNodeIds }: { nodes: AdventureNode[]; currentNode: AdventureNode; clearedNodeIds: string[] }) {
   const currentStep = currentNode.step;
   const currentIndex = Math.max(0, nodes.findIndex((node) => node.step === currentStep));
@@ -595,84 +566,6 @@ function AdventureNodeStrip({ nodes, currentNode, clearedNodeIds }: { nodes: Adv
         );
       })}
     </ScrollView>
-  );
-}
-
-function AdventureSkillDraftCard({ state, dispatch, focused = false }: { state: GameState; dispatch?: (action: GameAction) => void; focused?: boolean }) {
-  const offer = state.lastSkillDraftOffer;
-  const runActive = state.adventureRun?.status === "active";
-  const reducedMotion = state.settings.reducedMotion;
-
-  const cardAnims = useRef([
-    new Animated.Value(reducedMotion ? 1 : 0),
-    new Animated.Value(reducedMotion ? 1 : 0),
-    new Animated.Value(reducedMotion ? 1 : 0)
-  ]).current;
-
-  const skillKey = offer?.skillIds.join(",") ?? "";
-
-  useEffect(() => {
-    if (!offer) return;
-    if (reducedMotion) {
-      cardAnims.forEach((a) => a.setValue(1));
-      return;
-    }
-    cardAnims.forEach((a) => a.setValue(0));
-    const stagger = Animated.parallel(
-      cardAnims.map((anim, i) =>
-        Animated.timing(anim, {
-          toValue: 1,
-          duration: 400,
-          delay: i * 200,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true
-        })
-      )
-    );
-    stagger.start();
-    return () => stagger.stop();
-  }, [skillKey, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!offer || offer.chosenSkillId || !runActive) return null;
-
-  const offeredSkills = offer.skillIds
-    .map((skillId) => dragonSkillDrafts.find((skill) => skill.id === skillId))
-    .filter(Boolean) as typeof dragonSkillDrafts;
-
-  return (
-    <View style={[styles.fireSkillChoiceRecap, focused && styles.fireSkillChoiceRecapFocused]}>
-      <Text style={styles.fireSkillChoiceKicker}>Choose a skill</Text>
-      <Text style={styles.fireSkillChoiceTitle}>Pick one run skill for the road ahead.</Text>
-      <View style={styles.fireSkillChoiceGrid}>
-        {offeredSkills.map((skill, index) => (
-          <Animated.View
-            key={skill.id}
-            style={[
-              styles.skillReelCard,
-              {
-                opacity: cardAnims[index],
-                transform: [{
-                  translateY: cardAnims[index].interpolate({ inputRange: [0, 1], outputRange: [8, 0] })
-                }]
-              }
-            ]}
-          >
-            <Pressable
-              disabled={!dispatch}
-              onPress={() => dispatch?.({ type: "selectActiveSkill", skillId: skill.id })}
-              style={({ pressed }) => [styles.skillReelCardInner, pressed && styles.skillReelCardPressed]}
-            >
-              <Text style={styles.fireSkillChoiceName}>{skill.name}</Text>
-              <Text style={styles.fireSkillChoiceHook}>{skill.trigger}</Text>
-              <Text style={styles.skillReelEffect}>{skill.activeBonus.combatEffect}</Text>
-            </Pressable>
-          </Animated.View>
-        ))}
-      </View>
-      {/* Reroll slot: "Reroll (N left)" affordance wires in here
-          rerolls available = evolution count (hatchling=0, drake=1, dragon=2, wyrm=3) from state.dragon.stage
-          dispatch { type: "rerollSkillDraft" } regenerates skillIds → skillKey changes → stagger re-runs */}
-    </View>
   );
 }
 
@@ -745,7 +638,6 @@ function CurrentAdventureEventCard({
       {recoveryPreview ? <Text style={[styles.capybaraEnemyHint, focused && styles.capybaraEnemyHintFocused]} numberOfLines={focused ? 1 : 2}>{recoveryPreview}</Text> : null}
       {encounter && !focused && isFightEvent ? <Text style={styles.capybaraEnemyHint}>Enemy base: {encounter.name} • x{node.difficulty.toFixed(2)}</Text> : null}
       {focused && encounter && isFightEvent ? <Text style={[styles.capybaraEnemyHint, styles.capybaraEnemyHintFocused]} numberOfLines={1}>Enemy: {encounter.name}</Text> : null}
-      <FireSkillChoiceRecap node={node} focused={focused} />
       {choices?.length && (!focused || isPending) ? (
         <View style={styles.capybaraChoiceGrid}>
           {node.choices?.map((choice) => {
@@ -1113,12 +1005,6 @@ function CapybaraAdventureBoard({
     { label: "Defense", value: `${boostedStats.defense}` }
   ];
   const message = run?.message ?? "The Ember Gate opens. Choose a route stop and keep the hatchling moving.";
-  const hasPendingSkillDraft = Boolean(
-    state.lastSkillDraftOffer &&
-    !state.lastSkillDraftOffer.chosenSkillId &&
-    run?.status === "active" &&
-    state.lastSkillDraftOffer.skillIds.every((id) => dragonSkillDrafts.some((s) => s.id === id))
-  );
   const isFightNode = activeNode.kind === "battle" || activeNode.kind === "elite" || activeNode.kind === "boss";
   const nextChapterNumber = nextDifficultyId === "drakeExpedition" ? 2 : nextDifficultyId === "shadowVale" ? 3 : nextDifficultyId === "ancientRift" ? 10 : 1;
   const isStartingRun = !run || run.status === "failed" || run.status === "complete";
@@ -1250,8 +1136,7 @@ function CapybaraAdventureBoard({
         </View>
       ) : null}
 
-      {hasPendingSkillDraft ? <AdventureSkillDraftCard state={state} dispatch={dispatch} focused={focused} /> : null}
-      {!hasPendingSkillDraft ? <CurrentAdventureEventCard focused={focused} node={activeNode} runStatus={run?.status ?? "idle"} isPending={Boolean(pendingNode)} dispatch={dispatch} primaryLabel={ctaLabel} onPrimaryPress={ctaAction} primaryDisabled={energyBlocked} /> : null}
+      <CurrentAdventureEventCard focused={focused} node={activeNode} runStatus={run?.status ?? "idle"} isPending={Boolean(pendingNode)} dispatch={dispatch} primaryLabel={ctaLabel} onPrimaryPress={ctaAction} primaryDisabled={energyBlocked} />
       {(run?.status === "complete" || run?.status === "failed") && state.lastAdventureRewards ? <AdventureRewardRecap state={state} focused={focused} onReturnToDen={() => dispatch?.({ type: "setScreen", screen: "den" })} /> : null}
     </View>
   );
@@ -2522,15 +2407,6 @@ const styles = StyleSheet.create({
   capybaraChoiceTextFocused: {
     color: "#d8cfef"
   },
-  fireSkillChoiceRecap: {
-    backgroundColor: "rgba(255,120,79,0.12)",
-    borderColor: "rgba(255,120,79,0.32)",
-    borderRadius: 18,
-    borderWidth: 1,
-    gap: 7,
-    marginTop: 10,
-    padding: 10
-  },
   shadowPressureReadout: {
     backgroundColor: "rgba(139,92,246,0.14)",
     borderColor: "rgba(217,204,255,0.28)",
@@ -2555,79 +2431,6 @@ const styles = StyleSheet.create({
     color: "#f3edff",
     fontSize: 11,
     fontWeight: "800"
-  },
-  fireSkillChoiceRecapFocused: {
-    backgroundColor: "rgba(255,120,79,0.1)",
-    gap: 5,
-    padding: 8
-  },
-  fireSkillChoiceKicker: {
-    color: "#ff784f",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-    textTransform: "uppercase"
-  },
-  fireSkillChoiceTitle: {
-    color: "#fff8ef",
-    fontSize: 12,
-    fontWeight: "900"
-  },
-  fireSkillChoiceGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6
-  },
-  fireSkillChoiceChip: {
-    backgroundColor: "rgba(255,248,239,0.08)",
-    borderColor: "rgba(255,179,71,0.22)",
-    borderRadius: 13,
-    borderWidth: 1,
-    flexBasis: "30%",
-    flexGrow: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 6
-  },
-  fireSkillChoiceName: {
-    color: "#ffb347",
-    fontSize: 11,
-    fontWeight: "900"
-  },
-  fireSkillChoiceHook: {
-    color: "#fff8ef",
-    fontSize: 10,
-    fontWeight: "800",
-    marginTop: 2
-  },
-  fireSkillChoicePayoff: {
-    color: "#d8cfef",
-    fontSize: 10,
-    fontWeight: "700",
-    lineHeight: 13,
-    marginTop: 2
-  },
-  skillReelCard: {
-    flexBasis: "30%",
-    flexGrow: 1
-  },
-  skillReelCardInner: {
-    backgroundColor: "rgba(255,248,239,0.08)",
-    borderColor: "rgba(255,179,71,0.22)",
-    borderRadius: 13,
-    borderWidth: 1,
-    flex: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 6
-  },
-  skillReelCardPressed: {
-    backgroundColor: "rgba(255,179,71,0.18)"
-  },
-  skillReelEffect: {
-    color: "#ffd280",
-    fontSize: 10,
-    fontWeight: "800",
-    lineHeight: 13,
-    marginTop: 3
   },
   capybaraPrimaryCta: {
     alignItems: "center",

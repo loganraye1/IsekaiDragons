@@ -29,15 +29,6 @@ export type ActiveSkillSummary = {
   combatEffect: string;
 };
 
-export type EliteSkillDraftOffer = {
-  sourceNodeId: string;
-  sourceNodeTitle: string;
-  offeredAt: number;
-  skillIds: string[];
-  chosenSkillId: string | null;
-  reason: string;
-};
-
 export type SupportingSystemRecommendation = {
   id: string;
   lane: "gear-relics" | "hoard" | "idle" | "daily-starter" | "automation";
@@ -486,7 +477,6 @@ export type GameState = {
   adventureCompletions: Record<AdventureDifficultyId, number>;
   completedAdventureRuns: number;
   lastAdventureRewards: AdventureRewardBundle | null;
-  lastSkillDraftOffer: EliteSkillDraftOffer | null;
   hasSeenIntro: boolean;
   tutorialCompleted: boolean;
   lastLoginRewardDate: string | null;
