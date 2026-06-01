@@ -42,7 +42,9 @@ import {
   TreasureId,
   RunCard,
   RunCardRarity,
-  RunLevel
+  RunLevel,
+  StatusEffect,
+  StatusLogEntry
 } from "./types";
 
 const baseStats: Stats = {
@@ -3276,6 +3278,46 @@ export function getRunCardBoostedStats(state: GameState): Stats {
   return getRunEffectiveStats(state);
 }
 
+// ─── Status effect engine ───────────────────────────────────────────────────
+const BURN_ROUNDS = 3;
+const BURN_DAMAGE_PER_TICK_MULT = 0.15;
+
+function applyStatus(statuses: StatusEffect[], incoming: StatusEffect): StatusEffect[] {
+  const existing = statuses.find(s => s.type === incoming.type);
+  if (!existing) return [...statuses, incoming];
+  return statuses.map(s => {
+    if (s.type !== incoming.type) return s;
+    if (s.type === "poison") return { ...s, stacks: s.stacks + incoming.stacks, damage: s.damage + incoming.damage, rounds: Math.max(s.rounds, incoming.rounds) };
+    return { ...s, rounds: Math.max(s.rounds, incoming.rounds) };
+  });
+}
+
+function tickStatuses(
+  statuses: StatusEffect[],
+  hp: number,
+  sideLabel: string,
+  log: string[]
+): { hp: number; statuses: StatusEffect[]; frozen: boolean } {
+  let resultHp = hp;
+  let frozen = false;
+  const next: StatusEffect[] = [];
+  for (const s of statuses) {
+    if (s.type === "burn") {
+      resultHp = Math.max(0, resultHp - s.damage);
+      log.push(`${sideLabel}Burn sears for ${s.damage}!${s.rounds > 1 ? ` (${s.rounds - 1} round${s.rounds - 1 > 1 ? "s" : ""} left)` : " (fades)"}`);
+    } else if (s.type === "poison") {
+      const dmg = s.damage * s.stacks;
+      resultHp = Math.max(0, resultHp - dmg);
+      log.push(`${sideLabel}Poison seeps — ${dmg} damage (${s.stacks} stack${s.stacks > 1 ? "s" : ""}${s.rounds > 1 ? `, ${s.rounds - 1} left` : ", fades"}).`);
+    } else if (s.type === "freeze") {
+      frozen = true;
+      log.push(`${sideLabel}Frozen — action lost!${s.rounds > 1 ? ` (${s.rounds - 1} round${s.rounds - 1 > 1 ? "s" : ""} left)` : " (thaws)"}`);
+    }
+    if (s.rounds > 1) next.push({ ...s, rounds: s.rounds - 1 });
+  }
+  return { hp: resultHp, statuses: next, frozen };
+}
+
 // ─── Rage mechanic ──────────────────────────────────────────────────────────
 const RAGE_CAP = 100;
 const RAGE_FROM_LANDING_HIT = 40;
@@ -3357,6 +3399,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   let enemyRage = 0;
   const rageGainMultiplier = 1; // hook: combo %, counters, class skills, items multiply rage gain here
   const rageLog: Array<{ round: number; dragonRage: number; enemyRage: number }> = [];
+  let playerStatuses: StatusEffect[] = [];
+  let enemyStatuses: StatusEffect[] = [];
+  const statusLog: StatusLogEntry[] = [];
 
   rounds.push("The clash begins.");
   if (node?.chapter === 3) {
@@ -3364,37 +3409,61 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   }
 
   for (let round = 1; round <= quickBattleRounds && playerHp > 0 && enemyHp > 0; round += 1) {
-    const playerCrit = rollCombatChance(dragonProfile.critChance);
-    const playerDamage = Math.max(
-      4,
-      Math.round(
-        ((dragonProfile.attack * advantage + dragonProfile.speedTempo) - enemyProfile.defense) *
-          pathBattleModifier.damageMultiplier *
-          activeSkillBonus.damageMultiplier *
-          quickBattleDamageMultiplier *
-          (playerCrit ? dragonProfile.critDamage : 1)
-      )
-    );
-    enemyHp = Math.max(0, enemyHp - playerDamage);
-    latestPlayerDamage = playerDamage;
-    totalPlayerDamage += playerDamage;
-    rounds.push(`Round ${round}: ${pathBattleModifier.combatVerb} ${pathBattleModifier.tempoLabel}; your dragon ${playerCrit ? "CRIT " : ""}hits ${encounter.name} for ${playerDamage} (${Math.round(dragonProfile.critChance * 100)}% crit, ${Math.round(dragonProfile.critDamage * 100)}% crit damage).`);
-    if (activeSkill) {
-      rounds.push(`Active bonus: ${activeSkill.name} (${activeSkill.trigger}) is slotted — ${activeSkillBonus.combatEffect}.`);
-    }
-    const activeSkillTrigger = resolveActiveSkillTriggeredDamage(activeSkill, playerCrit, playerDamage, round, enemyProfile.defense);
-    if (activeSkillTrigger.damage > 0) {
-      enemyHp = Math.max(0, enemyHp - activeSkillTrigger.damage);
-      totalPlayerDamage += activeSkillTrigger.damage;
-      rounds.push(activeSkillTrigger.log);
+    // --- Tick player statuses (DoT, freeze) before player acts ---
+    const playerTick = tickStatuses(playerStatuses, playerHp, "", rounds);
+    playerHp = playerTick.hp;
+    playerStatuses = playerTick.statuses;
+    const playerFrozen = playerTick.frozen;
+    if (playerHp <= 0) break;
+
+    // --- Player attacks (skipped if frozen) ---
+    let playerCrit = false;
+    let playerDamage = 0;
+    if (playerFrozen) {
+      rounds.push(`Round ${round}: your dragon is frozen — attack lost.`);
+    } else {
+      playerCrit = rollCombatChance(dragonProfile.critChance);
+      playerDamage = Math.max(
+        4,
+        Math.round(
+          ((dragonProfile.attack * advantage + dragonProfile.speedTempo) - enemyProfile.defense) *
+            pathBattleModifier.damageMultiplier *
+            activeSkillBonus.damageMultiplier *
+            quickBattleDamageMultiplier *
+            (playerCrit ? dragonProfile.critDamage : 1)
+        )
+      );
+      enemyHp = Math.max(0, enemyHp - playerDamage);
+      latestPlayerDamage = playerDamage;
+      totalPlayerDamage += playerDamage;
+      rounds.push(`Round ${round}: ${pathBattleModifier.combatVerb} ${pathBattleModifier.tempoLabel}; your dragon ${playerCrit ? "CRIT " : ""}hits ${encounter.name} for ${playerDamage} (${Math.round(dragonProfile.critChance * 100)}% crit, ${Math.round(dragonProfile.critDamage * 100)}% crit damage).`);
+      if (activeSkill) {
+        rounds.push(`Active bonus: ${activeSkill.name} (${activeSkill.trigger}) is slotted — ${activeSkillBonus.combatEffect}.`);
+      }
+      const activeSkillTrigger = resolveActiveSkillTriggeredDamage(activeSkill, playerCrit, playerDamage, round, enemyProfile.defense);
+      if (activeSkillTrigger.damage > 0) {
+        enemyHp = Math.max(0, enemyHp - activeSkillTrigger.damage);
+        totalPlayerDamage += activeSkillTrigger.damage;
+        rounds.push(activeSkillTrigger.log);
+      }
     }
 
-    if (enemyHp <= 0) {
-      break;
-    }
+    if (enemyHp <= 0) break;
 
+    // --- Tick enemy statuses (DoT, freeze) before enemy acts ---
+    const enemyHpBeforeStatusTick = enemyHp;
+    const enemyTick = tickStatuses(enemyStatuses, enemyHp, `${encounter.name}: `, rounds);
+    enemyHp = enemyTick.hp;
+    enemyStatuses = enemyTick.statuses;
+    totalPlayerDamage += enemyHpBeforeStatusTick - enemyHp;
+    const enemyFrozen = enemyTick.frozen;
+    if (enemyHp <= 0) break;
+
+    // --- Enemy counter (skipped if frozen) ---
     let tookHit = false;
-    if (rollCombatChance(dragonProfile.dodgeChance)) {
+    if (enemyFrozen) {
+      rounds.push(`${encounter.name} is frozen — counter skipped.`);
+    } else if (rollCombatChance(dragonProfile.dodgeChance)) {
       rounds.push(`${encounter.name} lunges, but your dragon dodged with ${dragonProfile.speed} speed and ${Math.round(dragonProfile.dodgeChance * 100)}% dodge.`);
       const activeSkillDodgeCounter = resolveActiveSkillDodgeCounter(activeSkill, true, dragonProfile);
       if (activeSkillDodgeCounter.damage > 0) {
@@ -3427,16 +3496,22 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       }
     }
 
-    const rageResult = tickRageAndCast(rage, true, tookHit, rageGainMultiplier, dragonProfile.attack, dragonElement, enemyHp > 0);
+    // --- Rage ticks ---
+    const rageResult = tickRageAndCast(rage, !playerFrozen, tookHit, rageGainMultiplier, dragonProfile.attack, dragonElement, enemyHp > 0);
     rage = rageResult.rage;
     if (rageResult.breathDamage > 0 && rageResult.log) {
       enemyHp = Math.max(0, enemyHp - rageResult.breathDamage);
       totalPlayerDamage += rageResult.breathDamage;
       rounds.push(rageResult.log);
+      if (enemyHp > 0) {
+        const burnDamage = Math.max(1, Math.round(dragonProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
+        enemyStatuses = applyStatus(enemyStatuses, { type: "burn", damage: burnDamage, stacks: 1, rounds: BURN_ROUNDS });
+        rounds.push(`The breath ignites — enemy burns for ${burnDamage}/round (${BURN_ROUNDS} rounds).`);
+      }
     }
 
     const enemyRageResult = tickRageAndCast(
-      enemyRage, tookHit, true,
+      enemyRage, tookHit, !enemyFrozen,
       encounter.rageGainMultiplier ?? 1,
       enemyProfile.attack,
       encounter.element,
@@ -3449,9 +3524,19 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       playerHp = Math.max(0, playerHp - enemyRageResult.breathDamage);
       totalEnemyCounterDamage += enemyRageResult.breathDamage;
       rounds.push(enemyRageResult.log);
+      if (playerHp > 0) {
+        const enemyBurnDamage = Math.max(1, Math.round(enemyProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
+        playerStatuses = applyStatus(playerStatuses, { type: "burn", damage: enemyBurnDamage, stacks: 1, rounds: BURN_ROUNDS });
+        rounds.push(`The enemy breath ignites your dragon — burns for ${enemyBurnDamage}/round (${BURN_ROUNDS} rounds).`);
+      }
     }
 
     rageLog.push({ round, dragonRage: rageResult.preFireRage, enemyRage: enemyRageResult.preFireRage });
+    statusLog.push({
+      round,
+      playerStatuses: playerStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks })),
+      enemyStatuses: enemyStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks }))
+    });
   }
 
   if (playerHp > 0 && enemyHp > 0) {
@@ -3467,6 +3552,7 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     battleStartHp,
     rounds,
     rageLog,
+    statusLog,
     damageSummary: {
       playerDamage: latestPlayerDamage,
       enemyCounterDamage: latestEnemyCounterDamage,
