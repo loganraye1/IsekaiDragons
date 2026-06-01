@@ -335,6 +335,7 @@ export type ProcEffect = {
 export type ProcSkill = {
   id: string;
   name: string;
+  attackVerb?: string;
   trigger: ProcTrigger;
   chance: number;
   effect: ProcEffect;

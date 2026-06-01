@@ -17,6 +17,8 @@ import {
   DragonSkillDraft,
   DragonPathId,
   DragonStage,
+  DragonState,
+  Encounter,
   DailyGoalId,
   DailyGoalState,
   EquipmentBonusType,
@@ -3291,18 +3293,99 @@ const CURSE_VALUE = 20;
 const BLESSING_ROUNDS = 3;
 const BLESSING_VALUE = 20;
 
-// ─── Proc skill catalog (test skills — full catalog is a later pass) ────────
+// ─── Proc skill catalog — 15 skills, one per (element, role) ────────────────
 
-const POISON_DAGGER_PROC: ProcSkill = {
-  id: "poison-dagger",
-  name: "Poison Dagger",
-  trigger: { kind: "everyNRounds", n: 2 },
-  chance: 0.6,
-  effect: {
-    secondaryAttack: { atkPct: 45 },
-    applyStatus: { type: "poison", damageAtkPct: 10, stacks: 1, rounds: 3 }
+const PROC_SKILL_CATALOG: Record<string, ProcSkill> = {
+  "fire-guardian": {
+    id: "fire-guardian", name: "Ember Bulwark", attackVerb: "sear",
+    trigger: { kind: "onCounter" }, chance: 0.60,
+    effect: { secondaryAttack: { atkPct: 30 }, applyStatus: { type: "burn", damageAtkPct: 15, stacks: 1, rounds: 3 } }
+  },
+  "fire-raider": {
+    id: "fire-raider", name: "Cinder Flurry", attackVerb: "blaze",
+    trigger: { kind: "onHitLanded" }, chance: 0.45,
+    effect: { secondaryAttack: { atkPct: 35 }, applyStatus: { type: "burn", damageAtkPct: 15, stacks: 1, rounds: 3 } }
+  },
+  "fire-mystic": {
+    id: "fire-mystic", name: "Kindling Rhythm", attackVerb: "ignite",
+    trigger: { kind: "everyNRounds", n: 3 }, chance: 1.0,
+    effect: { secondaryAttack: { atkPct: 50 }, applyStatus: { type: "burn", damageAtkPct: 15, stacks: 1, rounds: 4 } }
+  },
+  "water-guardian": {
+    id: "water-guardian", name: "Frost Ward", attackVerb: "chill",
+    trigger: { kind: "onCounter" }, chance: 0.40,
+    effect: { secondaryAttack: { atkPct: 25 }, applyStatus: { type: "freeze", damage: 0, stacks: 1, rounds: 1 } }
+  },
+  "water-raider": {
+    id: "water-raider", name: "Riptide Strike", attackVerb: "surge",
+    trigger: { kind: "onHitLanded" }, chance: 0.50,
+    effect: { secondaryAttack: { atkPct: 55 } }
+  },
+  "water-mystic": {
+    id: "water-mystic", name: "Glacial Cadence", attackVerb: "freeze",
+    trigger: { kind: "everyNRounds", n: 4 }, chance: 1.0,
+    effect: { secondaryAttack: { atkPct: 40 }, applyStatus: { type: "freeze", damage: 0, stacks: 1, rounds: 1 } }
+  },
+  "earth-guardian": {
+    id: "earth-guardian", name: "Thornskin", attackVerb: "rake",
+    trigger: { kind: "onCounter" }, chance: 0.70,
+    effect: { secondaryAttack: { atkPct: 25 }, applyStatus: { type: "poison", damageAtkPct: 10, stacks: 1, rounds: 3 } }
+  },
+  "earth-raider": {
+    id: "earth-raider", name: "Sparks", attackVerb: "fly",
+    trigger: { kind: "everyNRounds", n: 2 }, chance: 0.60,
+    effect: { secondaryAttack: { atkPct: 45 }, applyStatus: { type: "poison", damageAtkPct: 10, stacks: 1, rounds: 3 } }
+  },
+  "earth-mystic": {
+    id: "earth-mystic", name: "Spore Cycle",
+    trigger: { kind: "onHitCount", n: 3 }, chance: 1.0,
+    effect: { applyStatus: { type: "poison", damageAtkPct: 12, stacks: 2, rounds: 3 } }
+  },
+  "light-guardian": {
+    id: "light-guardian", name: "Sanctuary",
+    trigger: { kind: "atHpThreshold", pct: 40 }, chance: 1.0,
+    effect: { applyStatus: { type: "blessing", damage: 0, stacks: 1, rounds: 3, value: -20 }, healPct: 0 }
+  },
+  "light-raider": {
+    id: "light-raider", name: "Radiant Lance", attackVerb: "pierce",
+    trigger: { kind: "onHitLanded" }, chance: 0.40,
+    effect: { secondaryAttack: { atkPct: 60 } }
+  },
+  "light-mystic": {
+    id: "light-mystic", name: "Dawn Tempo",
+    trigger: { kind: "everyNRounds", n: 3 }, chance: 1.0,
+    effect: { applyStatus: { type: "blessing", damage: 0, stacks: 1, rounds: 3, value: 20 } }
+  },
+  "dark-guardian": {
+    id: "dark-guardian", name: "Dread Aura",
+    trigger: { kind: "onCounter" }, chance: 0.60,
+    effect: { applyStatus: { type: "curse", damage: 0, stacks: 1, rounds: 3, value: 20 } }
+  },
+  "dark-raider": {
+    id: "dark-raider", name: "Hex Fang", attackVerb: "rend",
+    trigger: { kind: "onHitLanded" }, chance: 0.45,
+    effect: { secondaryAttack: { atkPct: 30 }, applyStatus: { type: "curse", damage: 0, stacks: 1, rounds: 3, value: 15 } }
+  },
+  "dark-mystic": {
+    id: "dark-mystic", name: "Withering Cycle",
+    trigger: { kind: "everyNRounds", n: 3 }, chance: 1.0,
+    effect: { applyStatus: { type: "curse", damage: 0, stacks: 1, rounds: 3, value: 30 } }
   }
 };
+
+export function getProcSkillsForDragon(dragon: DragonState): ProcSkill[] {
+  const element = dragon.element ?? "fire";
+  const role = dragon.path ? dragonPathDefinitions[dragon.path].role : null;
+  const key = `${element}-${role ?? "raider"}`;
+  const skill = PROC_SKILL_CATALOG[key];
+  return skill ? [skill] : [];
+}
+
+export function getProcSkillsForEncounter(encounter: Encounter, node?: AdventureNode): ProcSkill[] {
+  if (!node || (node.kind !== "elite" && node.kind !== "boss")) return [];
+  const skill = PROC_SKILL_CATALOG[`${encounter.element}-mystic`];
+  return skill ? [skill] : [];
+}
 
 // ─── Proc/trigger engine ────────────────────────────────────────────────────
 
@@ -3376,7 +3459,8 @@ function tickProcs(
         getBlessingDamageTakenMult(curTargetStatuses)
       ));
       targetHpDelta += final;
-      log.push(`${attackerLabel}${skill.name} strikes for ${final}!`);
+      const verb = skill.attackVerb ?? "hits";
+      log.push(`${attackerLabel}${skill.name} ${verb} for ${final}!`);
     }
 
     if (effect.applyStatus) {
@@ -3600,8 +3684,8 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   const statusLog: StatusLogEntry[] = [];
   const playerMaxHp = playerHp;
   const enemyMaxHp = enemyHp;
-  const playerProcSkills: ProcSkill[] = [POISON_DAGGER_PROC];
-  const enemyProcSkills: ProcSkill[] = [];
+  const playerProcSkills: ProcSkill[] = getProcSkillsForDragon(state.dragon);
+  const enemyProcSkills: ProcSkill[] = getProcSkillsForEncounter(encounter, node);
   let playerHitCount = 0;
   let enemyHitCount = 0;
   const playerHpThresholdFired = new Set<number>();
