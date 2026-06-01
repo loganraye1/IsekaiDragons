@@ -3023,7 +3023,8 @@ function summarizeReward(reward: AdventureReward) {
     reward.gold ? `${reward.gold} gold` : null,
     reward.xp ? `${reward.xp} XP` : null,
     reward.evolution && reward.evolution >= 10 ? "major boss reward" : null,
-    reward.statBoost ? formatStatBoost(reward.statBoost) : null
+    reward.statBoostPct ? formatStatBoost(reward.statBoostPct) : null,
+    reward.statBoostFlat ? formatStatBoost(reward.statBoostFlat) : null
   ].filter(Boolean);
 
   return parts.length > 0 ? parts.join(", ") : "No reward";
@@ -3140,9 +3141,22 @@ function applyMidRunReward(state: GameState, reward: AdventureReward, isFightWin
     const runFightsWon = isFightWin ? (nextState.adventureRun.runFightsWon ?? 0) + 1 : (nextState.adventureRun.runFightsWon ?? 0);
     const current = nextState.adventureRun.eventStatBoosts ?? {};
     const merged: Partial<Stats> = { ...current };
-    if (reward.statBoost) {
-      for (const key of Object.keys(reward.statBoost) as Array<keyof Stats>) {
-        (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + ((reward.statBoost as Record<string, number>)[key] ?? 0);
+    if (reward.statBoostPct) {
+      const startStats = nextState.adventureRun?.startStats ?? {};
+      for (const key of Object.keys(reward.statBoostPct) as Array<keyof Stats>) {
+        const pct = (reward.statBoostPct as Record<string, number>)[key] ?? 0;
+        if (pct === 0) continue;
+        const base = (startStats as Record<string, number>)[key] ?? 0;
+        const raw = Math.round(base * pct / 100);
+        const delta = raw !== 0 ? raw : (pct > 0 ? 1 : -1);
+        (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + delta;
+      }
+    }
+    if (reward.statBoostFlat) {
+      for (const key of Object.keys(reward.statBoostFlat) as Array<keyof Stats>) {
+        const delta = (reward.statBoostFlat as Record<string, number>)[key] ?? 0;
+        if (delta === 0) continue;
+        (merged as Record<string, number>)[key] = ((merged as Record<string, number>)[key] ?? 0) + delta;
       }
     }
     nextState = { ...nextState, adventureRun: { ...nextState.adventureRun, eventStatBoosts: merged, runGoldEarned, runFightsWon } };
@@ -3161,7 +3175,7 @@ function applyAdventureReward(state: GameState, reward: AdventureReward, fallbac
     return state;
   }
 
-  const permanentReward = { ...reward, statBoost: undefined };
+  const permanentReward = { ...reward, statBoostPct: undefined };
   const lootTier = getAdventureLootTier(state, context.node ? (state.adventureRun?.difficultyId ?? "drakeExpedition") : "drakeExpedition");
   const treasureDrop = shouldGrantAdventureTreasure(context.node) ? pickTreasure(state.currentArea, lootTier) : null;
   const equipmentDrop = shouldGrantAdventureEquipment(context.node) ? createEquipmentItem(state.currentArea, lootTier) : null;
@@ -3169,7 +3183,7 @@ function applyAdventureReward(state: GameState, reward: AdventureReward, fallbac
     ...state,
     dragon: {
       ...state.dragon,
-      stats: permanentReward.statBoost ? addStats(state.dragon.stats, permanentReward.statBoost) : state.dragon.stats
+      stats: state.dragon.stats
     },
     treasures: treasureDrop
       ? {
@@ -4099,7 +4113,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             ENERGY_RUN_COST
           );
         } else {
-          nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoost: node.reward.statBoost }, true);
+          nextState = applyMidRunReward(nextState, { gold: battle.encounter.rewardGold, xp: battle.encounter.rewardXp, statBoostPct: node.reward.statBoostPct }, true);
         }
 
         const battleXpGain = (node.kind === "boss" || node.kind === "elite") ? 55 : 35;

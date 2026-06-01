@@ -35,6 +35,18 @@ export function formatBoost(boost: Partial<Stats>) {
     .join(", ");
 }
 
+export function formatBoostPct(boost: Partial<Stats>) {
+  return Object.entries(boost)
+    .map(([key, value]) => `${(value as number) > 0 ? "+" : ""}${value}% ${formatStat(key as keyof Stats)}`)
+    .join(", ");
+}
+
+export function formatBoostFlat(boost: Partial<Stats>) {
+  return Object.entries(boost)
+    .map(([key, value]) => `${(value as number) > 0 ? "+" : ""}${value}% ${formatStat(key as keyof Stats)}`)
+    .join(", ");
+}
+
 export function formatStatValue(stat: keyof Stats, value: number) {
   return stat === "critChance" || stat === "critDamage" ? `${value}%` : value;
 }

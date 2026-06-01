@@ -1,4 +1,4 @@
-import { AdventureNode, DragonElement, DragonForm, EggChoice, Encounter, Quest, ShopItem } from "./types";
+﻿import { AdventureNode, DragonElement, DragonForm, EggChoice, Encounter, Quest, ShopItem } from "./types";
 
 export const elementTheme: Record<
   DragonElement,
@@ -569,8 +569,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.06,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-42-power", label: "Search the old ashes", description: "Something in the cold hearth sparks a hotter stance for what's ahead.", reward: { statBoost: { attack: 2 }, xp: 18 } },
-      { id: "chapter-one-stop-42-survive", label: "Reinforce before moving up", description: "The lean-to's shelter steadies the hatchling's scales before the path gets worse.", reward: { statBoost: { health: 12, defense: 1 }, gold: 8 } }
+      { id: "chapter-one-stop-42-power", label: "Search the old ashes", description: "Something in the cold hearth sparks a hotter stance for what's ahead.", reward: { statBoostPct: { attack: 13 }, xp: 18 } },
+      { id: "chapter-one-stop-42-survive", label: "Reinforce before moving up", description: "The lean-to's shelter steadies the hatchling's scales before the path gets worse.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 8 } }
     ]
   },
   {
@@ -599,8 +599,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.09,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-44-power", label: "Make the flame oath", description: "Swear to hit first and harder. The shrine accepts the bargain.", reward: { statBoost: { attack: 2 }, xp: 22 } },
-      { id: "chapter-one-stop-44-survive", label: "Make the scale oath", description: "Swear to endure. The shrine seals the promise in fireproof resolve.", reward: { statBoost: { health: 12, defense: 1 }, gold: 10 } }
+      { id: "chapter-one-stop-44-power", label: "Make the flame oath", description: "Swear to hit first and harder. The shrine accepts the bargain.", reward: { statBoostPct: { attack: 15, health: -5 }, xp: 22 } },
+      { id: "chapter-one-stop-44-survive", label: "Make the scale oath", description: "Swear to endure. The shrine seals the promise in fireproof resolve.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 10 } }
     ]
   },
   {
@@ -615,7 +615,7 @@ const chapterOneExtendedStops: AdventureNode[] = [
     element: "fire",
     encounterId: "ruin-knight",
     difficulty: 1.11,
-    reward: { gold: 48, xp: 24, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 48, xp: 24, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "chapter-one-stop-46",
@@ -630,8 +630,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.12,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-46-power", label: "Buy a heat-strike charm", description: "A heat charm sharpens the next few strikes with focused ember edge.", reward: { statBoost: { attack: 2 }, xp: 26 } },
-      { id: "chapter-one-stop-46-survive", label: "Buy a shell-plate brace", description: "Reinforced plating makes the climb above more survivable.", reward: { statBoost: { health: 12, defense: 1 }, gold: 12 } }
+      { id: "chapter-one-stop-46-power", label: "Buy a heat-strike charm", description: "A heat charm sharpens the next few strikes with focused ember edge.", reward: { statBoostPct: { attack: 13 }, xp: 26 } },
+      { id: "chapter-one-stop-46-survive", label: "Buy a shell-plate brace", description: "Reinforced plating makes the climb above more survivable.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 12 } }
     ]
   },
   {
@@ -674,8 +674,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.17,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-49-power", label: "Eat the spiced moss", description: "The sparkmoss burns going down and comes back as attack edge.", reward: { statBoost: { attack: 2 }, xp: 32 } },
-      { id: "chapter-one-stop-49-survive", label: "Eat the plain moss", description: "Plain sparkmoss is slow fuel — it settles into defense and patience.", reward: { statBoost: { health: 12, defense: 1 }, gold: 15 } }
+      { id: "chapter-one-stop-49-power", label: "Eat the spiced moss", description: "The sparkmoss burns going down and comes back as attack edge.", reward: { statBoostPct: { attack: 15, health: -5 }, xp: 32 } },
+      { id: "chapter-one-stop-49-survive", label: "Eat the plain moss", description: "Plain sparkmoss is slow fuel — it settles into defense and patience.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 15 } }
     ]
   },
   {
@@ -690,7 +690,7 @@ const chapterOneExtendedStops: AdventureNode[] = [
     element: "fire",
     encounterId: "ruin-knight",
     difficulty: 1.19,
-    reward: { gold: 68, xp: 34, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 68, xp: 34, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "chapter-one-stop-51",
@@ -705,8 +705,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.2,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-51-power", label: "Let the flame read your strike", description: "The flame mirrors back a sharper version of what the hatchling showed it.", reward: { statBoost: { attack: 2 }, xp: 36 } },
-      { id: "chapter-one-stop-51-survive", label: "Let the flame read your guard", description: "The flame mirrors back a more durable version of what the hatchling showed it.", reward: { statBoost: { health: 12, defense: 1 }, gold: 17 } }
+      { id: "chapter-one-stop-51-power", label: "Let the flame read your strike", description: "The flame mirrors back a sharper version of what the hatchling showed it.", reward: { statBoostPct: { attack: 13 }, xp: 36 } },
+      { id: "chapter-one-stop-51-survive", label: "Let the flame read your guard", description: "The flame mirrors back a more durable version of what the hatchling showed it.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 17 } }
     ]
   },
   {
@@ -736,8 +736,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.23,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-53-power", label: "Buy a claw-edge charm", description: "Charcoal-ground edges sharpen strikes for the stretch above.", reward: { statBoost: { attack: 2 }, xp: 40 } },
-      { id: "chapter-one-stop-53-survive", label: "Buy a smoke-ward charm", description: "A smoke ward diffuses incoming attacks before they fully land.", reward: { statBoost: { health: 12, defense: 1 }, gold: 19 } }
+      { id: "chapter-one-stop-53-power", label: "Buy a claw-edge charm", description: "Charcoal-ground edges sharpen strikes for the stretch above.", reward: { statBoostPct: { attack: 13 }, xp: 40 } },
+      { id: "chapter-one-stop-53-survive", label: "Buy a smoke-ward charm", description: "A smoke ward diffuses incoming attacks before they fully land.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 19 } }
     ]
   },
   {
@@ -752,7 +752,7 @@ const chapterOneExtendedStops: AdventureNode[] = [
     element: "fire",
     encounterId: "willow-wisp",
     difficulty: 1.25,
-    reward: { gold: 84, xp: 42, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 84, xp: 42, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "chapter-one-stop-55",
@@ -780,8 +780,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.27,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-56-power", label: "Train in the canopy heat", description: "Heat training under red leaves builds attack edge for what waits above.", reward: { statBoost: { attack: 2 }, xp: 46 } },
-      { id: "chapter-one-stop-56-survive", label: "Rest in the canopy shade", description: "Rest conserves strength and sharpens scale defense for the harder path ahead.", reward: { statBoost: { health: 12, defense: 1 }, gold: 22 } }
+      { id: "chapter-one-stop-56-power", label: "Train in the canopy heat", description: "Heat training under red leaves builds attack edge for what waits above.", reward: { statBoostPct: { attack: 15, health: -5 }, xp: 46 } },
+      { id: "chapter-one-stop-56-survive", label: "Rest in the canopy shade", description: "Rest conserves strength and sharpens scale defense for the harder path ahead.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 22 } }
     ]
   },
   {
@@ -811,8 +811,8 @@ const chapterOneExtendedStops: AdventureNode[] = [
     difficulty: 1.31,
     reward: {},
     choices: [
-      { id: "chapter-one-stop-58-power", label: "Claim the striker crown", description: "The ash marks seal a promise of sharper, faster strikes for what's ahead.", reward: { statBoost: { attack: 2 }, xp: 50 } },
-      { id: "chapter-one-stop-58-survive", label: "Claim the warden crown", description: "The ash marks seal a promise to endure what the path above delivers.", reward: { statBoost: { health: 12, defense: 1 }, gold: 24 } }
+      { id: "chapter-one-stop-58-power", label: "Claim the striker crown", description: "The ash marks seal a promise of sharper, faster strikes for what's ahead.", reward: { statBoostPct: { attack: 15, health: -5 }, xp: 50 } },
+      { id: "chapter-one-stop-58-survive", label: "Claim the warden crown", description: "The ash marks seal a promise to endure what the path above delivers.", reward: { statBoostPct: { health: 10, defense: 15 }, gold: 24 } }
     ]
   },
   {
@@ -827,7 +827,7 @@ const chapterOneExtendedStops: AdventureNode[] = [
     element: "fire",
     encounterId: "ruin-knight",
     difficulty: 1.32,
-    reward: { gold: 104, xp: 52, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 104, xp: 52, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "chapter-one-stop-60",
@@ -841,7 +841,7 @@ const chapterOneExtendedStops: AdventureNode[] = [
     element: "fire",
     encounterId: "ruin-knight",
     difficulty: 1.33,
-    reward: { gold: 108, xp: 54, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 108, xp: 54, statBoostPct: { attack: 13, defense: 15 } }
   }
 ];
 
@@ -857,7 +857,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-spiced-feed", label: "Buy spiced feed", description: "Spend a few coins on heat-rich feed for stronger bites.", reward: { statBoost: { attack: 2 }, evolution: 3 } },
+      { id: "buy-spiced-feed", label: "Buy spiced feed", description: "Spend a few coins on heat-rich feed for stronger bites.", reward: { statBoostPct: { attack: 13 }, evolution: 3 } },
       { id: "haggle-map", label: "Haggle for an ember map", description: "Talk the price down and leave with Fire-route notes.", reward: { gold: 18, xp: 10 } }
     ]
   },
@@ -872,7 +872,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "drink-calm-water", label: "Bank the hearth ember", description: "A steady ember hardens the heart for future fights.", reward: { statBoost: { health: 12 }, gold: 6 } },
+      { id: "drink-calm-water", label: "Bank the hearth ember", description: "A steady ember hardens the heart for future fights.", reward: { statBoostPct: { health: 10 }, gold: 6 } },
       { id: "trace-runes", label: "Trace the flame runes", description: "Ancient heat tugs the hatchling toward drake evolution.", reward: { evolution: 8, xp: 12 } }
     ]
   },
@@ -910,8 +910,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "hearty-meal", label: "Cook a coal-roasted meal", description: "Eat well and toughen up for this run.", reward: { statBoost: { health: 16 }, evolution: 4 } },
-      { id: "claw-drills", label: "Run ember claw drills", description: "Trade rest for sharper strikes and cleaner crit timing.", reward: { statBoost: { attack: 3, critChance: 2 }, xp: 12 } }
+      { id: "hearty-meal", label: "Cook a coal-roasted meal", description: "Eat well and toughen up for this run.", reward: { statBoostPct: { health: 13 }, evolution: 4 } },
+      { id: "claw-drills", label: "Run ember claw drills", description: "Trade rest for sharper strikes and cleaner crit timing.", reward: { statBoostPct: { attack: 20 }, statBoostFlat: { critChance: 5 }, xp: 12 } }
     ]
   },
   {
@@ -937,7 +937,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-ironroot", label: "Buy emberroot chew", description: "A bitter chew reinforces scales for the elite gate ahead.", reward: { statBoost: { defense: 2 }, gold: 5 } },
+      { id: "buy-ironroot", label: "Buy emberroot chew", description: "A bitter chew reinforces scales for the elite gate ahead.", reward: { statBoostPct: { defense: 28 }, gold: 5 } },
       { id: "swap-stories", label: "Swap campfire stories", description: "The peddler pays for a good hatchling tale.", reward: { gold: 32, xp: 8 } }
     ]
   },
@@ -952,7 +952,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "bathe-wings", label: "Bathe wings in sparks", description: "The dragon moves with cleaner rhythm and learns to slip attacks.", reward: { statBoost: { speed: 1, dodge: 2 }, xp: 16 } },
+      { id: "bathe-wings", label: "Bathe wings in sparks", description: "The dragon moves with cleaner rhythm and learns to slip attacks.", reward: { statBoostPct: { speed: 17 }, statBoostFlat: { dodge: 3 }, xp: 16 } },
       { id: "offer-spark", label: "Offer a breath spark", description: "The font returns the spark as gold.", reward: { gold: 20, evolution: 5 } }
     ]
   },
@@ -978,7 +978,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "fire",
     encounterId: "ruin-knight",
     difficulty: 1.12,
-    reward: { gold: 62, xp: 28, evolution: 10, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 62, xp: 28, evolution: 10, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "moonwell-kelp-camp",
@@ -991,8 +991,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "braid-moon-kelp", label: "Braid moon-kelp armor", description: "Soft kelp plates train block timing without losing Water's graceful movement.", reward: { statBoost: { defense: 2, block: 2 }, evolution: 5 } },
-      { id: "drift-current-drills", label: "Drift-current drills", description: "Practice slipping around pressure for dodge and speed payoff.", reward: { statBoost: { speed: 1, dodge: 3 }, xp: 20 } }
+      { id: "braid-moon-kelp", label: "Braid moon-kelp armor", description: "Soft kelp plates train block timing without losing Water's graceful movement.", reward: { statBoostPct: { defense: 28 }, statBoostFlat: { block: 4 }, evolution: 5 } },
+      { id: "drift-current-drills", label: "Drift-current drills", description: "Practice slipping around pressure for dodge and speed payoff.", reward: { statBoostPct: { speed: 17 }, statBoostFlat: { dodge: 4 }, xp: 20 } }
     ]
   },
   {
@@ -1005,7 +1005,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "water",
     encounterId: "slime",
     difficulty: 0.9,
-    reward: { gold: 54, xp: 26, evolution: 10, statBoost: { dodge: 2, defense: 1 } }
+    reward: { gold: 54, xp: 26, evolution: 10, statBoostPct: { defense: 15 }, statBoostFlat: { dodge: 3 } }
   },
   {
     id: "pearlflow-trader",
@@ -1018,7 +1018,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-pearl-guard", label: "Buy pearl guard charm", description: "A shell charm adds defense and block for Guardian-style water builds.", reward: { statBoost: { defense: 2, block: 2 }, evolution: 4 } },
+      { id: "buy-pearl-guard", label: "Buy pearl guard charm", description: "A shell charm adds defense and block for Guardian-style water builds.", reward: { statBoostPct: { defense: 28 }, statBoostFlat: { block: 4 }, evolution: 4 } },
       { id: "trade-ripple-map", label: "Trade for a ripple map", description: "The trader marks safe currents and pays in route loot.", reward: { gold: 48 } }
     ]
   },
@@ -1033,8 +1033,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "vow-calm-current", label: "Vow calm current", description: "Calm water hardens into reliable mitigation.", reward: { statBoost: { health: 16, defense: 2 }, evolution: 7 } },
-      { id: "vow-moon-dash", label: "Vow moon dash", description: "Moonlit speed sets up crit windows and future skill synergy.", reward: { statBoost: { speed: 1, critChance: 2 }, xp: 34, gold: 10 } }
+      { id: "vow-calm-current", label: "Vow calm current", description: "Calm water hardens into reliable mitigation.", reward: { statBoostPct: { health: 13, defense: 28 }, evolution: 7 } },
+      { id: "vow-moon-dash", label: "Vow moon dash", description: "Moonlit speed sets up crit windows and future skill synergy.", reward: { statBoostPct: { speed: 17 }, statBoostFlat: { critChance: 4 }, xp: 34, gold: 10 } }
     ]
   },
   {
@@ -1072,7 +1072,7 @@ export const adventureNodes: AdventureNode[] = [
     reward: {},
     choices: [
       { id: "buy-tideglass-lantern", label: "Buy tideglass lantern", description: "The lantern flashes when hidden pearls are near.", reward: { gold: 40, evolution: 5 } },
-      { id: "sip-reef-tonic", label: "Sip reef tonic", description: "A bright tonic sharpens attack without losing flow.", reward: { statBoost: { attack: 2, speed: 1 }, gold: 6 } }
+      { id: "sip-reef-tonic", label: "Sip reef tonic", description: "A bright tonic sharpens attack without losing flow.", reward: { statBoostPct: { attack: 13, speed: 17 }, gold: 6 } }
     ]
   },
   {
@@ -1098,7 +1098,7 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "patient-tide-breath", label: "Patient tide breath", description: "Slow breathing makes the dragon harder to hurt and harder to pin down.", reward: { statBoost: { health: 18, dodge: 2 }, evolution: 4 } },
+      { id: "patient-tide-breath", label: "Patient tide breath", description: "Slow breathing makes the dragon harder to hurt and harder to pin down.", reward: { statBoostPct: { health: 15 }, statBoostFlat: { dodge: 3 }, evolution: 4 } },
       { id: "crescent-roar", label: "Crescent roar", description: "The shrine echoes back as experience and prepares the next skill draft.", reward: { xp: 42, gold: 12 } }
     ]
   },
@@ -1123,7 +1123,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "earth",
     encounterId: "boar",
     difficulty: 1.06,
-    reward: { gold: 42, xp: 32, evolution: 10, statBoost: { defense: 1, block: 2 } }
+    reward: { gold: 42, xp: 32, evolution: 10, statBoostPct: { defense: 15 }, statBoostFlat: { block: 4 } }
   },
   {
     id: "gemhide-boar-charge",
@@ -1136,8 +1136,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "pack-stone-saddlebags", label: "Pack stone saddlebags", description: "Weighted bags build stamina and make future treasure hauls feel earned.", reward: { statBoost: { health: 20, defense: 1 }, evolution: 5 } },
-      { id: "brace-under-falling-gems", label: "Brace under falling gems", description: "Practice blocking crystal rain until the hatchling stops flinching.", reward: { statBoost: { block: 3, defense: 2 }, xp: 22 } }
+      { id: "pack-stone-saddlebags", label: "Pack stone saddlebags", description: "Weighted bags build stamina and make future treasure hauls feel earned.", reward: { statBoostPct: { health: 17, defense: 15 }, evolution: 5 } },
+      { id: "brace-under-falling-gems", label: "Brace under falling gems", description: "Practice blocking crystal rain until the hatchling stops flinching.", reward: { statBoostPct: { defense: 28 }, statBoostFlat: { block: 5 }, xp: 22 } }
     ]
   },
   {
@@ -1151,8 +1151,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-bulwark-rune", label: "Buy bulwark rune", description: "A square rune settles into the scales for sturdy Guardian pressure.", reward: { statBoost: { defense: 3, block: 2 }, evolution: 5 } },
-      { id: "buy-shatter-rune", label: "Buy shatter rune", description: "A jagged rune sharpens claws for Crystal Break raider bursts.", reward: { statBoost: { attack: 3, critDamage: 12 }, gold: 10 } }
+      { id: "buy-bulwark-rune", label: "Buy bulwark rune", description: "A square rune settles into the scales for sturdy Guardian pressure.", reward: { statBoostPct: { defense: 40 }, statBoostFlat: { block: 5 }, evolution: 5 } },
+      { id: "buy-shatter-rune", label: "Buy shatter rune", description: "A jagged rune sharpens claws for Crystal Break raider bursts.", reward: { statBoostPct: { attack: 20 }, statBoostFlat: { critDamage: 10 }, gold: 10 } }
     ]
   },
   {
@@ -1165,7 +1165,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "earth",
     encounterId: "boar",
     difficulty: 1.14,
-    reward: { gold: 74, xp: 46, evolution: 12, statBoost: { attack: 1, defense: 2 } }
+    reward: { gold: 74, xp: 46, evolution: 12, statBoostPct: { attack: 7, defense: 28 } }
   },
   {
     id: "basalt-ram-bulwark",
@@ -1178,8 +1178,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "vow-granite-shell", label: "Vow granite shell", description: "The vow thickens scales and turns Earth into visible mitigation.", reward: { statBoost: { health: 18, defense: 2 }, evolution: 7 } },
-      { id: "vow-prism-claw", label: "Vow prism claw", description: "The vow focuses first-hit burst and critical payoff.", reward: { statBoost: { attack: 2, critChance: 2, critDamage: 8 }, xp: 36 } }
+      { id: "vow-granite-shell", label: "Vow granite shell", description: "The vow thickens scales and turns Earth into visible mitigation.", reward: { statBoostPct: { health: 15, defense: 28 }, evolution: 7 } },
+      { id: "vow-prism-claw", label: "Vow prism claw", description: "The vow focuses first-hit burst and critical payoff.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critChance: 4, critDamage: 8 }, xp: 36 } }
     ]
   },
   {
@@ -1203,7 +1203,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "earth",
     encounterId: "ruin-knight",
     difficulty: 1.22,
-    reward: { gold: 86, xp: 56, evolution: 12, statBoost: { attack: 2, defense: 1 } }
+    reward: { gold: 86, xp: 56, evolution: 12, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
     id: "rootbound-miner-shop",
@@ -1216,8 +1216,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-pick-charm", label: "Buy pick charm", description: "A tiny pickaxe charm improves hoard discovery and armor piercing.", reward: { gold: 54, statBoost: { attack: 2 } } },
-      { id: "drink-root-tonic", label: "Drink root tonic", description: "A bitter tonic plants the hatchling's stance for blocks and counterattacks.", reward: { statBoost: { health: 16, block: 2 }, gold: 8 } }
+      { id: "buy-pick-charm", label: "Buy pick charm", description: "A tiny pickaxe charm improves hoard discovery and armor piercing.", reward: { gold: 54, statBoostPct: { attack: 13 } } },
+      { id: "drink-root-tonic", label: "Drink root tonic", description: "A bitter tonic plants the hatchling's stance for blocks and counterattacks.", reward: { statBoostPct: { health: 13 }, statBoostFlat: { block: 4 }, gold: 8 } }
     ]
   },
   {
@@ -1231,8 +1231,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "bind-worldroot-scales", label: "Bind worldroot scales", description: "Root marks make the dragon harder to move and harder to kill.", reward: { statBoost: { health: 22, defense: 2 }, evolution: 6 } },
-      { id: "sharpen-prism-horns", label: "Sharpen prism horns", description: "Prism edges push decisive crit damage for the boss gate.", reward: { statBoost: { attack: 2, critDamage: 14 }, xp: 38, gold: 12 } }
+      { id: "bind-worldroot-scales", label: "Bind worldroot scales", description: "Root marks make the dragon harder to move and harder to kill.", reward: { statBoostPct: { health: 18, defense: 28 }, evolution: 6 } },
+      { id: "sharpen-prism-horns", label: "Sharpen prism horns", description: "Prism edges push decisive crit damage for the boss gate.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critDamage: 10 }, xp: 38, gold: 12 } }
     ]
   },
   {
@@ -1245,7 +1245,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "earth",
     encounterId: "ruin-knight",
     difficulty: 1.28,
-    reward: { gold: 170, xp: 92, evolution: 18, statBoost: { attack: 3, defense: 3, block: 2 } }
+    reward: { gold: 170, xp: 92, evolution: 18, statBoostPct: { attack: 20, defense: 40 }, statBoostFlat: { block: 5 } }
   },
   {
     id: "sunbeam-spires-arrival",
@@ -1258,8 +1258,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "polish-dawn-scales", label: "Polish dawn scales", description: "Reflective scales turn near-misses into readable dodge and crit setup.", reward: { statBoost: { dodge: 2, critChance: 2 }, evolution: 5 } },
-      { id: "rest-under-suncloth", label: "Rest under suncloth", description: "Warm cloth banners recover stamina for the spire climb.", reward: { statBoost: { health: 20, speed: 1 }, xp: 24 } }
+      { id: "polish-dawn-scales", label: "Polish dawn scales", description: "Reflective scales turn near-misses into readable dodge and crit setup.", reward: { statBoostFlat: { dodge: 4, critChance: 5 }, evolution: 5 } },
+      { id: "rest-under-suncloth", label: "Rest under suncloth", description: "Warm cloth banners recover stamina for the spire climb.", reward: { statBoostPct: { health: 17, speed: 17 }, xp: 24 } }
     ]
   },
   {
@@ -1273,8 +1273,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-halo-ward", label: "Buy halo ward", description: "A circular charm improves block and makes protection visible around the hatchling.", reward: { statBoost: { block: 2, defense: 2 }, evolution: 5 } },
-      { id: "buy-sun-lens", label: "Buy sun lens", description: "A focusing lens sharpens the next Sunbeam Lancing crit window.", reward: { statBoost: { attack: 2, critChance: 3 }, gold: 12 } }
+      { id: "buy-halo-ward", label: "Buy halo ward", description: "A circular charm improves block and makes protection visible around the hatchling.", reward: { statBoostPct: { defense: 28 }, statBoostFlat: { block: 4 }, evolution: 5 } },
+      { id: "buy-sun-lens", label: "Buy sun lens", description: "A focusing lens sharpens the next Sunbeam Lancing crit window.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critChance: 5 }, gold: 12 } }
     ]
   },
   {
@@ -1287,7 +1287,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "light",
     encounterId: "willow-wisp",
     difficulty: 1.16,
-    reward: { gold: 78, xp: 52, evolution: 10, statBoost: { speed: 1, critChance: 2 } }
+    reward: { gold: 78, xp: 52, evolution: 10, statBoostPct: { speed: 17 }, statBoostFlat: { critChance: 4 } }
   },
   {
     id: "dawn-vow-shrine",
@@ -1300,8 +1300,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "vow-sheltering-halo", label: "Vow sheltering halo", description: "A guardian vow adds visible protection and sustain identity.", reward: { statBoost: { health: 18, block: 2 }, evolution: 7 } },
-      { id: "vow-piercing-ray", label: "Vow piercing ray", description: "A raider vow turns crit damage into a clean Sunbeam payoff.", reward: { statBoost: { attack: 2, critDamage: 12 }, xp: 34 } }
+      { id: "vow-sheltering-halo", label: "Vow sheltering halo", description: "A guardian vow adds visible protection and sustain identity.", reward: { statBoostPct: { health: 15 }, statBoostFlat: { block: 4 }, evolution: 7 } },
+      { id: "vow-piercing-ray", label: "Vow piercing ray", description: "A raider vow turns crit damage into a clean Sunbeam payoff.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critDamage: 10 }, xp: 34 } }
     ]
   },
   {
@@ -1325,7 +1325,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "light",
     encounterId: "sun-lancer",
     difficulty: 1.24,
-    reward: { gold: 104, xp: 66, evolution: 12, statBoost: { attack: 2, speed: 1 } }
+    reward: { gold: 104, xp: 66, evolution: 12, statBoostPct: { attack: 13, speed: 17 } }
   },
   {
     id: "suncloth-sky-camp",
@@ -1338,8 +1338,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "nap-in-suncloth", label: "Nap in suncloth", description: "A warm recovery beat pushes Mystic sustain and max health.", reward: { statBoost: { health: 24 }, evolution: 6 } },
-      { id: "practice-ray-steps", label: "Practice ray steps", description: "Footwork through light strips improves speed and dodge readability.", reward: { statBoost: { speed: 2, dodge: 2 }, gold: 10 } }
+      { id: "nap-in-suncloth", label: "Nap in suncloth", description: "A warm recovery beat pushes Mystic sustain and max health.", reward: { statBoostPct: { health: 20 }, evolution: 6 } },
+      { id: "practice-ray-steps", label: "Practice ray steps", description: "Footwork through light strips improves speed and dodge readability.", reward: { statBoostPct: { speed: 33 }, statBoostFlat: { dodge: 4 }, gold: 10 } }
     ]
   },
   {
@@ -1353,8 +1353,8 @@ export const adventureNodes: AdventureNode[] = [
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "buy-aurora-sigil", label: "Buy aurora sigil", description: "Aurora marks improve sustain and make recovery effects feel magical.", reward: { statBoost: { health: 14, defense: 1 }, gold: 14 } },
-      { id: "buy-prism-edge", label: "Buy prism edge", description: "Prism edges sharpen decisive crit hits before the boss spire.", reward: { statBoost: { attack: 2, critDamage: 14 }, xp: 40 } }
+      { id: "buy-aurora-sigil", label: "Buy aurora sigil", description: "Aurora marks improve sustain and make recovery effects feel magical.", reward: { statBoostPct: { health: 12, defense: 15 }, gold: 14 } },
+      { id: "buy-prism-edge", label: "Buy prism edge", description: "Prism edges sharpen decisive crit hits before the boss spire.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critDamage: 10 }, xp: 40 } }
     ]
   },
   {
@@ -1367,7 +1367,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "light",
     encounterId: "sun-lancer",
     difficulty: 1.3,
-    reward: { gold: 128, xp: 78, evolution: 13, statBoost: { critChance: 2, critDamage: 10 } }
+    reward: { gold: 128, xp: 78, evolution: 13, statBoostFlat: { critChance: 5, critDamage: 12 } }
   },
   {
     id: "aurora-crown-hoard",
@@ -1379,7 +1379,7 @@ export const adventureNodes: AdventureNode[] = [
     element: "light",
     encounterId: "sun-lancer",
     difficulty: 1.38,
-    reward: { gold: 196, xp: 108, evolution: 20, statBoost: { attack: 3, speed: 2, critChance: 2 } }
+    reward: { gold: 196, xp: 108, evolution: 20, statBoostPct: { attack: 20, speed: 33 }, statBoostFlat: { critChance: 5 } }
   }
   ,...chapterOneExtendedStops
 ];

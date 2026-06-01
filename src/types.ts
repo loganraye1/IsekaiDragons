@@ -219,7 +219,8 @@ export type AdventureReward = {
   gems?: number;
   xp?: number;
   evolution?: number;
-  statBoost?: Partial<Stats>;
+  statBoostPct?: Partial<Stats>;
+  statBoostFlat?: Partial<Stats>;
 };
 
 export type AdventureEventChoice = {

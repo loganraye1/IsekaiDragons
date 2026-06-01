@@ -33,19 +33,21 @@ import { uiTheme } from "../constants/theme";
 import { SafeExpoImage } from "../ui/SafeMedia";
 import { getAutoBattleEnemyImageKey } from "./BattleScreen";
 import type { AdventureDifficultyId, AdventureNode, AreaId, GameAction, GameSettings, GameState, Stats } from "../types";
-import { formatGameNumber, formatStat, formatBoost } from "../utils/format";
+import { formatGameNumber, formatStat, formatBoostPct, formatBoostFlat } from "../utils/format";
 
 function formatAdventureReward(reward: {
   gold?: number;
   xp?: number;
   evolution?: number;
-  statBoost?: Partial<Stats>;
+  statBoostPct?: Partial<Stats>;
+  statBoostFlat?: Partial<Stats>;
 }) {
   const parts = [
     reward.gold ? `${reward.gold}g` : null,
     reward.xp ? `${reward.xp} XP` : null,
     reward.evolution && reward.evolution >= 10 ? "major boss reward" : null,
-    reward.statBoost ? formatBoost(reward.statBoost) : null
+    reward.statBoostPct ? formatBoostPct(reward.statBoostPct) : null,
+    reward.statBoostFlat ? formatBoostFlat(reward.statBoostFlat) : null
   ].filter(Boolean);
 
   return parts.length ? parts.join(", ") : "story progress";
