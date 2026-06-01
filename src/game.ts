@@ -36,6 +36,7 @@ import {
   JourneyEventId,
   PlaytestNote,
   ProductiveWorkNowSlice,
+  ProcSkill,
   Stats,
   SupportingSystemRecommendation,
   TreasureRarity,
@@ -3290,6 +3291,119 @@ const CURSE_VALUE = 20;
 const BLESSING_ROUNDS = 3;
 const BLESSING_VALUE = 20;
 
+// ─── Proc skill catalog (test skills — full catalog is a later pass) ────────
+
+const POISON_DAGGER_PROC: ProcSkill = {
+  id: "poison-dagger",
+  name: "Poison Dagger",
+  trigger: { kind: "everyNRounds", n: 2 },
+  chance: 0.6,
+  effect: {
+    secondaryAttack: { atkPct: 45 },
+    applyStatus: { type: "poison", damageAtkPct: 10, stacks: 1, rounds: 3 }
+  }
+};
+
+// ─── Proc/trigger engine ────────────────────────────────────────────────────
+
+type ProcOutcome = {
+  targetHpDelta: number;
+  attackerRageDelta: number;
+  targetStatuses: StatusEffect[];
+  attackerStatuses: StatusEffect[];
+};
+
+function matchesProcTrigger(
+  skillTrigger: ProcSkill["trigger"],
+  momentKind: ProcSkill["trigger"]["kind"],
+  round: number,
+  hitCount: number,
+  attackerHpPct: number,
+  hpThresholdFired: Set<number>
+): boolean {
+  if (skillTrigger.kind !== momentKind) return false;
+  switch (skillTrigger.kind) {
+    case "everyNRounds":  return round > 0 && round % skillTrigger.n === 0;
+    case "onHitLanded":
+    case "onCounter":
+    case "atBattleStart": return true;
+    case "onHitCount":    return hitCount === skillTrigger.n;
+    case "atHpThreshold": {
+      if (attackerHpPct <= skillTrigger.pct && !hpThresholdFired.has(skillTrigger.pct)) {
+        hpThresholdFired.add(skillTrigger.pct);
+        return true;
+      }
+      return false;
+    }
+  }
+}
+
+function tickProcs(
+  skills: ProcSkill[],
+  momentKind: ProcSkill["trigger"]["kind"],
+  round: number,
+  hitCount: number,
+  attackerAtk: number,
+  attackerHp: number,
+  attackerMaxHp: number,
+  attackerStatuses: StatusEffect[],
+  targetStatuses: StatusEffect[],
+  targetHp: number,
+  hpThresholdFired: Set<number>,
+  attackerLabel: string,
+  log: string[]
+): ProcOutcome {
+  let targetHpDelta = 0;
+  let attackerRageDelta = 0;
+  let curTargetStatuses = targetStatuses;
+  let curAttackerStatuses = attackerStatuses;
+  const attackerHpPct = (attackerHp / Math.max(1, attackerMaxHp)) * 100;
+
+  for (const skill of skills) {
+    if (!matchesProcTrigger(skill.trigger, momentKind, round, hitCount, attackerHpPct, hpThresholdFired)) continue;
+    if (!rollCombatChance(skill.chance)) continue;
+
+    const { effect } = skill;
+    const currentTargetHp = Math.max(0, targetHp - targetHpDelta);
+
+    if (effect.secondaryAttack) {
+      const base = Math.max(1, Math.round(attackerAtk * effect.secondaryAttack.atkPct / 100));
+      const final = Math.max(1, Math.round(
+        base *
+        getCurseDamageDealtMult(curAttackerStatuses) *
+        getBlessingDamageDealtMult(curAttackerStatuses) *
+        getCurseDamageTakenMult(curTargetStatuses) *
+        getBlessingDamageTakenMult(curTargetStatuses)
+      ));
+      targetHpDelta += final;
+      log.push(`${attackerLabel}${skill.name} strikes for ${final}!`);
+    }
+
+    if (effect.applyStatus) {
+      const s = effect.applyStatus;
+      const statusDamage = s.damage ?? (s.damageAtkPct ? Math.max(1, Math.round(attackerAtk * s.damageAtkPct / 100)) : 0);
+      const newStatus: StatusEffect = { type: s.type, damage: statusDamage, stacks: s.stacks ?? 1, rounds: s.rounds, value: s.value };
+      if (s.type === "blessing") {
+        curAttackerStatuses = applyStatus(curAttackerStatuses, newStatus);
+      } else if (currentTargetHp > 0) {
+        curTargetStatuses = applyStatus(curTargetStatuses, newStatus);
+      }
+    }
+
+    if (effect.gainRage !== undefined) {
+      attackerRageDelta += effect.gainRage;
+    }
+
+    // effect.healPct: INERT — no heal system yet
+    // TODO: implement healPct when heal path exists
+
+    // effect.shieldPct: INERT — no shield system yet
+    // TODO: implement shieldPct when shield system exists
+  }
+
+  return { targetHpDelta, attackerRageDelta, targetStatuses: curTargetStatuses, attackerStatuses: curAttackerStatuses };
+}
+
 function getBreathStatusLog(status: StatusEffect, breather: "dragon" | "enemy"): string {
   const isEnemy = breather === "enemy";
   switch (status.type) {
@@ -3484,13 +3598,62 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
   let playerStatuses: StatusEffect[] = [];
   let enemyStatuses: StatusEffect[] = [];
   const statusLog: StatusLogEntry[] = [];
+  const playerMaxHp = playerHp;
+  const enemyMaxHp = enemyHp;
+  const playerProcSkills: ProcSkill[] = [POISON_DAGGER_PROC];
+  const enemyProcSkills: ProcSkill[] = [];
+  let playerHitCount = 0;
+  let enemyHitCount = 0;
+  const playerHpThresholdFired = new Set<number>();
+  const enemyHpThresholdFired = new Set<number>();
 
   rounds.push("The clash begins.");
   if (node?.chapter === 3) {
     rounds.push(`Shadow pressure: enemy damage ramps from guarded early ambushes to ${Math.round(enemyPressureMultiplier * 100)}% pressure at this stop.`);
   }
 
+  // --- atBattleStart procs ---
+  {
+    const r = tickProcs(playerProcSkills, "atBattleStart", 0, 0, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+    enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+    enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+    rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+  }
+  {
+    const r = tickProcs(enemyProcSkills, "atBattleStart", 0, 0, enemyProfile.attack, enemyHp, enemyMaxHp, enemyStatuses, playerStatuses, playerHp, enemyHpThresholdFired, `${encounter.name}: `, rounds);
+    playerHp = Math.max(0, playerHp - r.targetHpDelta); totalEnemyCounterDamage += r.targetHpDelta;
+    playerStatuses = r.targetStatuses; enemyStatuses = r.attackerStatuses;
+    enemyRage = Math.min(RAGE_CAP, enemyRage + r.attackerRageDelta);
+  }
+
   for (let round = 1; round <= quickBattleRounds && playerHp > 0 && enemyHp > 0; round += 1) {
+    // --- everyNRounds + atHpThreshold procs (round top, before status ticks) ---
+    {
+      const r = tickProcs(playerProcSkills, "everyNRounds", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+      enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+      enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+      rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+    }
+    {
+      const r = tickProcs(playerProcSkills, "atHpThreshold", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+      enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+      enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+      rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+    }
+    {
+      const r = tickProcs(enemyProcSkills, "everyNRounds", round, enemyHitCount, enemyProfile.attack, enemyHp, enemyMaxHp, enemyStatuses, playerStatuses, playerHp, enemyHpThresholdFired, `${encounter.name}: `, rounds);
+      playerHp = Math.max(0, playerHp - r.targetHpDelta); totalEnemyCounterDamage += r.targetHpDelta;
+      playerStatuses = r.targetStatuses; enemyStatuses = r.attackerStatuses;
+      enemyRage = Math.min(RAGE_CAP, enemyRage + r.attackerRageDelta);
+    }
+    {
+      const r = tickProcs(enemyProcSkills, "atHpThreshold", round, enemyHitCount, enemyProfile.attack, enemyHp, enemyMaxHp, enemyStatuses, playerStatuses, playerHp, enemyHpThresholdFired, `${encounter.name}: `, rounds);
+      playerHp = Math.max(0, playerHp - r.targetHpDelta); totalEnemyCounterDamage += r.targetHpDelta;
+      playerStatuses = r.targetStatuses; enemyStatuses = r.attackerStatuses;
+      enemyRage = Math.min(RAGE_CAP, enemyRage + r.attackerRageDelta);
+    }
+    if (enemyHp <= 0 || playerHp <= 0) break;
+
     // --- Tick player statuses (DoT, freeze) before player acts ---
     const playerTick = tickStatuses(playerStatuses, playerHp, "", rounds);
     playerHp = playerTick.hp;
@@ -3523,6 +3686,20 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       latestPlayerDamage = playerDamage;
       totalPlayerDamage += playerDamage;
       rounds.push(`Round ${round}: ${pathBattleModifier.combatVerb} ${pathBattleModifier.tempoLabel}; your dragon ${playerCrit ? "CRIT " : ""}hits ${encounter.name} for ${playerDamage} (${Math.round(dragonProfile.critChance * 100)}% crit, ${Math.round(dragonProfile.critDamage * 100)}% crit damage).`);
+      // --- onHitLanded + onHitCount procs (player hit) ---
+      playerHitCount += 1;
+      {
+        const r = tickProcs(playerProcSkills, "onHitLanded", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+        enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+        enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+        rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+      }
+      {
+        const r = tickProcs(playerProcSkills, "onHitCount", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+        enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+        enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+        rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+      }
       if (activeSkill) {
         rounds.push(`Active bonus: ${activeSkill.name} (${activeSkill.trigger}) is slotted — ${activeSkillBonus.combatEffect}.`);
       }
@@ -3559,6 +3736,13 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
         totalPlayerDamage += dodgeCounterDamage;
         rounds.push(activeSkillDodgeCounter.log);
       }
+      // --- onCounter procs (player dodged, counter fires) ---
+      {
+        const r = tickProcs(playerProcSkills, "onCounter", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+        enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+        enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+        rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
+      }
     } else {
       tookHit = true;
       const enemyCrit = rollCombatChance(enemyProfile.critChance);
@@ -3578,11 +3762,32 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       latestEnemyCounterDamage = enemyDamage;
       totalEnemyCounterDamage += enemyDamage;
       rounds.push(`${encounter.name} strikes back for ${enemyDamage}${enemyCrit ? " CRIT" : ""}${blocked ? `; blocked ${rawEnemyDamage - postBlockDamage} damage with ${Math.round(dragonProfile.blockChance * 100)}% block` : ""}.`);
+      // --- onHitLanded + onHitCount procs (enemy hit) ---
+      enemyHitCount += 1;
+      {
+        const r = tickProcs(enemyProcSkills, "onHitLanded", round, enemyHitCount, enemyProfile.attack, enemyHp, enemyMaxHp, enemyStatuses, playerStatuses, playerHp, enemyHpThresholdFired, `${encounter.name}: `, rounds);
+        playerHp = Math.max(0, playerHp - r.targetHpDelta); totalEnemyCounterDamage += r.targetHpDelta;
+        playerStatuses = r.targetStatuses; enemyStatuses = r.attackerStatuses;
+        enemyRage = Math.min(RAGE_CAP, enemyRage + r.attackerRageDelta);
+      }
+      {
+        const r = tickProcs(enemyProcSkills, "onHitCount", round, enemyHitCount, enemyProfile.attack, enemyHp, enemyMaxHp, enemyStatuses, playerStatuses, playerHp, enemyHpThresholdFired, `${encounter.name}: `, rounds);
+        playerHp = Math.max(0, playerHp - r.targetHpDelta); totalEnemyCounterDamage += r.targetHpDelta;
+        playerStatuses = r.targetStatuses; enemyStatuses = r.attackerStatuses;
+        enemyRage = Math.min(RAGE_CAP, enemyRage + r.attackerRageDelta);
+      }
       const activeSkillBlockCounter = resolveActiveSkillBlockCounter(activeSkill, blocked, rawEnemyDamage, postBlockDamage);
       if (activeSkillBlockCounter.damage > 0) {
         const blockCounterDamage = Math.round(activeSkillBlockCounter.damage * getCurseDamageTakenMult(enemyStatuses) * getBlessingDamageTakenMult(enemyStatuses));
         enemyHp = Math.max(0, enemyHp - blockCounterDamage);
         rounds.push(activeSkillBlockCounter.log);
+      }
+      // --- onCounter procs (player blocked) ---
+      if (blocked) {
+        const r = tickProcs(playerProcSkills, "onCounter", round, playerHitCount, dragonProfile.attack, playerHp, playerMaxHp, playerStatuses, enemyStatuses, enemyHp, playerHpThresholdFired, "", rounds);
+        enemyHp = Math.max(0, enemyHp - r.targetHpDelta); totalPlayerDamage += r.targetHpDelta;
+        enemyStatuses = r.targetStatuses; playerStatuses = r.attackerStatuses;
+        rage = Math.min(RAGE_CAP, rage + r.attackerRageDelta);
       }
     }
 

@@ -316,6 +316,30 @@ export type StatusLogEntry = {
   enemyStatuses: Array<Pick<StatusEffect, "type" | "rounds" | "stacks" | "value">>;
 };
 
+export type ProcTrigger =
+  | { kind: "everyNRounds"; n: number }
+  | { kind: "onHitLanded" }
+  | { kind: "onCounter" }
+  | { kind: "atBattleStart" }
+  | { kind: "onHitCount"; n: number }
+  | { kind: "atHpThreshold"; pct: number };
+
+export type ProcEffect = {
+  secondaryAttack?: { atkPct: number };
+  applyStatus?: { type: StatusType; damage?: number; damageAtkPct?: number; stacks?: number; rounds: number; value?: number };
+  gainRage?: number;
+  healPct?: number;    // INERT — no heal path yet
+  shieldPct?: number;  // INERT — no shield system yet
+};
+
+export type ProcSkill = {
+  id: string;
+  name: string;
+  trigger: ProcTrigger;
+  chance: number;
+  effect: ProcEffect;
+};
+
 export type BattleResult = {
   encounter: Encounter;
   won: boolean;
