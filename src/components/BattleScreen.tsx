@@ -686,22 +686,61 @@ const STATUS_BADGE_META: Record<string, { bg: string; icon: string }> = {
   blessing: { bg: "#9a7200", icon: "✦" },
 };
 
-function StatusBadgesRow({ statuses }: { statuses: StatusLogEntry["playerStatuses"] }) {
+const STATUS_FLOAT_COLOR: Record<string, string> = {
+  burn: "#ff8c52",
+  poison: "#78df68",
+  freeze: "#72baff",
+  curse: "#cc72ff",
+  blessing: "#ffe472",
+};
+
+function StatusBadge({ type, icon, bg, stacks, isNew, reducedMotion }: {
+  type: string; icon: string; bg: string; stacks: number; isNew: boolean; reducedMotion: boolean;
+}) {
+  const scale = useRef(new Animated.Value(isNew && !reducedMotion ? 0.6 : 1)).current;
+  useEffect(() => {
+    if (!isNew || reducedMotion) { scale.setValue(1); return; }
+    scale.setValue(0.6);
+    Animated.sequence([
+      Animated.timing(scale, { toValue: 1.22, duration: 110, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1.0, duration: 150, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+    ]).start();
+  }, [isNew]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View key={type} style={[styles.statusBadge, { backgroundColor: bg, transform: [{ scale }] }]}>
+      <Text style={styles.statusBadgeIcon}>{icon}</Text>
+      {stacks > 1 ? <Text style={styles.statusBadgeCount}>×{stacks}</Text> : null}
+    </Animated.View>
+  );
+}
+
+function StatusBadgesRow({ statuses, newTypes, reducedMotion }: {
+  statuses: StatusLogEntry["playerStatuses"];
+  newTypes: string[];
+  reducedMotion: boolean;
+}) {
   if (!statuses || statuses.length === 0) return null;
   return (
     <View style={styles.statusBadgesRow}>
-      {statuses.map((s, i) => {
+      {statuses.map((s) => {
         const meta = STATUS_BADGE_META[s.type] ?? { bg: "#444", icon: "?" };
         return (
-          <View key={`${s.type}-${i}`} style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
-            <Text style={styles.statusBadgeIcon}>{meta.icon}</Text>
-            {s.stacks > 1 ? <Text style={styles.statusBadgeCount}>×{s.stacks}</Text> : null}
-          </View>
+          <StatusBadge
+            key={s.type}
+            type={s.type}
+            icon={meta.icon}
+            bg={meta.bg}
+            stacks={s.stacks}
+            isNew={newTypes.includes(s.type)}
+            reducedMotion={reducedMotion}
+          />
         );
       })}
     </View>
   );
 }
+
+const BASE_DELAY = 750;
 
 export default function BattleScreen({ state, dispatch }: { state: GameState; dispatch: (action: GameAction) => void }) {
   const battle = state.lastBattle;
@@ -712,9 +751,22 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   const enemyDeathPulse = useRef(new Animated.Value(1)).current;
   const dragonBreathPulse = useRef(new Animated.Value(0)).current;
   const enemyBreathPulse = useRef(new Animated.Value(0)).current;
+  const playerHpFlash = useRef(new Animated.Value(0)).current;
+  const enemyHpFlash = useRef(new Animated.Value(0)).current;
+  const dragonProcGlow = useRef(new Animated.Value(0)).current;
+  const enemyProcGlow = useRef(new Animated.Value(0)).current;
+  const playerStatusLabelFloat = useRef(new Animated.Value(0)).current;
+  const enemyStatusLabelFloat = useRef(new Animated.Value(0)).current;
   const battleEvents = useMemo(() => (battle ? getBattleExchangeEvents(battle) : []), [battle]);
   const [battleStarted, setBattleStarted] = useState(false);
   const [currentExchangeIndex, setCurrentExchangeIndex] = useState(-1);
+  const [replaySpeed, setReplaySpeed] = useState<1 | 2 | 3>(1);
+  const [newPlayerStatusTypes, setNewPlayerStatusTypes] = useState<string[]>([]);
+  const [newEnemyStatusTypes, setNewEnemyStatusTypes] = useState<string[]>([]);
+  const [playerStatusLabel, setPlayerStatusLabel] = useState("");
+  const [enemyStatusLabel, setEnemyStatusLabel] = useState("");
+  const nextIndexRef = useRef(0);
+  const prevStatusTypesRef = useRef<{ player: string[]; enemy: string[] }>({ player: [], enemy: [] });
   const activeExchange = currentExchangeIndex >= 0 && currentExchangeIndex < battleEvents.length ? battleEvents[currentExchangeIndex] : null;
   const exchangeComplete = battleStarted && currentExchangeIndex >= battleEvents.length;
   const previousExchangeBattleId = useRef<string | null>(null);
@@ -750,6 +802,7 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   useEffect(() => {
     setBattleStarted(false);
     setCurrentExchangeIndex(-1);
+    nextIndexRef.current = 0;
   }, [battle]);
 
   useEffect(() => {
@@ -762,18 +815,16 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
       return;
     }
 
-    setCurrentExchangeIndex(-1);
-    let nextIndex = 0;
     const interval = setInterval(() => {
-      setCurrentExchangeIndex(nextIndex);
-      nextIndex += 1;
-      if (nextIndex > battleEvents.length) {
+      setCurrentExchangeIndex(nextIndexRef.current);
+      nextIndexRef.current += 1;
+      if (nextIndexRef.current > battleEvents.length) {
         clearInterval(interval);
       }
-    }, 650);
+    }, BASE_DELAY / replaySpeed);
 
     return () => clearInterval(interval);
-  }, [battle, battleEvents, battleStarted, state.settings.reducedMotion]);
+  }, [battle, battleEvents, battleStarted, replaySpeed, state.settings.reducedMotion]);
 
   useEffect(() => {
     if (!activeExchange || state.settings.reducedMotion) {
@@ -801,6 +852,45 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   }, [currentExchangeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    const curPlayerTypes = currentStatusState.playerStatuses.map(s => s.type);
+    const curEnemyTypes = currentStatusState.enemyStatuses.map(s => s.type);
+    const newP = curPlayerTypes.filter(t => !prevStatusTypesRef.current.player.includes(t));
+    const newE = curEnemyTypes.filter(t => !prevStatusTypesRef.current.enemy.includes(t));
+    prevStatusTypesRef.current = { player: curPlayerTypes, enemy: curEnemyTypes };
+    setNewPlayerStatusTypes(newP);
+    setNewEnemyStatusTypes(newE);
+    if (newP.length > 0) setPlayerStatusLabel(newP.map(t => t.charAt(0).toUpperCase() + t.slice(1) + "!").join("  "));
+    if (newE.length > 0) setEnemyStatusLabel(newE.map(t => t.charAt(0).toUpperCase() + t.slice(1) + "!").join("  "));
+
+    if (state.settings.reducedMotion) return;
+
+    if ((activeExchange?.enemyDamage ?? 0) > 0) {
+      playerHpFlash.setValue(1);
+      Animated.timing(playerHpFlash, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
+    if ((activeExchange?.playerDamage ?? 0) > 0) {
+      enemyHpFlash.setValue(1);
+      Animated.timing(enemyHpFlash, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
+    if (newE.length > 0 || currentRageState.dragonBreath) {
+      dragonProcGlow.setValue(0.88);
+      Animated.timing(dragonProcGlow, { toValue: 0, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
+    if (newP.length > 0 || currentRageState.enemyBreath) {
+      enemyProcGlow.setValue(0.88);
+      Animated.timing(enemyProcGlow, { toValue: 0, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
+    if (newP.length > 0) {
+      playerStatusLabelFloat.setValue(1);
+      Animated.timing(playerStatusLabelFloat, { toValue: 0, duration: 720, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+    }
+    if (newE.length > 0) {
+      enemyStatusLabelFloat.setValue(1);
+      Animated.timing(enemyStatusLabelFloat, { toValue: 0, duration: 720, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+    }
+  }, [currentExchangeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (state.settings.reducedMotion) return;
     const battleId = battle?.encounter?.name ?? null;
     if (previousExchangeBattleId.current !== null && previousExchangeBattleId.current !== battleId) {
@@ -819,6 +909,9 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
       ])
     ]).start(() => enemyDeathPulse.setValue(1));
   }, [exchangeComplete, battle?.won, enemyDeathPulse, state.settings.reducedMotion]);
+
+  const playerStatusLabelY = playerStatusLabelFloat.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] });
+  const enemyStatusLabelY = enemyStatusLabelFloat.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] });
 
   const dragonLunge = exchangePulse.interpolate({ inputRange: [0, 1], outputRange: [0, 72] });
   const enemyLunge = exchangePulse.interpolate({ inputRange: [0, 1], outputRange: [0, -60] });
@@ -873,7 +966,10 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
     : exchangeComplete
       ? (battle.won ? "Enemy staggered — press the attack" : "Your dragon is pushed back")
       : activeExchange?.label ?? "Fight starts — your dragon advances";
-const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchange.playerDamage}` : null;
+  const isBreathExchange = activeExchange?.actor === "breath";
+  const isCritExchange = activeExchange?.label.includes("CRIT") ?? false;
+  const damageNumberColor = isBreathExchange ? "#ff8c42" : isCritExchange ? "#ffe600" : "#fff8ef";
+  const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchange.playerDamage}` : null;
   const dragonDamageBadgeText = activeExchange?.enemyDamage ? `HURT -${activeExchange.enemyDamage}` : null;
   const dragonExchangeSummary = activeExchange?.playerDamage
     ? `Dragon hit: -${activeExchange.playerDamage} enemy HP`
@@ -927,15 +1023,22 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
               {enemyAttackActive ? <Animated.View style={[styles.battleImpactSpark, styles.battleImpactSparkDragon, { opacity: hitFlashOpacity }]} /> : null}
               {dragonDamageBadgeText ? (
                 <Animated.View style={[styles.battleDamageBadge, styles.battleDamageBadgeDragon, { opacity: hitFlashOpacity, transform: [{ translateY: damageFloatTranslateY }, { scale: damageFloatScale }] }]}>
-                  <Text style={styles.battleDamageBadgeText}>{dragonDamageBadgeText}</Text>
+                  <Text style={[styles.battleDamageBadgeText, { color: damageNumberColor }]}>{dragonDamageBadgeText}</Text>
                 </Animated.View>
               ) : null}
+              {playerStatusLabel ? (
+                <Animated.View pointerEvents="none" style={[styles.battleStatusLabelFloatWrap, styles.battleStatusLabelFloatDragon, { opacity: playerStatusLabelFloat, transform: state.settings.reducedMotion ? [] : [{ translateY: playerStatusLabelY }] }]}>
+                  <Text style={[styles.battleStatusLabelFloatText, { color: STATUS_FLOAT_COLOR[newPlayerStatusTypes[0] ?? ""] ?? "#fff8ef" }]}>{playerStatusLabel}</Text>
+                </Animated.View>
+              ) : null}
+              <Animated.View pointerEvents="none" style={[styles.battleProcGlowOverlay, { opacity: dragonProcGlow, borderColor: theme.primary }]} />
               <Text style={styles.battleCombatantName}>Your {state.dragon.stage}</Text>
               <View style={styles.battleHpTrack}>
                 <View style={[styles.battleHpFill, { width: playerHpPercent as any, backgroundColor: theme.primary }]} />
+                <Animated.View style={[styles.battleHpFlashOverlay, { opacity: playerHpFlash }]} />
               </View>
               <Text style={styles.battleHpText}>Chapter HP {animatedHp.playerHp}/{chapterMaxHp}</Text>
-              <StatusBadgesRow statuses={currentStatusState.playerStatuses} />
+              <StatusBadgesRow statuses={currentStatusState.playerStatuses} newTypes={newPlayerStatusTypes} reducedMotion={state.settings.reducedMotion} />
               <View style={styles.battleRageTrack}>
                 <View style={[styles.battleRageFill, styles.battleRageFillDragon, { width: `${currentRageState.dragonRage}%` as any }]} />
                 <Animated.View style={[styles.battleRageFlash, { opacity: dragonBreathPulse }]} />
@@ -953,15 +1056,22 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
               {dragonAttackActive ? <Animated.View style={[styles.battleImpactSpark, styles.battleImpactSparkEnemy, { opacity: hitFlashOpacity }]} /> : null}
               {enemyDamageBadgeText ? (
                 <Animated.View style={[styles.battleDamageBadge, styles.battleDamageBadgeEnemy, { opacity: hitFlashOpacity, transform: [{ translateY: damageFloatTranslateY }, { scale: damageFloatScale }] }]}>
-                  <Text style={styles.battleDamageBadgeText}>{enemyDamageBadgeText}</Text>
+                  <Text style={[styles.battleDamageBadgeText, { color: damageNumberColor }]}>{enemyDamageBadgeText}</Text>
                 </Animated.View>
               ) : null}
+              {enemyStatusLabel ? (
+                <Animated.View pointerEvents="none" style={[styles.battleStatusLabelFloatWrap, styles.battleStatusLabelFloatEnemy, { opacity: enemyStatusLabelFloat, transform: state.settings.reducedMotion ? [] : [{ translateY: enemyStatusLabelY }] }]}>
+                  <Text style={[styles.battleStatusLabelFloatText, { color: STATUS_FLOAT_COLOR[newEnemyStatusTypes[0] ?? ""] ?? "#fff8ef" }]}>{enemyStatusLabel}</Text>
+                </Animated.View>
+              ) : null}
+              <Animated.View pointerEvents="none" style={[styles.battleProcGlowOverlay, { opacity: enemyProcGlow, borderColor: "#ff5f7a" }]} />
               <Text style={styles.battleCombatantName}>{battle.encounter.name}</Text>
               <View style={styles.battleHpTrack}>
                 <View style={[styles.battleHpFill, { width: enemyHpPercent as any, backgroundColor: "#ff5f7a" }]} />
+                <Animated.View style={[styles.battleHpFlashOverlay, { opacity: enemyHpFlash }]} />
               </View>
               <Text style={styles.battleHpText}>Enemy HP {animatedHp.enemyHp}/{battle.encounter.stats.health}</Text>
-              <StatusBadgesRow statuses={currentStatusState.enemyStatuses} />
+              <StatusBadgesRow statuses={currentStatusState.enemyStatuses} newTypes={newEnemyStatusTypes} reducedMotion={state.settings.reducedMotion} />
               <View style={styles.battleRageTrack}>
                 <View style={[styles.battleRageFill, styles.battleRageFillEnemy, { width: `${currentRageState.enemyRage}%` as any }]} />
                 <Animated.View style={[styles.battleRageFlash, { opacity: enemyBreathPulse }]} />
@@ -971,6 +1081,13 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
 
           {!exchangeComplete ? (
             <View style={styles.battleFightHud}>
+              <View style={styles.battleSpeedRow}>
+                {([1, 2, 3] as const).map((s) => (
+                  <Pressable key={s} onPress={() => setReplaySpeed(s)} style={[styles.battleSpeedBtn, replaySpeed === s && styles.battleSpeedBtnActive]}>
+                    <Text style={[styles.battleSpeedBtnText, replaySpeed === s && styles.battleSpeedBtnTextActive]}>{s}x</Text>
+                  </Pressable>
+                ))}
+              </View>
               <Text style={styles.battleFightCue} numberOfLines={1}>{fightCue}</Text>
               <View style={styles.battleExchangeReadoutRow}>
                 <View style={[styles.battleExchangePill, dragonAttackActive && styles.battleExchangePillActiveDragon]}>
@@ -1596,6 +1713,47 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "700"
   },
+  battleHpFlashOverlay: {
+    backgroundColor: "rgba(255,255,255,0.82)",
+    borderRadius: 999,
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0
+  },
+  battleProcGlowOverlay: {
+    borderRadius: 18,
+    borderWidth: 2.5,
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0
+  },
+  battleStatusLabelFloatWrap: {
+    alignItems: "center",
+    position: "absolute",
+    zIndex: 20
+  },
+  battleStatusLabelFloatDragon: {
+    bottom: 78,
+    left: 0,
+    right: 0
+  },
+  battleStatusLabelFloatEnemy: {
+    bottom: 78,
+    left: 0,
+    right: 0
+  },
+  battleStatusLabelFloatText: {
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5
+  },
   battleFightHud: {
     backgroundColor: "rgba(8,6,17,0.72)",
     borderColor: "rgba(248,217,135,0.32)",
@@ -1605,6 +1763,31 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingHorizontal: 12,
     paddingVertical: 8
+  },
+  battleSpeedRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "flex-end"
+  },
+  battleSpeedBtn: {
+    borderColor: "rgba(255,255,255,0.18)",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2
+  },
+  battleSpeedBtnActive: {
+    backgroundColor: "rgba(248,217,135,0.22)",
+    borderColor: "rgba(248,217,135,0.7)"
+  },
+  battleSpeedBtnText: {
+    color: "rgba(255,255,255,0.45)",
+    fontSize: 11,
+    fontWeight: "900"
+  },
+  battleSpeedBtnTextActive: {
+    color: "#f8d987"
   },
   battleFightCue: {
     color: "#fff8ef",
