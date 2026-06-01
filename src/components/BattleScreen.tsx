@@ -7,7 +7,7 @@ import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/asset
 import DragonImage from "./DragonImage";
 import { gameStageToArtStage } from "../constants/dragonArt";
 import { uiTheme } from "../constants/theme";
-import type { AreaId, AdventureNode, BattleResult, DragonElement, DragonPathId, Encounter, GameAction, GameState, ScreenKey, Stats } from "../types";
+import type { AreaId, AdventureNode, BattleResult, DragonElement, DragonPathId, Encounter, GameAction, GameState, ScreenKey, Stats, StatusLogEntry } from "../types";
 
 export function getAutoBattleEnemyImageKey(encounterIdOrName: string, areaId: AreaId): EnemyImageKey {
   // Direct encounter ID lookup (adventure battle path)
@@ -534,6 +534,8 @@ type BattleExchangeEvent = {
   enemyRage?: number;
   dragonBreath?: boolean;
   enemyBreath?: boolean;
+  playerStatuses?: StatusLogEntry["playerStatuses"];
+  enemyStatuses?: StatusLogEntry["enemyStatuses"];
 };
 
 function parseBattleExchangeDamage(line: string, pattern: RegExp) {
@@ -547,13 +549,16 @@ function getBattleExchangeEvents(battle: BattleResult): BattleExchangeEvent[] {
       if (round.startsWith("Round ")) {
         const roundNum = Number(round.match(/^Round (\d+):/)?.[1] ?? 0);
         const rageEntry = battle.rageLog?.find((e) => e.round === roundNum);
+        const statusEntry = battle.statusLog?.find((e) => e.round === roundNum);
         return {
           actor: "dragon",
           label: round.replace(/^Round \d+: /, ""),
           playerDamage: parseBattleExchangeDamage(round, / for (\d+)/),
           enemyDamage: 0,
           dragonRage: rageEntry?.dragonRage,
-          enemyRage: rageEntry?.enemyRage
+          enemyRage: rageEntry?.enemyRage,
+          playerStatuses: statusEntry?.playerStatuses,
+          enemyStatuses: statusEntry?.enemyStatuses
         };
       }
       if (round.includes("Skill trigger:")) {
@@ -673,6 +678,31 @@ function BattleOutcomeBanner({ battle, continueScreen }: { battle: BattleResult;
   );
 }
 
+const STATUS_BADGE_META: Record<string, { bg: string; icon: string }> = {
+  burn:     { bg: "#c94a0a", icon: "🔥" },
+  poison:   { bg: "#276221", icon: "☠" },
+  freeze:   { bg: "#1255a0", icon: "❄" },
+  curse:    { bg: "#5e1280", icon: "💀" },
+  blessing: { bg: "#9a7200", icon: "✦" },
+};
+
+function StatusBadgesRow({ statuses }: { statuses: StatusLogEntry["playerStatuses"] }) {
+  if (!statuses || statuses.length === 0) return null;
+  return (
+    <View style={styles.statusBadgesRow}>
+      {statuses.map((s, i) => {
+        const meta = STATUS_BADGE_META[s.type] ?? { bg: "#444", icon: "?" };
+        return (
+          <View key={`${s.type}-${i}`} style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
+            <Text style={styles.statusBadgeIcon}>{meta.icon}</Text>
+            {s.stacks > 1 ? <Text style={styles.statusBadgeCount}>×{s.stacks}</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function BattleScreen({ state, dispatch }: { state: GameState; dispatch: (action: GameAction) => void }) {
   const battle = state.lastBattle;
   const continueScreen: ScreenKey = state.adventureRun?.status === "complete" ? "den" : "adventure";
@@ -702,6 +732,20 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   const currentRageState = currentExchangeIndex >= 0 && currentExchangeIndex < rageStates.length
     ? rageStates[currentExchangeIndex]
     : { dragonRage: 0, enemyRage: 0, dragonBreath: false, enemyBreath: false };
+
+  const statusStates = useMemo(() => {
+    let playerStatuses: StatusLogEntry["playerStatuses"] = [];
+    let enemyStatuses: StatusLogEntry["enemyStatuses"] = [];
+    return battleEvents.map((ev) => {
+      if (ev.playerStatuses !== undefined) playerStatuses = ev.playerStatuses;
+      if (ev.enemyStatuses !== undefined) enemyStatuses = ev.enemyStatuses;
+      return { playerStatuses, enemyStatuses };
+    });
+  }, [battleEvents]);
+
+  const currentStatusState = currentExchangeIndex >= 0 && currentExchangeIndex < statusStates.length
+    ? statusStates[currentExchangeIndex]
+    : { playerStatuses: [] as StatusLogEntry["playerStatuses"], enemyStatuses: [] as StatusLogEntry["enemyStatuses"] };
 
   useEffect(() => {
     setBattleStarted(false);
@@ -891,6 +935,7 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
                 <View style={[styles.battleHpFill, { width: playerHpPercent as any, backgroundColor: theme.primary }]} />
               </View>
               <Text style={styles.battleHpText}>Chapter HP {animatedHp.playerHp}/{chapterMaxHp}</Text>
+              <StatusBadgesRow statuses={currentStatusState.playerStatuses} />
               <View style={styles.battleRageTrack}>
                 <View style={[styles.battleRageFill, styles.battleRageFillDragon, { width: `${currentRageState.dragonRage}%` as any }]} />
                 <Animated.View style={[styles.battleRageFlash, { opacity: dragonBreathPulse }]} />
@@ -916,6 +961,7 @@ const enemyDamageBadgeText = activeExchange?.playerDamage ? `HIT -${activeExchan
                 <View style={[styles.battleHpFill, { width: enemyHpPercent as any, backgroundColor: "#ff5f7a" }]} />
               </View>
               <Text style={styles.battleHpText}>Enemy HP {animatedHp.enemyHp}/{battle.encounter.stats.health}</Text>
+              <StatusBadgesRow statuses={currentStatusState.enemyStatuses} />
               <View style={styles.battleRageTrack}>
                 <View style={[styles.battleRageFill, styles.battleRageFillEnemy, { width: `${currentRageState.enemyRage}%` as any }]} />
                 <Animated.View style={[styles.battleRageFlash, { opacity: enemyBreathPulse }]} />
@@ -1523,6 +1569,32 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     top: 0
+  },
+  statusBadgesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    justifyContent: "center",
+    marginBottom: 2,
+    marginTop: 4
+  },
+  statusBadge: {
+    alignItems: "center",
+    borderRadius: 10,
+    flexDirection: "row",
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 2
+  },
+  statusBadgeIcon: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "900"
+  },
+  statusBadgeCount: {
+    color: "#ffffffcc",
+    fontSize: 9,
+    fontWeight: "700"
   },
   battleFightHud: {
     backgroundColor: "rgba(8,6,17,0.72)",

@@ -300,19 +300,20 @@ export type RageLogEntry = {
   enemyRage: number;
 };
 
-export type StatusType = "burn" | "poison" | "freeze";
+export type StatusType = "burn" | "poison" | "freeze" | "curse" | "blessing";
 
 export type StatusEffect = {
   type: StatusType;
   damage: number;
   stacks: number;
   rounds: number;
+  value?: number;
 };
 
 export type StatusLogEntry = {
   round: number;
-  playerStatuses: Array<Pick<StatusEffect, "type" | "rounds" | "stacks">>;
-  enemyStatuses: Array<Pick<StatusEffect, "type" | "rounds" | "stacks">>;
+  playerStatuses: Array<Pick<StatusEffect, "type" | "rounds" | "stacks" | "value">>;
+  enemyStatuses: Array<Pick<StatusEffect, "type" | "rounds" | "stacks" | "value">>;
 };
 
 export type BattleResult = {

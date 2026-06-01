@@ -1,0 +1,48 @@
+# Status Effect Icons (Burn/Poison/Freeze/Curse/Blessing) — Combatant UI — Isekai Dragons
+
+**Goal:** the status engine works (burn ticks, curse/blessing modify damage, all logged) but there's NO visual — statuses are invisible to the player. Add **small status icon badges** on each combatant during a fight, driven by the per-round `statusLog` data that already exists on `BattleResult`. Polished, permanent UI element. Mirror how the rage bars read `rageLog`.
+
+**Five statuses, two display styles:**
+- **Damage/action statuses** (burn, poison, freeze) — show icon + (for poison) stack count, (for burn/freeze) optional rounds-remaining.
+- **Modifier statuses** (curse, blessing) — show icon + the signed `value` percent (e.g. curse `+25%`, blessing `+30%` / `-20%`), since the magnitude is what matters for these, not stacks.
+
+---
+
+## Audit first, then report (no edits)
+1. **`statusLog` shape.** Confirm `BattleResult.statusLog` is `Array<{ round, playerStatuses, enemyStatuses }>` where each status entry is `{ type, rounds, stacks, value? }` — and that `value` IS included in the snapshot (it was added for curse/blessing). Confirm it carries all five types: burn, poison, freeze, curse, blessing.
+2. **How the rage bars read their data.** In `BattleScreen`, find how the dual rage bars derive the current per-round value from `rageLog` during the replay (the `rageStates` memo + `currentExchangeIndex` pattern). The status icons should use the SAME approach — read the current round's statuses from `statusLog` synced to the replay step. Report that pattern.
+3. **Where combatant UI lives.** Find the dragon-side and enemy-side blocks (HP bars + rage bars render there). Status icons go near each combatant (a small row above/beside their HP bar). Report the exact spots.
+4. **Existing icon assets/approach.** Does the app have an icon system (image assets? icon font? emoji? vector shapes)? Report what's available so the status icons match the app's style. If there's no icon system, simple styled badges (colored circle/pill + glyph + number) are fine.
+5. Report the plan before editing.
+
+## Build
+- **Per-round status state, synced to replay:** like `rageStates`, derive the current round's `playerStatuses` / `enemyStatuses` from `statusLog` at the current replay index. As the fight animates, icons appear when a status is applied and disappear when it expires — in sync with the round log.
+- **One badge per active status**, with distinct color + glyph per type:
+  - **burn** — flame, orange/red
+  - **poison** — droplet/skull, green
+  - **freeze** — snowflake, cyan/blue
+  - **curse** — dark sigil/skull, purple/dark
+  - **blessing** — radiant/star, gold/light
+  Use the app's icon system if one exists; else clean styled pills (colored background + glyph/emoji + number).
+- **Badge contents by status category:**
+  - **burn / freeze:** glyph alone, or glyph + rounds-remaining (optional, secondary).
+  - **poison:** glyph + stack count (e.g. ×3) when stacks > 1.
+  - **curse / blessing:** glyph + the signed `value` percent (e.g. `+25%`, `-20%`) — the magnitude is the meaningful info for modifiers. Show the sign.
+- **Placement:** a compact horizontal row of badges near each combatant (above or beside their HP/rage bars). Dragon's statuses on the dragon side, enemy's on the enemy side. Wrap if there are several.
+- **Distinguish buff vs debuff visually:** curse reads as a debuff (dark), blessing as a buff (gold/light), so the player can tell at a glance whether a modifier is helping or hurting. Since both can be on the same combatant, both badges show side by side.
+- **CRITICAL — render in normal layout flow:** badges are driven directly by the current-round status data and render whenever a status is active. NO clipping container, NO animation that can hide them. A subtle fade/pulse when a status is newly applied is fine as ENHANCEMENT, but the badge must be visible whenever the data says the status is active, even if animation does nothing. (Lesson from the skill-card saga: never let animation gate visibility.)
+- **reducedMotion:** if any pulse/fade is added, respect reducedMotion (static badges).
+- Read the `frontend-design` skill if available for styling; else match the existing HP/rage bar visual language.
+
+## Verify
+- During a fight, when burn is applied (rage breath), a burn badge appears on the afflicted combatant and disappears when it expires — in sync with the round log.
+- All five status types have a distinct, recognizable badge: burn (flame/orange), poison (green + stack count), freeze (snowflake/cyan), curse (dark/purple + signed %), blessing (gold/light + signed %).
+- Modifier badges (curse/blessing) show the signed value percent; poison shows stack count.
+- Buff vs debuff is visually distinguishable (blessing gold, curse dark); both can show on the same combatant simultaneously.
+- Both combatants show their own statuses on their own side.
+- Badges are always visible when the status is active (not hidden by animation/clipping).
+- reducedMotion shows static badges.
+- `npm run typecheck` clean.
+
+## Note
+Once this is in, ALL current and future statuses display automatically since icons are data-driven from `statusLog`. Today only burn has a consumer (rage breath), so in play you'll mainly SEE burn — but poison/freeze/curse/blessing badges will appear the moment a future skill applies them, with no extra UI work. Test burn now; the rest are verified structurally (a quick way to test: temporarily apply each status via a dev hook if one exists, confirm the badge renders, then remove the hook).

@@ -3288,8 +3288,34 @@ function applyStatus(statuses: StatusEffect[], incoming: StatusEffect): StatusEf
   return statuses.map(s => {
     if (s.type !== incoming.type) return s;
     if (s.type === "poison") return { ...s, stacks: s.stacks + incoming.stacks, damage: s.damage + incoming.damage, rounds: Math.max(s.rounds, incoming.rounds) };
+    if (s.type === "curse") return { ...s, value: (s.value ?? 0) + (incoming.value ?? 0), rounds: Math.max(s.rounds, incoming.rounds) };
+    if (s.type === "blessing") return { ...s, value: (s.value ?? 0) + (incoming.value ?? 0), rounds: Math.max(s.rounds, incoming.rounds) };
     return { ...s, rounds: Math.max(s.rounds, incoming.rounds) };
   });
+}
+
+function getCurseDamageTakenMult(statuses: StatusEffect[]): number {
+  const curse = statuses.find(s => s.type === "curse");
+  if (!curse || !curse.value || curse.value <= 0) return 1;
+  return 1 + curse.value / 100;
+}
+
+function getCurseDamageDealtMult(statuses: StatusEffect[]): number {
+  const curse = statuses.find(s => s.type === "curse");
+  if (!curse || !curse.value || curse.value >= 0) return 1;
+  return 1 + curse.value / 100;
+}
+
+function getBlessingDamageDealtMult(statuses: StatusEffect[]): number {
+  const blessing = statuses.find(s => s.type === "blessing");
+  if (!blessing || !blessing.value || blessing.value <= 0) return 1;
+  return 1 + blessing.value / 100;
+}
+
+function getBlessingDamageTakenMult(statuses: StatusEffect[]): number {
+  const blessing = statuses.find(s => s.type === "blessing");
+  if (!blessing || !blessing.value || blessing.value >= 0) return 1;
+  return 1 + blessing.value / 100;
 }
 
 function tickStatuses(
@@ -3312,6 +3338,15 @@ function tickStatuses(
     } else if (s.type === "freeze") {
       frozen = true;
       log.push(`${sideLabel}Frozen — action lost!${s.rounds > 1 ? ` (${s.rounds - 1} round${s.rounds - 1 > 1 ? "s" : ""} left)` : " (thaws)"}`);
+    } else if (s.type === "curse") {
+      if (s.rounds === 1) {
+        const label = (s.value ?? 0) >= 0 ? "Amplify" : "Weaken";
+        log.push(`${sideLabel}${label} curse fades.`);
+      }
+    } else if (s.type === "blessing") {
+      if (s.rounds === 1) {
+        log.push(`${sideLabel}Blessing fades.`);
+      }
     }
     if (s.rounds > 1) next.push({ ...s, rounds: s.rounds - 1 });
   }
@@ -3430,7 +3465,11 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
             pathBattleModifier.damageMultiplier *
             activeSkillBonus.damageMultiplier *
             quickBattleDamageMultiplier *
-            (playerCrit ? dragonProfile.critDamage : 1)
+            (playerCrit ? dragonProfile.critDamage : 1) *
+            getCurseDamageDealtMult(playerStatuses) *
+            getBlessingDamageDealtMult(playerStatuses) *
+            getCurseDamageTakenMult(enemyStatuses) *
+            getBlessingDamageTakenMult(enemyStatuses)
         )
       );
       enemyHp = Math.max(0, enemyHp - playerDamage);
@@ -3442,8 +3481,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       }
       const activeSkillTrigger = resolveActiveSkillTriggeredDamage(activeSkill, playerCrit, playerDamage, round, enemyProfile.defense);
       if (activeSkillTrigger.damage > 0) {
-        enemyHp = Math.max(0, enemyHp - activeSkillTrigger.damage);
-        totalPlayerDamage += activeSkillTrigger.damage;
+        const triggeredDamage = Math.round(activeSkillTrigger.damage * getCurseDamageTakenMult(enemyStatuses) * getBlessingDamageTakenMult(enemyStatuses));
+        enemyHp = Math.max(0, enemyHp - triggeredDamage);
+        totalPlayerDamage += triggeredDamage;
         rounds.push(activeSkillTrigger.log);
       }
     }
@@ -3467,8 +3507,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       rounds.push(`${encounter.name} lunges, but your dragon dodged with ${dragonProfile.speed} speed and ${Math.round(dragonProfile.dodgeChance * 100)}% dodge.`);
       const activeSkillDodgeCounter = resolveActiveSkillDodgeCounter(activeSkill, true, dragonProfile);
       if (activeSkillDodgeCounter.damage > 0) {
-        enemyHp = Math.max(0, enemyHp - activeSkillDodgeCounter.damage);
-        totalPlayerDamage += activeSkillDodgeCounter.damage;
+        const dodgeCounterDamage = Math.round(activeSkillDodgeCounter.damage * getCurseDamageTakenMult(enemyStatuses) * getBlessingDamageTakenMult(enemyStatuses));
+        enemyHp = Math.max(0, enemyHp - dodgeCounterDamage);
+        totalPlayerDamage += dodgeCounterDamage;
         rounds.push(activeSkillDodgeCounter.log);
       }
     } else {
@@ -3484,14 +3525,16 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
             (enemyCrit ? enemyProfile.critDamage : 1)
         )
       );
-      const enemyDamage = blocked ? Math.max(1, Math.round(rawEnemyDamage * (1 - dragonProfile.blockReduction))) : rawEnemyDamage;
+      const postBlockDamage = blocked ? Math.max(1, Math.round(rawEnemyDamage * (1 - dragonProfile.blockReduction))) : rawEnemyDamage;
+      const enemyDamage = Math.max(1, Math.round(postBlockDamage * getCurseDamageDealtMult(enemyStatuses) * getBlessingDamageDealtMult(enemyStatuses) * getCurseDamageTakenMult(playerStatuses) * getBlessingDamageTakenMult(playerStatuses)));
       playerHp = Math.max(0, playerHp - enemyDamage);
       latestEnemyCounterDamage = enemyDamage;
       totalEnemyCounterDamage += enemyDamage;
-      rounds.push(`${encounter.name} strikes back for ${enemyDamage}${enemyCrit ? " CRIT" : ""}${blocked ? `; blocked ${rawEnemyDamage - enemyDamage} damage with ${Math.round(dragonProfile.blockChance * 100)}% block` : ""}.`);
-      const activeSkillBlockCounter = resolveActiveSkillBlockCounter(activeSkill, blocked, rawEnemyDamage, enemyDamage);
+      rounds.push(`${encounter.name} strikes back for ${enemyDamage}${enemyCrit ? " CRIT" : ""}${blocked ? `; blocked ${rawEnemyDamage - postBlockDamage} damage with ${Math.round(dragonProfile.blockChance * 100)}% block` : ""}.`);
+      const activeSkillBlockCounter = resolveActiveSkillBlockCounter(activeSkill, blocked, rawEnemyDamage, postBlockDamage);
       if (activeSkillBlockCounter.damage > 0) {
-        enemyHp = Math.max(0, enemyHp - activeSkillBlockCounter.damage);
+        const blockCounterDamage = Math.round(activeSkillBlockCounter.damage * getCurseDamageTakenMult(enemyStatuses) * getBlessingDamageTakenMult(enemyStatuses));
+        enemyHp = Math.max(0, enemyHp - blockCounterDamage);
         rounds.push(activeSkillBlockCounter.log);
       }
     }
@@ -3500,8 +3543,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     const rageResult = tickRageAndCast(rage, !playerFrozen, tookHit, rageGainMultiplier, dragonProfile.attack, dragonElement, enemyHp > 0);
     rage = rageResult.rage;
     if (rageResult.breathDamage > 0 && rageResult.log) {
-      enemyHp = Math.max(0, enemyHp - rageResult.breathDamage);
-      totalPlayerDamage += rageResult.breathDamage;
+      const breathToEnemy = Math.max(1, Math.round(rageResult.breathDamage * getCurseDamageDealtMult(playerStatuses) * getBlessingDamageDealtMult(playerStatuses) * getCurseDamageTakenMult(enemyStatuses) * getBlessingDamageTakenMult(enemyStatuses)));
+      enemyHp = Math.max(0, enemyHp - breathToEnemy);
+      totalPlayerDamage += breathToEnemy;
       rounds.push(rageResult.log);
       if (enemyHp > 0) {
         const burnDamage = Math.max(1, Math.round(dragonProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
@@ -3521,8 +3565,9 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     );
     enemyRage = enemyRageResult.rage;
     if (enemyRageResult.breathDamage > 0 && enemyRageResult.log) {
-      playerHp = Math.max(0, playerHp - enemyRageResult.breathDamage);
-      totalEnemyCounterDamage += enemyRageResult.breathDamage;
+      const breathToPlayer = Math.max(1, Math.round(enemyRageResult.breathDamage * getCurseDamageDealtMult(enemyStatuses) * getBlessingDamageDealtMult(enemyStatuses) * getCurseDamageTakenMult(playerStatuses) * getBlessingDamageTakenMult(playerStatuses)));
+      playerHp = Math.max(0, playerHp - breathToPlayer);
+      totalEnemyCounterDamage += breathToPlayer;
       rounds.push(enemyRageResult.log);
       if (playerHp > 0) {
         const enemyBurnDamage = Math.max(1, Math.round(enemyProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
@@ -3534,8 +3579,8 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
     rageLog.push({ round, dragonRage: rageResult.preFireRage, enemyRage: enemyRageResult.preFireRage });
     statusLog.push({
       round,
-      playerStatuses: playerStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks })),
-      enemyStatuses: enemyStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks }))
+      playerStatuses: playerStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks, value: s.value })),
+      enemyStatuses: enemyStatuses.map(s => ({ type: s.type, rounds: s.rounds, stacks: s.stacks, value: s.value }))
     });
   }
 
