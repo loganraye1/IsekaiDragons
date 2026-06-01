@@ -3281,6 +3281,53 @@ export function getRunCardBoostedStats(state: GameState): Stats {
 // ─── Status effect engine ───────────────────────────────────────────────────
 const BURN_ROUNDS = 3;
 const BURN_DAMAGE_PER_TICK_MULT = 0.15;
+const FREEZE_ROUNDS = 1;
+const POISON_DAMAGE_PER_TICK_MULT = 0.10;
+const POISON_STACKS_PER_APPLY = 1;
+const POISON_ROUNDS = 3;
+const CURSE_ROUNDS = 3;
+const CURSE_VALUE = 20;
+const BLESSING_ROUNDS = 3;
+const BLESSING_VALUE = 20;
+
+function getBreathStatusLog(status: StatusEffect, breather: "dragon" | "enemy"): string {
+  const isEnemy = breather === "enemy";
+  switch (status.type) {
+    case "burn":
+      return isEnemy
+        ? `The enemy breath ignites your dragon — burns for ${status.damage}/round (${status.rounds} rounds).`
+        : `The breath ignites — enemy burns for ${status.damage}/round (${status.rounds} rounds).`;
+    case "freeze":
+      return isEnemy
+        ? `The enemy frost breath freezes your dragon — turn lost!`
+        : `The frost breath chills the enemy — frozen for a turn!`;
+    case "poison":
+      return isEnemy
+        ? `The enemy earth breath poisons your dragon — ${status.damage}/round (${status.rounds} rounds).`
+        : `The earth breath poisons the enemy — ${status.damage}/round (${status.rounds} rounds).`;
+    case "curse":
+      return isEnemy
+        ? `The enemy shadow breath curses your dragon — takes +${status.value}% damage (${status.rounds} rounds).`
+        : `The shadow breath curses the enemy — takes +${status.value}% damage (${status.rounds} rounds).`;
+    case "blessing":
+      return isEnemy
+        ? `The enemy radiant breath blesses the enemy — deals +${status.value}% damage (${status.rounds} rounds).`
+        : `The radiant breath blesses your dragon — deals +${status.value}% damage (${status.rounds} rounds).`;
+    default:
+      return `${isEnemy ? "Enemy" : "Dragon"} breath applies ${status.type}.`;
+  }
+}
+
+function getBreathStatus(element: DragonElement, attackerAttack: number): { status: StatusEffect; target: "opponent" | "self" } | null {
+  switch (element) {
+    case "fire":  return { status: { type: "burn",     damage: Math.max(1, Math.round(attackerAttack * BURN_DAMAGE_PER_TICK_MULT)),   stacks: 1,                    rounds: BURN_ROUNDS    }, target: "opponent" };
+    case "water": return { status: { type: "freeze",   damage: 0,                                                                      stacks: 1,                    rounds: FREEZE_ROUNDS  }, target: "opponent" };
+    case "earth": return { status: { type: "poison",   damage: Math.max(1, Math.round(attackerAttack * POISON_DAMAGE_PER_TICK_MULT)), stacks: POISON_STACKS_PER_APPLY, rounds: POISON_ROUNDS }, target: "opponent" };
+    case "dark":  return { status: { type: "curse",    damage: 0, stacks: 1, rounds: CURSE_ROUNDS,    value: CURSE_VALUE    }, target: "opponent" };
+    case "light": return { status: { type: "blessing", damage: 0, stacks: 1, rounds: BLESSING_ROUNDS, value: BLESSING_VALUE }, target: "self" };
+    default:      return null;
+  }
+}
 
 function applyStatus(statuses: StatusEffect[], incoming: StatusEffect): StatusEffect[] {
   const existing = statuses.find(s => s.type === incoming.type);
@@ -3547,10 +3594,15 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       enemyHp = Math.max(0, enemyHp - breathToEnemy);
       totalPlayerDamage += breathToEnemy;
       rounds.push(rageResult.log);
-      if (enemyHp > 0) {
-        const burnDamage = Math.max(1, Math.round(dragonProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
-        enemyStatuses = applyStatus(enemyStatuses, { type: "burn", damage: burnDamage, stacks: 1, rounds: BURN_ROUNDS });
-        rounds.push(`The breath ignites — enemy burns for ${burnDamage}/round (${BURN_ROUNDS} rounds).`);
+      const breathEffect = getBreathStatus(dragonElement, dragonProfile.attack);
+      if (breathEffect) {
+        if (breathEffect.target === "opponent" && enemyHp > 0) {
+          enemyStatuses = applyStatus(enemyStatuses, breathEffect.status);
+          rounds.push(getBreathStatusLog(breathEffect.status, "dragon"));
+        } else if (breathEffect.target === "self") {
+          playerStatuses = applyStatus(playerStatuses, breathEffect.status);
+          rounds.push(getBreathStatusLog(breathEffect.status, "dragon"));
+        }
       }
     }
 
@@ -3569,10 +3621,15 @@ function createBattle(state: GameState, node?: AdventureNode): BattleResult {
       playerHp = Math.max(0, playerHp - breathToPlayer);
       totalEnemyCounterDamage += breathToPlayer;
       rounds.push(enemyRageResult.log);
-      if (playerHp > 0) {
-        const enemyBurnDamage = Math.max(1, Math.round(enemyProfile.attack * BURN_DAMAGE_PER_TICK_MULT));
-        playerStatuses = applyStatus(playerStatuses, { type: "burn", damage: enemyBurnDamage, stacks: 1, rounds: BURN_ROUNDS });
-        rounds.push(`The enemy breath ignites your dragon — burns for ${enemyBurnDamage}/round (${BURN_ROUNDS} rounds).`);
+      const enemyBreathEffect = getBreathStatus(encounter.element, enemyProfile.attack);
+      if (enemyBreathEffect) {
+        if (enemyBreathEffect.target === "opponent" && playerHp > 0) {
+          playerStatuses = applyStatus(playerStatuses, enemyBreathEffect.status);
+          rounds.push(getBreathStatusLog(enemyBreathEffect.status, "enemy"));
+        } else if (enemyBreathEffect.target === "self") {
+          enemyStatuses = applyStatus(enemyStatuses, enemyBreathEffect.status);
+          rounds.push(getBreathStatusLog(enemyBreathEffect.status, "enemy"));
+        }
       }
     }
 
