@@ -2392,7 +2392,7 @@ export const adventureDifficultyDefinitions: Record<AdventureDifficultyId, { id:
     background: "vaultStone",
     backgroundReveal: { fromNode: 22, scene: "lightMeadow" },
     enemyFamilies: ["gleam moths", "dawn sentinels", "sunmane lions"],
-    difficultyMultiplier: 0.78,
+    difficultyMultiplier: 1.0,
     lootTierBonus: 0,
     unlockCompletions: 0,
     element: "light",

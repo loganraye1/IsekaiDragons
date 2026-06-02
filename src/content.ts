@@ -356,7 +356,7 @@ export const encounters: Encounter[] = [
     stage: 1,
     name: "Gleam Moth",
     element: "light",
-    stats: { attack: 10, health: 48, defense: 2, speed: 7, block: 3, dodge: 8, critChance: 6, critDamage: 140 },
+    stats: { attack: 5, health: 95, defense: 2, speed: 7, block: 3, dodge: 8, critChance: 6, critDamage: 140 },
     rewardGold: 20,
     rewardXp: 18
   },
@@ -365,7 +365,7 @@ export const encounters: Encounter[] = [
     stage: 1,
     name: "Dawn Sentinel",
     element: "light",
-    stats: { attack: 13, health: 60, defense: 5, speed: 4, block: 7, dodge: 4, critChance: 5, critDamage: 136 },
+    stats: { attack: 5, health: 115, defense: 5, speed: 4, block: 7, dodge: 4, critChance: 5, critDamage: 136 },
     rewardGold: 24,
     rewardXp: 20
   },
@@ -374,7 +374,7 @@ export const encounters: Encounter[] = [
     stage: 2,
     name: "Sunmane Lion",
     element: "light",
-    stats: { attack: 18, health: 78, defense: 5, speed: 8, block: 5, dodge: 6, critChance: 9, critDamage: 148 },
+    stats: { attack: 6, health: 160, defense: 5, speed: 8, block: 5, dodge: 6, critChance: 9, critDamage: 148 },
     rewardGold: 32,
     rewardXp: 26
   },
@@ -383,7 +383,7 @@ export const encounters: Encounter[] = [
     stage: 1,
     name: "Aurora Crown Warden",
     element: "light",
-    stats: { attack: 26, health: 150, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
+    stats: { attack: 8, health: 420, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
     rewardGold: 180,
     rewardXp: 150,
     rageGainMultiplier: 0.6,
@@ -864,17 +864,13 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "moonwell-prayer",
     step: 2,
-    kind: "shrine",
-    title: "Kindling Shrine",
-    description: "A stone marker half-swallowed by warm roots — old work, built for something that hadn't hatched yet. It pulses when the hatchling approaches, as if it was left here waiting.",
-    scene: "shrine",
+    kind: "treasure",
+    title: "Kindling Cache",
+    description: "A stone marker half-swallowed by warm roots — old work, built for something that hadn't hatched yet. Whatever was left here is still warm.",
+    scene: "forest",
     element: "fire",
     difficulty: 1,
-    reward: {},
-    choices: [
-      { id: "drink-calm-water", label: "Bank the hearth ember", description: "A steady ember hardens the heart for future fights.", reward: { statBoostPct: { health: 10 }, gold: 6 } },
-      { id: "trace-runes", label: "Trace the flame runes", description: "Ancient heat tugs the hatchling toward drake evolution.", reward: { evolution: 8, xp: 12 } }
-    ]
+    reward: { gold: 20, evolution: 5 }
   },
   {
     id: "slime-crossing",
@@ -902,9 +898,9 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "root-rest-camp",
     step: 5,
-    kind: "camp",
-    title: "Charcoal Root Rest Camp",
-    description: "A soot-warmed shelter lets the hatchling breathe, sharpen claws, and listen. The Meadow is quieter than it should be this far from the Vault. Quiet usually means something is watching.",
+    kind: "shop",
+    title: "Charcoal Root Trader",
+    description: "A soot-warmed hollow where a traveling merchant shelters between routes. The Meadow is quieter than it should be this far from the Vault. He's noticed, but he's still selling.",
     scene: "camp",
     element: "fire",
     difficulty: 1,
@@ -944,17 +940,13 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "starlit-font",
     step: 8,
-    kind: "shrine",
-    title: "Sun-Spark Font",
-    description: "Golden sparks ripple in a shallow basin. The font is old — older than the path that leads to it. It hums differently when the hatchling approaches than when anything else does.",
-    scene: "shrine",
+    kind: "treasure",
+    title: "Sun-Spark Cache",
+    description: "A shallow basin filled with golden sparks and heat-bright relics. The basin is old — older than the path that leads to it. It holds what it was left with.",
+    scene: "forest",
     element: "fire",
     difficulty: 1,
-    reward: {},
-    choices: [
-      { id: "bathe-wings", label: "Bathe wings in sparks", description: "The dragon moves with cleaner rhythm and learns to slip attacks.", reward: { statBoostPct: { speed: 17 }, statBoostFlat: { dodge: 3 }, xp: 16 } },
-      { id: "offer-spark", label: "Offer a breath spark", description: "The font returns the spark as gold.", reward: { gold: 20, evolution: 5 } }
-    ]
+    reward: { gold: 30, evolution: 7 }
   },
   {
     id: "wisp-ambush",
@@ -1025,17 +1017,13 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "moonwell-vow-shrine",
     step: 14,
-    kind: "shrine",
-    title: "Moonwell Vow Shrine",
-    description: "A silver basin asks whether this dragon will become a tidal guardian, reef raider, or mist mystic.",
-    scene: "shrine",
+    kind: "treasure",
+    title: "Moonwell Cache",
+    description: "A silver basin left beside the tide path, still full of relics from whoever passed through before the reef closed. The loot is real even if the owner isn't coming back.",
+    scene: "cave",
     element: "water",
     difficulty: 1,
-    reward: {},
-    choices: [
-      { id: "vow-calm-current", label: "Vow calm current", description: "Calm water hardens into reliable mitigation.", reward: { statBoostPct: { health: 13, defense: 28 }, evolution: 7 } },
-      { id: "vow-moon-dash", label: "Vow moon dash", description: "Moonlit speed sets up crit windows and future skill synergy.", reward: { statBoostPct: { speed: 17 }, statBoostFlat: { critChance: 4 }, xp: 34, gold: 10 } }
-    ]
+    reward: { gold: 44, evolution: 9 }
   },
   {
     id: "sky-manta-reef-dive",
@@ -1128,17 +1116,13 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "gemhide-boar-charge",
     step: 22,
-    kind: "camp",
-    title: "Gemhide Boar Charge",
-    description: "After the charge, the camp packs gemhide plates and stone saddlebags so Earth feels heavier than the Water route.",
-    scene: "camp",
+    kind: "treasure",
+    title: "Gemhide Cache",
+    description: "The boar scattered gemhide plates across the ravine floor. They're worth more than the creature that was wearing them.",
+    scene: "cave",
     element: "earth",
     difficulty: 1,
-    reward: {},
-    choices: [
-      { id: "pack-stone-saddlebags", label: "Pack stone saddlebags", description: "Weighted bags build stamina and make future treasure hauls feel earned.", reward: { statBoostPct: { health: 17, defense: 15 }, evolution: 5 } },
-      { id: "brace-under-falling-gems", label: "Brace under falling gems", description: "Practice blocking crystal rain until the hatchling stops flinching.", reward: { statBoostPct: { defense: 28 }, statBoostFlat: { block: 5 }, xp: 22 } }
-    ]
+    reward: { gold: 55, evolution: 8 }
   },
   {
     id: "faultline-rune-market",
@@ -1170,16 +1154,16 @@ export const adventureNodes: AdventureNode[] = [
   {
     id: "basalt-ram-bulwark",
     step: 25,
-    kind: "shrine",
-    title: "Basalt Ram Bulwark",
-    description: "The defeated bulwark leaves a stone shield shrine where the dragon chooses mountain guardian, crystal raider, or worldroot mystic pressure.",
-    scene: "shrine",
+    kind: "shop",
+    title: "Basalt Ram Trader",
+    description: "The defeated bulwark left behind more than rubble — a scavenger trader set up in the wreckage, selling salvaged stone charms to whatever passes through.",
+    scene: "ruins",
     element: "earth",
     difficulty: 1,
     reward: {},
     choices: [
-      { id: "vow-granite-shell", label: "Vow granite shell", description: "The vow thickens scales and turns Earth into visible mitigation.", reward: { statBoostPct: { health: 15, defense: 28 }, evolution: 7 } },
-      { id: "vow-prism-claw", label: "Vow prism claw", description: "The vow focuses first-hit burst and critical payoff.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critChance: 4, critDamage: 8 }, xp: 36 } }
+      { id: "vow-granite-shell", label: "Buy granite shell charm", description: "A heavy charm thickens scales and turns Earth into visible mitigation.", reward: { statBoostPct: { health: 15, defense: 28 }, evolution: 7 } },
+      { id: "vow-prism-claw", label: "Buy prism claw edge", description: "A jagged crystal edge focuses first-hit burst and critical payoff.", reward: { statBoostPct: { attack: 13 }, statBoostFlat: { critChance: 4, critDamage: 8 }, xp: 36 } }
     ]
   },
   {
