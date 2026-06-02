@@ -383,7 +383,7 @@ export const encounters: Encounter[] = [
     stage: 1,
     name: "Aurora Crown Warden",
     element: "light",
-    stats: { attack: 8, health: 420, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
+    stats: { attack: 10, health: 420, defense: 12, speed: 5, block: 10, dodge: 5, critChance: 8, critDamage: 142 },
     rewardGold: 180,
     rewardXp: 150,
     rageGainMultiplier: 0.6,
@@ -538,6 +538,25 @@ export const encounters: Encounter[] = [
     stats: { attack: 22, health: 105, defense: 7, speed: 6, block: 6, dodge: 8, critChance: 10, critDamage: 154 },
     rewardGold: 58,
     rewardXp: 48
+  },
+  // Ch1 back-half encounters — attack 10 to pierce end-state defense (~18) at high difficulty
+  {
+    id: "boar",
+    stage: 2,
+    name: "Sunfield Boar",
+    element: "light",
+    stats: { attack: 10, health: 110, defense: 5, speed: 6, block: 4, dodge: 5, critChance: 6, critDamage: 138 },
+    rewardGold: 28,
+    rewardXp: 22
+  },
+  {
+    id: "ruin-knight",
+    stage: 2,
+    name: "Ruin Knight",
+    element: "light",
+    stats: { attack: 10, health: 130, defense: 7, speed: 5, block: 7, dodge: 3, critChance: 7, critDamage: 140 },
+    rewardGold: 36,
+    rewardXp: 30
   }
 ];
 
@@ -880,7 +899,7 @@ export const adventureNodes: AdventureNode[] = [
     description: "These slimes used to scatter at the sound of footsteps. Something changed. They hold their ground at the bridge now, pressing inward like they're following an order they don't understand.",
     scene: "forest",
     element: "fire",
-    encounterId: "slime",
+    encounterId: "gleam-moth",
     difficulty: 0.92,
     reward: { gold: 10, xp: 8, evolution: 4 }
   },
@@ -918,7 +937,7 @@ export const adventureNodes: AdventureNode[] = [
     description: "The boar's bristles carry a faint shadow edge — barely visible, like smoke that forgot to rise. It was a Meadow creature once. Whatever claimed it hasn't finished the job yet.",
     scene: "forest",
     element: "fire",
-    encounterId: "boar",
+    encounterId: "sunmane-lion",
     difficulty: 1.02,
     reward: { gold: 14, xp: 10, evolution: 5 }
   },
@@ -956,7 +975,7 @@ export const adventureNodes: AdventureNode[] = [
     description: "The wisps circle in patterns that don't quite make sense — they used to be playful. Whatever turned them doesn't fully control them yet. They fight like creatures following an instinct that isn't theirs anymore.",
     scene: "cave",
     element: "fire",
-    encounterId: "willow-wisp",
+    encounterId: "dawn-sentinel",
     difficulty: 1.03,
     reward: { gold: 18, xp: 14, evolution: 6 }
   },
@@ -968,7 +987,7 @@ export const adventureNodes: AdventureNode[] = [
     description: "The armored figure hasn't moved from this post in a long time. It isn't hostile for the usual reasons — something is keeping it here, not duty or pay. It guards the road the way the Vault's wall used to guard the egg: because something told it to.",
     scene: "ruins",
     element: "fire",
-    encounterId: "ruin-knight",
+    encounterId: "gleam-moth",
     difficulty: 1.12,
     reward: { gold: 62, xp: 28, evolution: 10, statBoostPct: { attack: 13, defense: 15 } }
   },
@@ -995,8 +1014,8 @@ export const adventureNodes: AdventureNode[] = [
     description: "Glass-blue slimes flood the moon bridge, forcing the hatchling to prove dodge, block, and Tide Spiral reads cleanly in combat.",
     scene: "cave",
     element: "water",
-    encounterId: "slime",
-    difficulty: 0.9,
+    encounterId: "sunmane-lion",
+    difficulty: 1.05,
     reward: { gold: 54, xp: 26, evolution: 10, statBoostPct: { defense: 15 }, statBoostFlat: { dodge: 3 } }
   },
   {
@@ -1033,8 +1052,8 @@ export const adventureNodes: AdventureNode[] = [
     description: "A sky manta dives through floating coral so the Water hatchling's tempo and dodge bonuses become visible under pressure.",
     scene: "cave",
     element: "water",
-    encounterId: "sky-manta",
-    difficulty: 1.4,
+    encounterId: "boar",
+    difficulty: 2,
     reward: { gold: 24, xp: 18, evolution: 8 }
   },
   {
@@ -1071,8 +1090,8 @@ export const adventureNodes: AdventureNode[] = [
     description: "A moonlit gate surges shut behind a manta guardian, marking the Water route's flashy combat check before the final shrine.",
     scene: "shrine",
     element: "water",
-    encounterId: "sky-manta",
-    difficulty: 1.18,
+    encounterId: "boar",
+    difficulty: 1.65,
     reward: { gold: 32, xp: 24, evolution: 9 }
   },
   {
@@ -1110,7 +1129,7 @@ export const adventureNodes: AdventureNode[] = [
     scene: "ruins",
     element: "earth",
     encounterId: "boar",
-    difficulty: 1.06,
+    difficulty: 2,
     reward: { gold: 42, xp: 32, evolution: 10, statBoostPct: { defense: 15 }, statBoostFlat: { block: 4 } }
   },
   {
@@ -1147,8 +1166,8 @@ export const adventureNodes: AdventureNode[] = [
     description: "A faceted altar animates a basalt ram guardian to test whether the dragon's vow can survive heavy pressure.",
     scene: "ruins",
     element: "earth",
-    encounterId: "boar",
-    difficulty: 1.14,
+    encounterId: "ruin-knight",
+    difficulty: 2.5,
     reward: { gold: 74, xp: 46, evolution: 12, statBoostPct: { attack: 7, defense: 28 } }
   },
   {
@@ -1186,7 +1205,7 @@ export const adventureNodes: AdventureNode[] = [
     scene: "ruins",
     element: "earth",
     encounterId: "ruin-knight",
-    difficulty: 1.22,
+    difficulty: 3,
     reward: { gold: 86, xp: 56, evolution: 12, statBoostPct: { attack: 13, defense: 15 } }
   },
   {
@@ -1228,7 +1247,7 @@ export const adventureNodes: AdventureNode[] = [
     scene: "boss",
     element: "earth",
     encounterId: "ruin-knight",
-    difficulty: 1.28,
+    difficulty: 2.4,
     reward: { gold: 170, xp: 92, evolution: 18, statBoostPct: { attack: 20, defense: 40 }, statBoostFlat: { block: 5 } }
   },
   {

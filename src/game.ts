@@ -2844,7 +2844,8 @@ function scaleAdventureNodeForDifficulty(node: AdventureNode, step: number, diff
   const getEncounterId = (): string => {
     if (isBossNode && difficulty.bossEncounterId) return difficulty.bossEncounterId;
     if (isShadowNode) return shadowPool[(Math.floor(step / SHADOW_EVERY) - 1) % shadowPool.length] ?? shadowPool[0];
-    return difficulty.enemyPool[(step - 1) % difficulty.enemyPool.length] ?? node.encounterId ?? "";
+    const explicitId = node.encounterId && encounters.some(e => e.id === node.encounterId) ? node.encounterId : null;
+    return explicitId ?? difficulty.enemyPool[(step - 1) % difficulty.enemyPool.length] ?? "";
   };
 
   const getNodeElement = (): DragonElement => {
