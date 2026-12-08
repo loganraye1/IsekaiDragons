@@ -49,8 +49,13 @@ export const IDLE_CONFIG = {
   floors: ["light", "water", "earth", "fire", "dark"] as VaultFloor[],
 
   offline: {
-    maxMs: 8 * 60 * 60 * 1000
+    maxMs: 8 * 60 * 60 * 1000,
+    // Gaps shorter than this still pay out, but don't show a "while you were away" note.
+    minReportMs: 60 * 1000
   },
+
+  // Saves are throttled to at most one per this many ms while playing (plus on background).
+  saveThrottleMs: 3000,
 
   // The visual fight never shows a kill faster than this; extra kills pay out in a batch.
   minVisualKillSeconds: 0.4

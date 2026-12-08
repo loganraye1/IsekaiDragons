@@ -1,0 +1,170 @@
+// Drives the idle fight in real time. Every frame it measures wall-clock time
+// since the last frame and feeds it to the pure advance() — so a dropped frame,
+// a slow device, or a suspended tab never changes the result. When the app is
+// backgrounded the loop stops; on return offlineEarnings() covers the gap.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, type AppStateStatus } from "react-native";
+import { IDLE_CONFIG, type UpgradeId } from "./idleConfig";
+import { advance, buyUpgrade, createIdleState, evolve, killTime, offlineEarnings, type IdleState } from "./idleState";
+import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
+
+export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; capped: boolean };
+export type KillBatch = { id: number; kills: number; gold: number };
+
+export function useIdleLoop() {
+  const [state, setState] = useState<IdleState>(() => createIdleState());
+  const [ready, setReady] = useState(false);
+  const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
+  const [lastKills, setLastKills] = useState<KillBatch | null>(null);
+
+  const stateRef = useRef(state);
+  const pendingSecondsRef = useRef(0);
+  const lastTickRef = useRef(0);
+  const frameRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const batchIdRef = useRef(0);
+  // Never write a save before the existing one has been loaded (would wipe it).
+  const loadedRef = useRef(false);
+
+  const persistNow = useCallback(() => {
+    if (!loadedRef.current) return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const toSave = { ...stateRef.current, lastSeenAt: Date.now() };
+    stateRef.current = toSave;
+    void saveIdleState(toSave);
+  }, []);
+
+  const commit = useCallback((next: IdleState) => {
+    stateRef.current = next;
+    setState(next);
+    if (!saveTimerRef.current) {
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        persistNow();
+      }, IDLE_CONFIG.saveThrottleMs);
+    }
+  }, [persistNow]);
+
+  const applyOffline = useCallback((from: IdleState) => {
+    const result = offlineEarnings(from, Date.now());
+    commit(result.state);
+    if (result.elapsedMs >= IDLE_CONFIG.offline.minReportMs && result.kills > 0) {
+      setOfflineReport({ elapsedMs: result.elapsedMs, kills: result.kills, goldGained: result.goldGained, capped: result.capped });
+    }
+  }, [commit]);
+
+  // ---- Frame loop ----
+  const tick = useCallback(() => {
+    const now = Date.now();
+    const dt = Math.max(0, (now - lastTickRef.current) / 1000);
+    lastTickRef.current = now;
+    pendingSecondsRef.current += dt;
+
+    const current = stateRef.current;
+    // Fast enough that kills would blur: hold time until a whole visual kill has passed,
+    // then pay the batch. Same math either way.
+    const fast = killTime(current) < IDLE_CONFIG.minVisualKillSeconds;
+    if (!fast || pendingSecondsRef.current >= IDLE_CONFIG.minVisualKillSeconds) {
+      const result = advance(current, pendingSecondsRef.current);
+      pendingSecondsRef.current = 0;
+      const next = result.state;
+      const changed =
+        result.kills > 0 ||
+        next.enemyDamageTaken !== current.enemyDamageTaken ||
+        next.stage !== current.stage;
+      // attackTimer moves every frame; only re-render when a hit or kill actually happened.
+      stateRef.current = next;
+      if (changed) commit(next);
+      if (result.kills > 0) {
+        batchIdRef.current += 1;
+        setLastKills({ id: batchIdRef.current, kills: result.kills, gold: result.goldGained });
+      }
+    }
+    frameRef.current = requestAnimationFrame(tick);
+  }, [commit]);
+
+  const startLoop = useCallback(() => {
+    if (frameRef.current !== null) return;
+    lastTickRef.current = Date.now();
+    pendingSecondsRef.current = 0;
+    frameRef.current = requestAnimationFrame(tick);
+  }, [tick]);
+
+  const stopLoop = useCallback(() => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+  }, []);
+
+  // ---- Launch: load, apply offline, start ----
+  useEffect(() => {
+    let cancelled = false;
+    loadIdleState().then((saved) => {
+      if (cancelled) return;
+      loadedRef.current = true;
+      if (saved) applyOffline(saved);
+      else commit(createIdleState());
+      setReady(true);
+      if (AppState.currentState === "active" || AppState.currentState == null) startLoop();
+    });
+    return () => {
+      cancelled = true;
+      stopLoop();
+      persistNow();
+    };
+  }, [applyOffline, commit, persistNow, startLoop, stopLoop]);
+
+  // ---- Background / foreground ----
+  useEffect(() => {
+    let previous: AppStateStatus = AppState.currentState;
+    const sub = AppState.addEventListener("change", (nextStatus) => {
+      const wasActive = previous === "active";
+      previous = nextStatus;
+      if (!ready) return;
+      if (wasActive && nextStatus !== "active") {
+        // Settle time up to now, then stop and save with lastSeenAt = now.
+        const settled = advance(stateRef.current, pendingSecondsRef.current + (Date.now() - lastTickRef.current) / 1000).state;
+        stateRef.current = settled;
+        stopLoop();
+        persistNow();
+        setState(stateRef.current);
+      } else if (!wasActive && nextStatus === "active") {
+        applyOffline(stateRef.current);
+        startLoop();
+      }
+    });
+    return () => sub.remove();
+  }, [ready, applyOffline, persistNow, startLoop, stopLoop]);
+
+  // ---- Actions ----
+  const buy = useCallback((id: UpgradeId) => {
+    commit(buyUpgrade(stateRef.current, id));
+  }, [commit]);
+
+  const doEvolve = useCallback(() => {
+    pendingSecondsRef.current = 0;
+    commit(evolve(stateRef.current));
+    persistNow();
+  }, [commit, persistNow]);
+
+  const resetSave = useCallback(() => {
+    void clearIdleState();
+    pendingSecondsRef.current = 0;
+    commit(createIdleState());
+    persistNow();
+  }, [commit, persistNow]);
+
+  return {
+    state,
+    ready,
+    offlineReport,
+    dismissOfflineReport: () => setOfflineReport(null),
+    lastKills,
+    buy,
+    evolve: doEvolve,
+    resetSave
+  };
+}
