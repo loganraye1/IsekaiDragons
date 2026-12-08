@@ -517,6 +517,7 @@ export type GameState = {
   activeScreen: ScreenKey;
   lastBattle: BattleResult | null;
   adventureRun: AdventureRun | null;
+  furthestChapterReached?: AdventureDifficultyId;
   adventureCompletions: Record<AdventureDifficultyId, number>;
   completedAdventureRuns: number;
   lastAdventureRewards: AdventureRewardBundle | null;

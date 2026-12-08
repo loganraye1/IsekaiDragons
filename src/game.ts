@@ -1447,6 +1447,7 @@ export const initialGameState: GameState = {
     ancientRift: 0
   },
   completedAdventureRuns: 0,
+  furthestChapterReached: "hatchlingTrail" as AdventureDifficultyId,
   lastAdventureRewards: null,
   hasSeenIntro: false,
   tutorialCompleted: false,
@@ -4523,10 +4524,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const startStep = action.startStep ?? 1;
       const startStats = getStartingStats(regenState);
       const afterEnergy = isUnlimited ? regenState : deductEnergy(regenState, ENERGY_RUN_COST);
+      const updatedFurthest = adventureDifficultyOrder.indexOf(nextDifficultyId) > adventureDifficultyOrder.indexOf(afterEnergy.furthestChapterReached ?? "hatchlingTrail")
+        ? nextDifficultyId
+        : (afterEnergy.furthestChapterReached ?? "hatchlingTrail");
       return {
         ...afterEnergy,
         activeScreen: "adventure",
         selectedActiveSkillId: null,
+        furthestChapterReached: updatedFurthest,
         adventureRun: {
           ...createAdventureRun(startStep, nextDifficultyId, startStats.health),
           startStats,
@@ -4848,6 +4853,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ...(action.state.adventureCompletions ?? {})
         },
         completedAdventureRuns: action.state.completedAdventureRuns ?? Object.values(action.state.adventureCompletions ?? {}).reduce((total, count) => total + Number(count ?? 0), 0),
+        furthestChapterReached: action.state.furthestChapterReached ?? (() => {
+          const runId = action.state.adventureRun?.difficultyId;
+          const clearedId = getHighestClearedDifficultyId({ ...initialGameState, adventureCompletions: { ...initialGameState.adventureCompletions, ...(action.state.adventureCompletions ?? {}) } });
+          const runIdx = runId ? adventureDifficultyOrder.indexOf(runId) : -1;
+          const clearedIdx = clearedId ? adventureDifficultyOrder.indexOf(clearedId) : -1;
+          return adventureDifficultyOrder[Math.max(0, runIdx, clearedIdx)] ?? "hatchlingTrail";
+        })(),
         equipmentInventory: action.state.equipmentInventory ?? [],
         elementalShards: {
           ...initialGameState.elementalShards,

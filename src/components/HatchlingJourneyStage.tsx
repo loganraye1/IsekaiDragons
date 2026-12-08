@@ -406,7 +406,7 @@ export default function HatchlingJourneyStage({ state, dispatch }: { state: Game
   const run = state.adventureRun;
   const adventurePreStartDifficultyId = run?.status === "complete"
     ? getNextAdventureDifficultyId(run.difficultyId)
-    : "hatchlingTrail";
+    : (state.furthestChapterReached ?? "hatchlingTrail");
   const adventureNodeScene = run?.status === "active"
     ? run.nodes[0]?.scene
     : adventureDifficultyDefinitions[adventurePreStartDifficultyId].background;

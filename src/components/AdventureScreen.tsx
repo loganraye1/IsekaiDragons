@@ -292,7 +292,7 @@ function AdventureJourneyScene({ state, onReturnToDen, focused = false }: { stat
   const run = state.adventureRun;
   const preStartDifficultyId = run?.status === "complete"
     ? getNextAdventureDifficultyId(run.difficultyId)
-    : "hatchlingTrail";
+    : (state.furthestChapterReached ?? "hatchlingTrail");
   const preStartScene = adventureDifficultyDefinitions[preStartDifficultyId].background;
   const pendingNode = run?.pendingNodeId
     ? (run.nodes.find((n) => n.id === run.pendingNodeId) ?? getAdventureNodeById(run.pendingNodeId))
@@ -987,7 +987,9 @@ function CapybaraAdventureBoard({
     ? (run.nodes.find((n) => n.id === run.pendingNodeId) ?? getAdventureNodeById(run.pendingNodeId))
     : null;
   const activeNode = pendingNode ?? run?.nodes.find((node) => node.step === run.step) ?? run?.nodes[0] ?? adventureNodes[0];
-  const nextDifficultyId: AdventureDifficultyId = run?.status === "complete" ? getNextAdventureDifficultyId(run.difficultyId) : "hatchlingTrail";
+  const nextDifficultyId: AdventureDifficultyId = run?.status === "complete"
+    ? getNextAdventureDifficultyId(run.difficultyId)
+    : (state.furthestChapterReached ?? "hatchlingTrail");
   const heroScene: AdventureNode["scene"] = run?.status === "active"
     ? (activeNode?.scene ?? adventureDifficultyDefinitions[nextDifficultyId].background)
     : adventureDifficultyDefinitions[nextDifficultyId].background;
@@ -1008,7 +1010,7 @@ function CapybaraAdventureBoard({
   ];
   const message = run?.message ?? "The Ember Gate opens. Choose a route stop and keep the hatchling moving.";
   const isFightNode = activeNode.kind === "battle" || activeNode.kind === "elite" || activeNode.kind === "boss";
-  const nextChapterNumber = nextDifficultyId === "drakeExpedition" ? 2 : nextDifficultyId === "shadowVale" ? 3 : nextDifficultyId === "ancientRift" ? 10 : 1;
+  const nextChapterNumber = adventureDifficultyDefinitions[nextDifficultyId]?.chapter ?? 1;
   const isStartingRun = !run || run.status === "failed" || run.status === "complete";
   const effectiveEnergy = getEffectiveEnergy(state);
   const unlimitedEnergy = state.settings.unlimitedEnergy ?? false;
@@ -1019,7 +1021,7 @@ function CapybaraAdventureBoard({
     : energyBlocked
       ? `Need Energy (${effectiveEnergy}/${ENERGY_RUN_COST}) — +1 in ${regenMinsLeft}m`
       : isStartingRun
-        ? run?.status === "complete" ? `Start Chapter ${nextChapterNumber}` : "Begin Chapter 1"
+        ? run?.status === "complete" ? `Start Chapter ${nextChapterNumber}` : `Begin Chapter ${nextChapterNumber}`
         : pendingNode
           ? isFightNode
             ? "Fight enemy"

@@ -6,6 +6,7 @@ import { dragonPathDefinitions, getElementMatchupMultiplier, getNodeKindLabel, g
 import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/assets";
 import DragonImage from "./DragonImage";
 import { gameStageToArtStage } from "../constants/dragonArt";
+import { getBreathArt } from "../constants/breathArt";
 import { uiTheme } from "../constants/theme";
 import type { AreaId, AdventureNode, BattleResult, DragonElement, DragonPathId, Encounter, GameAction, GameState, ScreenKey, Stats, StatusLogEntry } from "../types";
 
@@ -751,6 +752,8 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   const enemyDeathPulse = useRef(new Animated.Value(1)).current;
   const dragonBreathPulse = useRef(new Animated.Value(0)).current;
   const enemyBreathPulse = useRef(new Animated.Value(0)).current;
+  const dragonBreathLungePulse = useRef(new Animated.Value(0)).current;
+  const enemyBreathLungePulse = useRef(new Animated.Value(0)).current;
   const playerHpFlash = useRef(new Animated.Value(0)).current;
   const enemyHpFlash = useRef(new Animated.Value(0)).current;
   const dragonProcGlow = useRef(new Animated.Value(0)).current;
@@ -843,11 +846,15 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
     if (state.settings.reducedMotion) return;
     if (currentRageState.dragonBreath) {
       dragonBreathPulse.setValue(1);
-      Animated.timing(dragonBreathPulse, { toValue: 0, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+      dragonBreathLungePulse.setValue(1);
+      Animated.timing(dragonBreathPulse, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+      Animated.timing(dragonBreathLungePulse, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     }
     if (currentRageState.enemyBreath) {
       enemyBreathPulse.setValue(1);
-      Animated.timing(enemyBreathPulse, { toValue: 0, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+      enemyBreathLungePulse.setValue(1);
+      Animated.timing(enemyBreathPulse, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+      Animated.timing(enemyBreathLungePulse, { toValue: 0, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     }
   }, [currentExchangeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -915,6 +922,10 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
 
   const dragonLunge = exchangePulse.interpolate({ inputRange: [0, 1], outputRange: [0, 72] });
   const enemyLunge = exchangePulse.interpolate({ inputRange: [0, 1], outputRange: [0, -60] });
+  // Breathe-lunge: rear-back (inhale) then surge toward enemy as breath erupts, settle back
+  // pulse 1→0.8: rears back to -15 | pulse 0.8→0.4: surges to +40 | pulse 0.4→0: settles to 0
+  const dragonBreathLunge = dragonBreathLungePulse.interpolate({ inputRange: [0, 0.4, 0.8, 1], outputRange: [0, 40, -15, 0] });
+  const enemyBreathLunge = enemyBreathLungePulse.interpolate({ inputRange: [0, 0.4, 0.8, 1], outputRange: [0, -40, 15, 0] });
   const battleArenaShake = exchangePulse.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: [0, -10, 14, -8, 5, 0] });
   const targetRecoilTranslateX = exchangePulse.interpolate({ inputRange: [0, 0.2, 0.5, 0.75, 1], outputRange: [0, 0, 22, -8, 0] });
   const dragonTargetRecoilTranslateX = exchangePulse.interpolate({ inputRange: [0, 0.2, 0.5, 0.75, 1], outputRange: [0, 0, -18, 7, 0] });
@@ -927,6 +938,19 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   const dragonSideMotion = dragonAttackActive ? dragonLunge : enemyAttackActive ? dragonTargetRecoilTranslateX : 0;
   const enemySideMotion = enemyAttackActive ? enemyLunge : dragonAttackActive ? targetRecoilTranslateX : 0;
 
+  // Erupt-stretch-flare breath interpolations — left-anchor for dragon, right-anchor for enemy
+  // scaleX grows 0.08→1 as pulse drops 1→0; translateX keeps the mouth-end pinned
+  const dragonBreathScaleX = dragonBreathPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.08] });
+  const dragonBreathTX = dragonBreathPulse.interpolate({ inputRange: [0, 1], outputRange: [140, 11] });
+  const dragonBreathOpacity = dragonBreathPulse.interpolate({ inputRange: [0, 0.12, 0.88, 1], outputRange: [0, 1, 1, 0.4] });
+  const dragonBreathFlareOpacity = dragonBreathPulse.interpolate({ inputRange: [0, 0.1, 0.35, 0.5, 1], outputRange: [0, 0.7, 1, 0, 0] });
+  const dragonBreathFlareScale = dragonBreathPulse.interpolate({ inputRange: [0, 0.1, 0.35, 0.5, 1], outputRange: [0.5, 0.9, 1.4, 0.5, 0.5] });
+  const enemyBreathScaleX = enemyBreathPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.08] });
+  const enemyBreathTX = enemyBreathPulse.interpolate({ inputRange: [0, 1], outputRange: [-60, 73] });
+  const enemyBreathOpacity = enemyBreathPulse.interpolate({ inputRange: [0, 0.12, 0.88, 1], outputRange: [0, 1, 1, 0.4] });
+  const enemyBreathFlareOpacity = enemyBreathPulse.interpolate({ inputRange: [0, 0.1, 0.35, 0.5, 1], outputRange: [0, 0.7, 1, 0, 0] });
+  const enemyBreathFlareScale = enemyBreathPulse.interpolate({ inputRange: [0, 0.1, 0.35, 0.5, 1], outputRange: [0.5, 0.9, 1.4, 0.5, 0.5] });
+
   if (!battle) {
     return (
       <View>
@@ -937,6 +961,8 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
   }
 
   const enemyImageKey = getAutoBattleEnemyImageKey(battle.encounter.id, state.currentArea);
+  const dragonBreathSrc = getBreathArt(element);
+  const enemyBreathSrc = getBreathArt(battle.encounter.element);
   const boostedStats = getRunCardBoostedStats(state);
   const chapterMaxHp = state.adventureRun?.maxHp ?? state.dragon.stats.health;
   const chapterStartHp = battle.battleStartHp ?? (state.adventureRun?.status === "active"
@@ -1009,7 +1035,7 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
           </View>
 
           <Animated.View style={[styles.battleArenaCombatants, !exchangeComplete && { transform: [{ translateX: battleArenaShake }] }]}>
-            <Animated.View style={[styles.battleDragonSide, !exchangeComplete && { transform: [{ translateX: dragonSideMotion }, { scale: hitPauseScale }] }]}>
+            <Animated.View style={[styles.battleDragonSide, !exchangeComplete && { transform: [{ translateX: dragonSideMotion }, { translateX: dragonBreathLunge }, { scale: hitPauseScale }] }]}>
               <View style={[styles.battleDragonAura, { borderColor: theme.primary, backgroundColor: `${theme.primary}33` }]} />
               <DragonImage
                   element={element}
@@ -1049,7 +1075,7 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
               <Text style={styles.battleVersusText}>VS</Text>
             </View>
 
-            <Animated.View style={[styles.battleEnemySide, !exchangeComplete && { transform: [{ translateX: enemySideMotion }, { scale: hitPauseScale }] }, { opacity: enemyDeathPulse, transform: [{ translateX: enemyDeathPulse.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }) }] }]}>
+            <Animated.View style={[styles.battleEnemySide, !exchangeComplete && { transform: [{ translateX: enemySideMotion }, { scale: hitPauseScale }] }, { opacity: enemyDeathPulse, transform: [{ translateX: enemyDeathPulse.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }) }, { translateX: enemyBreathLunge }] }]}>
               <Image source={enemyImages[enemyImageKey]} style={styles.battleEnemyBossSprite} resizeMode="contain" />
               {enemyAttackActive ? <Animated.View style={[styles.battleImpactSlash, styles.battleEnemyProjectile, { opacity: hitFlashOpacity }]} /> : null}
               {activeExchange ? <Animated.View style={[styles.battleImpactRing, styles.battleImpactRingEnemy, { opacity: hitFlashOpacity, transform: [{ scale: damageFloatScale }] }]} /> : null}
@@ -1077,6 +1103,29 @@ export default function BattleScreen({ state, dispatch }: { state: GameState; di
                 <Animated.View style={[styles.battleRageFlash, { opacity: enemyBreathPulse }]} />
               </View>
             </Animated.View>
+
+            {dragonBreathSrc && !state.settings.reducedMotion ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.battleBreathStream, styles.battleBreathStreamDragon, { opacity: dragonBreathOpacity, transform: [{ translateX: dragonBreathTX }, { scaleX: dragonBreathScaleX }, { scaleY: -1 }] }]}
+              >
+                <Image source={dragonBreathSrc} resizeMode="contain" style={styles.battleBreathProjectileImg} />
+              </Animated.View>
+            ) : null}
+            {dragonBreathSrc && !state.settings.reducedMotion ? (
+              <Animated.View pointerEvents="none" style={[styles.battleBreathFlare, styles.battleBreathFlareDragon, { opacity: dragonBreathFlareOpacity, transform: [{ scale: dragonBreathFlareScale }] }]} />
+            ) : null}
+            {enemyBreathSrc && !state.settings.reducedMotion ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.battleBreathStream, styles.battleBreathStreamEnemy, { opacity: enemyBreathOpacity, transform: [{ translateX: enemyBreathTX }, { scaleX: enemyBreathScaleX }, { scaleY: -1 }] }]}
+              >
+                <Image source={enemyBreathSrc} resizeMode="contain" style={[styles.battleBreathProjectileImg, styles.battleBreathProjectileImgFlip]} />
+              </Animated.View>
+            ) : null}
+            {enemyBreathSrc && !state.settings.reducedMotion ? (
+              <Animated.View pointerEvents="none" style={[styles.battleBreathFlare, styles.battleBreathFlareEnemy, { opacity: enemyBreathFlareOpacity, transform: [{ scale: enemyBreathFlareScale }] }]} />
+            ) : null}
           </Animated.View>
 
           {!exchangeComplete ? (
@@ -1614,6 +1663,42 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.9,
     shadowRadius: 14,
     transform: [{ rotate: "8deg" }]
+  },
+  battleBreathStream: {
+    height: 270,
+    position: "absolute",
+    top: 125,
+    width: 280,
+    zIndex: 15,
+  },
+  battleBreathStreamDragon: {
+    left: -10,
+  },
+  battleBreathStreamEnemy: {
+    right: 90,
+  },
+  battleBreathFlare: {
+    borderRadius: 40,
+    height: 80,
+    position: "absolute",
+    top: 150,
+    width: 80,
+    zIndex: 16,
+  },
+  battleBreathFlareDragon: {
+    backgroundColor: "rgba(255,140,66,0.6)",
+    left: 250,
+  },
+  battleBreathFlareEnemy: {
+    backgroundColor: "rgba(255,140,66,0.6)",
+    left: 20,
+  },
+  battleBreathProjectileImg: {
+    height: "100%",
+    width: "100%",
+  },
+  battleBreathProjectileImgFlip: {
+    transform: [{ scaleX: -1 }],
   },
   battleVersusBurst: {
     alignItems: "center",
