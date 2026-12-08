@@ -1,0 +1,59 @@
+// All idle-core balance numbers live here. Each block is a separate dial:
+// change enemy growth, upgrade cost growth, or the Evolve threshold
+// independently. No global multipliers.
+
+export type UpgradeId = "claws" | "quickening" | "plunder";
+export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
+
+export const IDLE_CONFIG = {
+  dragon: {
+    baseDamagePerHit: 1,
+    baseAttacksPerSecond: 1
+  },
+
+  upgrades: {
+    // +1 damage per hit per level
+    claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 1 },
+    // +5% attack speed per level (additive on base speed)
+    quickening: { name: "Quickening", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
+    // +10% gold per kill per level (additive)
+    plunder: { name: "Plunder", baseCost: 150, costGrowth: 1.25, effectPerLevel: 0.1 }
+  } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
+
+  upgradeOrder: ["claws", "quickening", "plunder"] as UpgradeId[],
+
+  enemy: {
+    baseHp: 5,
+    hpGrowthPerStage: 1.1,
+    baseGoldPerKill: 3,
+    goldGrowthPerStage: 1.08,
+    killsPerStage: 10
+  },
+
+  evolve: {
+    // Gold EARNED this run needed to Evolve.
+    baseThreshold: 6000,
+    thresholdGrowthPerTier: 3,
+    soulfirePerEvolve: 1
+  },
+
+  soulfire: {
+    // Gold-per-kill multiplier = goldMultiplierBase ^ soulfire (doubles per Evolve).
+    goldMultiplierBase: 2
+  },
+
+  tiers: ["Egg", "Hatchling", "Drake", "Young Dragon", "Dragon", "Ancient"],
+
+  // Warden's Vault floor per tier. Picks enemy pool + background only.
+  // Tiers past the last floor stay on the last floor.
+  floors: ["light", "water", "earth", "fire", "dark"] as VaultFloor[],
+
+  offline: {
+    maxMs: 8 * 60 * 60 * 1000
+  },
+
+  // The visual fight never shows a kill faster than this; extra kills pay out in a batch.
+  minVisualKillSeconds: 0.4
+} as const;
+
+export const MAX_TIER = IDLE_CONFIG.tiers.length - 1;
