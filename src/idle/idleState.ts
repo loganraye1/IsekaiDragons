@@ -196,13 +196,34 @@ export function upgradeCost(id: UpgradeId, level: number) {
   return u.baseCost * Math.pow(u.costGrowth, level);
 }
 
-export function buyUpgrade(state: IdleState, id: UpgradeId): IdleState {
-  const cost = upgradeCost(id, state.upgrades[id]);
+/** Total cost of buying n levels starting at `level` (geometric sum of upgradeCost). */
+export function bulkCost(id: UpgradeId, level: number, n: number) {
+  if (n <= 0) return 0;
+  const g = IDLE_CONFIG.upgrades[id].costGrowth;
+  return (upgradeCost(id, level) * (Math.pow(g, n) - 1)) / (g - 1);
+}
+
+/** Most levels affordable with `gold`, starting at `level`. */
+export function maxAffordable(id: UpgradeId, level: number, gold: number) {
+  const g = IDLE_CONFIG.upgrades[id].costGrowth;
+  const first = upgradeCost(id, level);
+  if (gold + EPSILON < first) return 0;
+  let n = Math.floor(Math.log((gold * (g - 1)) / first + 1) / Math.log(g));
+  // Correct float drift at the edge.
+  while (bulkCost(id, level, n + 1) <= gold + EPSILON) n += 1;
+  while (n > 0 && bulkCost(id, level, n) > gold + EPSILON) n -= 1;
+  return n;
+}
+
+/** Buy n levels at once. Buys nothing if the whole batch isn't affordable. */
+export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
+  if (n <= 0) return state;
+  const cost = bulkCost(id, state.upgrades[id], n);
   if (state.gold + EPSILON < cost) return state;
   return {
     ...state,
     gold: Math.max(0, state.gold - cost),
-    upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 }
+    upgrades: { ...state.upgrades, [id]: state.upgrades[id] + n }
   };
 }
 

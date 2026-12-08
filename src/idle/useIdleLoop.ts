@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import { IDLE_CONFIG, type UpgradeId } from "./idleConfig";
-import { advance, buyUpgrade, createIdleState, evolve, killTime, offlineEarnings, type IdleState } from "./idleState";
+import { advance, buyUpgrade, createIdleState, evolve, killTime, maxAffordable, offlineEarnings, type IdleState } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; capped: boolean };
@@ -140,8 +140,11 @@ export function useIdleLoop() {
   }, [ready, applyOffline, persistNow, startLoop, stopLoop]);
 
   // ---- Actions ----
-  const buy = useCallback((id: UpgradeId) => {
-    commit(buyUpgrade(stateRef.current, id));
+  /** Buy `count` levels, or as many as affordable for "max". */
+  const buy = useCallback((id: UpgradeId, count: number | "max" = 1) => {
+    const current = stateRef.current;
+    const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold) : count;
+    commit(buyUpgrade(current, id, n));
   }, [commit]);
 
   const doEvolve = useCallback(() => {
