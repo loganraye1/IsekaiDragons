@@ -1,39 +1,69 @@
-// Stage 5 battle visuals. Purely a view: it watches the idle state and plays
+// The battle stage. Purely a view: it watches the idle state and plays
 // animations when hits and kills happen. It never decides a hit or a kill —
 // useIdleLoop does, from real elapsed time — so the visuals can't drift from
 // the math. Reuses existing art only: dragon sprites, enemy sprites, fire
 // breath, floor backgrounds, and the BattleScreen lunge/breath motion.
+//
+// Layout (Stage 6): floor badges in the top corners (current floor, next floor
+// locked), enemy name + HP bar, the 10-kill progress row, floating damage
+// numbers per hit and gold per kill, dragon and enemy filling the scene.
 
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
 import { uiTheme } from "../constants/theme";
-import { IDLE_CONFIG } from "./idleConfig";
-import { attacksPerSecond, currentEnemyHp, currentFloor, enemyHp, tierName, visualKillTime, type IdleState } from "./idleState";
+import { IDLE_CONFIG, type VaultFloor } from "./idleConfig";
+import {
+  attacksPerSecond,
+  currentEnemyHp,
+  currentFloor,
+  damagePerHit,
+  enemyHp,
+  tierName,
+  visualKillTime,
+  type IdleState
+} from "./idleState";
 import { formatNumber } from "./formatNumber";
 import type { KillBatch } from "./useIdleLoop";
+import GoldIcon from "./ui/GoldIcon";
 import { IDLE_DRAGON_LOOK, dragonBreathArt, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
 
-const SCENE_HEIGHT = 300;
-const DRAGON_BASE = 170;
-const ENEMY_SIZE = 150;
-const ENEMY_STAGE_END_SIZE = 185;
-
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
+const MAX_DAMAGE_FLOATS = 5;
 
-export default function IdleBattleView({ state, lastKills }: { state: IdleState; lastKills: KillBatch | null }) {
-  const { width } = useWindowDimensions();
-  const sceneWidth = Math.min(width - 32, 520);
+const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
+
+type DamageFloat = { id: number; text: string; x: number };
+
+export default function IdleBattleView({
+  state,
+  lastKills,
+  width,
+  height
+}: {
+  state: IdleState;
+  lastKills: KillBatch | null;
+  width: number;
+  height: number;
+}) {
   const floor = currentFloor(state.tier);
+  const floorIndex = IDLE_CONFIG.floors.indexOf(floor);
+  const nextFloor = IDLE_CONFIG.floors[floorIndex + 1];
   const art = tierArt(state.tier);
   const breath = art.breathes ? dragonBreathArt(state.element) : undefined;
-  const dragonSize = DRAGON_BASE * art.scale;
+
+  // Sprites scale with the stage so they fill it on any phone.
+  const groundHeight = height * 0.08;
+  const fightHeight = height * 0.62; // room below the HUD
+  const dragonSize = Math.min(fightHeight * 0.95, width * 0.46) * art.scale;
 
   // The enemy on screen lags the state by one death animation, so the
   // dying sprite isn't swapped for the next one mid-fall.
   const [shownEnemy, setShownEnemy] = useState<IdleEnemyLook>(() => enemyFor(floor, state.stage, state.killsInStage));
   const [dying, setDying] = useState(false);
   const [goldText, setGoldText] = useState("");
+  const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
+  const floatId = useRef(0);
 
   const attack = useRef(new Animated.Value(0)).current; // dragon lunge
   const breathPulse = useRef(new Animated.Value(0)).current;
@@ -62,6 +92,12 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
   const deathMs = clampMs(killMs * 0.25, 90, 220);
   const walkInMs = clampMs(killMs * 0.35, 120, 320);
 
+  function addDamageFloat(text: string) {
+    floatId.current += 1;
+    const f = { id: floatId.current, text, x: (Math.random() - 0.5) * 50 };
+    setDamageFloats((list) => [...list.slice(-(MAX_DAMAGE_FLOATS - 1)), f]);
+  }
+
   function playSwing() {
     attack.setValue(0);
     enemyHit.setValue(0);
@@ -77,6 +113,7 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
       anims.push(Animated.timing(breathPulse, { toValue: 1, duration: swingMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }));
     }
     Animated.parallel(anims).start();
+    addDamageFloat(formatNumber(damagePerHit(latest.current)));
   }
 
   // ---- React to hits, kills and Evolve ----
@@ -94,6 +131,7 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
       ]).start();
       enemyLife.setValue(1);
       setDying(false);
+      setDamageFloats([]);
       setShownEnemy(enemyFor(currentFloor(state.tier), state.stage, state.killsInStage));
     } else if (killId !== p.killId && lastKills) {
       playSwing();
@@ -139,15 +177,14 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
   }, [idleBob]);
 
   // ---- Layout ----
-  const enemySize = shownEnemy.stageEnd ? ENEMY_STAGE_END_SIZE : ENEMY_SIZE;
-  const dragonLeft = sceneWidth * 0.04;
-  const enemyRight = sceneWidth * 0.04;
-  const gapLeft = dragonLeft + dragonSize * 0.7;
-  const gapWidth = Math.max(40, sceneWidth - enemyRight - enemySize * 0.55 - gapLeft);
+  const enemySize = dragonSize * (shownEnemy.stageEnd ? 1.05 : 0.88) / art.scale;
+  const sideMargin = width * 0.03;
+  const gapLeft = sideMargin + dragonSize * 0.7;
+  const gapWidth = Math.max(40, width - sideMargin - enemySize * 0.55 - gapLeft);
   const hpRatio = dying ? 0 : Math.max(0, Math.min(1, currentEnemyHp(state) / enemyHp(state.stage)));
 
   // Motion curves, same shapes as BattleScreen's dragonLunge / breath / recoil.
-  const lungeX = attack.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 46, 0] });
+  const lungeX = attack.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.1, 0] });
   const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
   const breathOpacity = breathPulse.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 0.9, 0] });
   const breathX = breathPulse.interpolate({ inputRange: [0, 1], outputRange: [-gapWidth * 0.35, 0] });
@@ -161,23 +198,44 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
   const goldOpacity = goldFloat.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
 
   return (
-    <View style={[styles.scene, { width: sceneWidth }]}>
+    <View style={[styles.scene, { width, height }]}>
       <ImageBackground source={floorBackground(floor)} resizeMode="cover" style={StyleSheet.absoluteFill}>
         <View style={styles.shade} />
       </ImageBackground>
 
-      {/* Enemy name + HP, follows the real enemy HP */}
+      {/* Top: floor badges in the corners, enemy name + HP + kill row in the middle */}
       <View style={styles.hud}>
-        <Text style={styles.enemyName} numberOfLines={1}>
-          {shownEnemy.stageEnd ? "☠ " : ""}
-          {shownEnemy.name}
-        </Text>
-        <View style={styles.hpTrack}>
-          <View style={[styles.hpFill, { width: `${hpRatio * 100}%` }]} />
+        <View style={styles.hudTop}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeKicker}>FLOOR {floorIndex + 1}</Text>
+            <Text style={styles.badgeText}>{FLOOR_LABEL[floor]}</Text>
+          </View>
+          <View style={styles.enemyBlock}>
+            <Text style={styles.enemyName} numberOfLines={1}>
+              {shownEnemy.stageEnd ? "☠ " : ""}
+              {shownEnemy.name}
+            </Text>
+            <View style={styles.hpTrack}>
+              <View style={[styles.hpFill, { width: `${hpRatio * 100}%` }]} />
+            </View>
+            <Text style={styles.hpText}>
+              {dying ? "0" : formatNumber(Math.ceil(currentEnemyHp(state)))} / {formatNumber(Math.ceil(enemyHp(state.stage)))}
+            </Text>
+          </View>
+          {nextFloor ? (
+            <View style={[styles.badge, styles.badgeLocked]}>
+              <Text style={styles.badgeKicker}>🔒 FLOOR {floorIndex + 2}</Text>
+              <Text style={[styles.badgeText, styles.badgeTextLocked]}>{FLOOR_LABEL[nextFloor]}</Text>
+            </View>
+          ) : (
+            <View style={[styles.badge, styles.badgeLocked]}>
+              <Text style={styles.badgeKicker}>DEEPEST</Text>
+              <Text style={[styles.badgeText, styles.badgeTextLocked]}>Floor</Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.hudSub}>
-          Stage {state.stage} · {state.killsInStage}/{IDLE_CONFIG.enemy.killsPerStage} · {floor} floor
-        </Text>
+        <KillRow state={state} />
+        <Text style={styles.stageText}>Stage {state.stage}</Text>
       </View>
 
       {/* Breath, between dragon and enemy */}
@@ -186,7 +244,7 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
           pointerEvents="none"
           style={[
             styles.breath,
-            { left: gapLeft, width: gapWidth, bottom: 24 + dragonSize * 0.32, height: Math.min(110, dragonSize * 0.55) },
+            { left: gapLeft, width: gapWidth, bottom: groundHeight + dragonSize * 0.32, height: Math.min(130, dragonSize * 0.55) },
             { opacity: breathOpacity, transform: [{ translateX: breathX }, { scaleX: breathScaleX }] }
           ]}
         >
@@ -197,8 +255,8 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
       {/* Dragon (faces right, like BattleScreen) */}
       <Animated.View
         style={[
-          styles.dragon,
-          { left: dragonLeft, width: dragonSize, height: dragonSize },
+          styles.sprite,
+          { left: sideMargin, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           { transform: [{ translateX: lungeX }, { translateY: bobY }, { scale: dragonPop }] }
         ]}
       >
@@ -215,8 +273,8 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
       {/* Enemy */}
       <Animated.View
         style={[
-          styles.enemy,
-          { right: enemyRight, width: enemySize, height: enemySize },
+          styles.sprite,
+          { right: sideMargin, bottom: groundHeight, width: enemySize, height: enemySize, zIndex: 2 },
           { opacity: enemyLife, transform: [{ translateX: enemyWalkX }, { translateX: recoilX }, { scale: enemyScale }] }
         ]}
       >
@@ -224,14 +282,25 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
         <Animated.View pointerEvents="none" style={[styles.impact, { opacity: impactOpacity, transform: [{ scale: impactScale }] }]} />
       </Animated.View>
 
+      {/* Damage numbers over the enemy */}
+      {damageFloats.map((f) => (
+        <FloatingNumber
+          key={f.id}
+          text={f.text}
+          style={{ right: sideMargin + enemySize * 0.35 - f.x, bottom: groundHeight + enemySize * 0.7 }}
+          onDone={() => setDamageFloats((list) => list.filter((g) => g.id !== f.id))}
+        />
+      ))}
+
       {/* Gold per kill */}
       {goldText ? (
-        <Animated.Text
+        <Animated.View
           pointerEvents="none"
-          style={[styles.gold, { right: enemyRight + enemySize * 0.2, bottom: enemySize + 20 }, { opacity: goldOpacity, transform: [{ translateY: goldY }] }]}
+          style={[styles.goldFloat, { right: sideMargin + enemySize * 0.15, bottom: groundHeight + enemySize + 6 }, { opacity: goldOpacity, transform: [{ translateY: goldY }] }]}
         >
-          {goldText}
-        </Animated.Text>
+          <GoldIcon size={18} />
+          <Text style={styles.gold}>{goldText}</Text>
+        </Animated.View>
       ) : null}
 
       {/* Evolve flash */}
@@ -241,27 +310,103 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
   );
 }
 
+function FloatingNumber({ text, style, onDone }: { text: string; style: object; onDone: () => void }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onDone());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const y = t.interpolate({ inputRange: [0, 1], outputRange: [0, -46] });
+  const scale = t.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.2, 1] });
+  const opacity = t.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
+  return (
+    <Animated.Text pointerEvents="none" style={[styles.damage, style, { opacity, transform: [{ translateY: y }, { scale }] }]}>
+      {text}
+    </Animated.Text>
+  );
+}
+
+function KillRow({ state }: { state: IdleState }) {
+  const total = IDLE_CONFIG.enemy.killsPerStage;
+  return (
+    <View style={styles.killRow}>
+      {Array.from({ length: total }, (_, i) => {
+        const isLast = i === total - 1;
+        const done = i < state.killsInStage;
+        const current = i === state.killsInStage;
+        return (
+          <View
+            key={i}
+            style={[
+              styles.killDot,
+              done && styles.killDotDone,
+              current && styles.killDotCurrent,
+              isLast && styles.killDotBoss,
+              isLast && current && styles.killDotBossCurrent
+            ]}
+          >
+            {isLast ? <Text style={styles.killBossIcon}>☠</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const c = uiTheme.colors;
+const shadow = { textShadowColor: "#000", textShadowRadius: 4 };
 const styles = StyleSheet.create({
-  scene: {
-    height: SCENE_HEIGHT,
-    alignSelf: "center",
-    borderRadius: uiTheme.radius.md,
+  scene: { overflow: "hidden", backgroundColor: c.panel },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,6,17,0.3)" },
+  fill: { width: "100%", height: "100%" },
+  hud: { position: "absolute", top: 8, left: 8, right: 8, gap: 6, zIndex: 5, alignItems: "center" },
+  hudTop: { flexDirection: "row", alignItems: "flex-start", gap: 8, width: "100%" },
+  badge: {
+    minWidth: 64,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: "rgba(10,7,21,0.75)",
+    alignItems: "center"
+  },
+  badgeLocked: { borderColor: c.border, opacity: 0.75 },
+  badgeKicker: { color: c.faint, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  badgeText: { color: c.gold, fontSize: 13, fontWeight: "800" },
+  badgeTextLocked: { color: c.muted },
+  enemyBlock: { flex: 1, alignItems: "center", gap: 3 },
+  enemyName: { color: c.text, fontWeight: "800", fontSize: 15, ...shadow },
+  hpTrack: {
+    width: "100%",
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "rgba(0,0,0,0.6)",
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.panel
+    borderColor: "rgba(255,255,255,0.25)"
   },
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(8,6,17,0.35)" },
-  fill: { width: "100%", height: "100%" },
-  hud: { position: "absolute", top: 10, left: 14, right: 14, alignItems: "center", gap: 4, zIndex: 5 },
-  enemyName: { color: c.text, fontWeight: "800", fontSize: 15, textShadowColor: "#000", textShadowRadius: 4 },
-  hpTrack: { width: "80%", height: 10, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.55)", overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.25)" },
   hpFill: { height: "100%", backgroundColor: "#ff5f7a" },
-  hudSub: { color: c.muted, fontSize: 11, textShadowColor: "#000", textShadowRadius: 3 },
-  dragon: { position: "absolute", bottom: 18, zIndex: 3 },
+  hpText: { color: c.text, fontSize: 10, fontWeight: "700", ...shadow },
+  killRow: { flexDirection: "row", gap: 6, alignItems: "center" },
+  killDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.45)",
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  killDotDone: { backgroundColor: c.gold, borderColor: c.gold },
+  killDotCurrent: { borderColor: c.info, backgroundColor: "rgba(143,247,255,0.35)" },
+  killDotBoss: { width: 22, height: 22, borderRadius: 11, borderColor: "#ff5f7a", backgroundColor: "rgba(60,0,10,0.7)" },
+  killDotBossCurrent: { borderColor: "#ffb3c0", backgroundColor: "rgba(255,95,122,0.55)" },
+  killBossIcon: { color: "#fff", fontSize: 11, lineHeight: 13 },
+  stageText: { color: c.muted, fontSize: 11, fontWeight: "700", ...shadow },
+  sprite: { position: "absolute" },
   faceRight: { transform: [{ scaleX: -1 }] },
-  enemy: { position: "absolute", bottom: 18, zIndex: 2 },
   impact: {
     position: "absolute",
     alignSelf: "center",
@@ -274,7 +419,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,140,66,0.35)"
   },
   breath: { position: "absolute", zIndex: 4 },
-  gold: { position: "absolute", zIndex: 6, color: c.gold, fontWeight: "900", fontSize: 20, textShadowColor: "#000", textShadowRadius: 4 },
+  damage: { position: "absolute", zIndex: 7, color: "#fff", fontWeight: "900", fontSize: 20, ...shadow },
+  goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
+  gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
-  tier: { position: "absolute", bottom: 6, left: 12, color: c.text, fontSize: 11, fontWeight: "700", opacity: 0.8, zIndex: 5 }
+  tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow }
 });

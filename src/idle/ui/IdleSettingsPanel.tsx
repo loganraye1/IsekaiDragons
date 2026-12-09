@@ -1,0 +1,103 @@
+// Settings tab: your dragon at a glance, reset progress, and (dev builds only)
+// a raw readout of the numbers the balance sim uses.
+
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { uiTheme } from "../../constants/theme";
+import { dragonForms } from "../../content";
+import { IDLE_CONFIG } from "../idleConfig";
+import {
+  attacksPerSecond,
+  damagePerHit,
+  evolveThreshold,
+  goldMultiplier,
+  killReward,
+  killTime,
+  soulfireMultiplier,
+  tierName,
+  type IdleState
+} from "../idleState";
+import { formatNumber } from "../formatNumber";
+
+export default function IdleSettingsPanel({ state, onReset }: { state: IdleState; onReset: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const egg = state.element ? dragonForms.find((f) => f.stage === "egg" && f.element === state.element) : undefined;
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.heading}>Settings</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Your dragon</Text>
+        <Row label="Hatched from" value={egg?.name ?? "—"} />
+        <Row label="Tier" value={tierName(state.tier)} />
+        <Row label="Soulfire" value={`${state.soulfire} (gold ×${formatNumber(soulfireMultiplier(state.soulfire))})`} />
+        {IDLE_CONFIG.egg.boostOrder.map((id) => (
+          <Row key={id} label={IDLE_CONFIG.egg.boosts[id].name} value={`${state.eggBoosts[id]}/${IDLE_CONFIG.egg.boosts[id].maxLevel}`} />
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Progress</Text>
+        <Text style={styles.muted}>
+          Starts a brand-new game: a new egg, tier, soulfire and egg boosts all reset. This can't be undone.
+        </Text>
+        <Pressable
+          onPress={() => {
+            if (confirm) {
+              onReset();
+              setConfirm(false);
+            } else setConfirm(true);
+          }}
+          style={[styles.resetButton, confirm && styles.resetButtonConfirm]}
+        >
+          <Text style={styles.resetText}>{confirm ? "Tap again to erase everything" : "Reset all progress"}</Text>
+        </Pressable>
+        {confirm ? (
+          <Pressable onPress={() => setConfirm(false)} style={styles.cancel}>
+            <Text style={styles.muted}>Cancel</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {__DEV__ ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Dev readout</Text>
+          <Row label="Damage / hit" value={damagePerHit(state).toFixed(2)} />
+          <Row label="Attacks / s" value={attacksPerSecond(state).toFixed(3)} />
+          <Row label="Kill time" value={`${killTime(state).toFixed(2)} s`} />
+          <Row label="Gold / kill" value={`${killReward(state).toFixed(2)} (×${goldMultiplier(state).toFixed(2)})`} />
+          <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveThreshold(state.tier))}`} />
+          <Row label="Stage / kills" value={`${state.stage} / ${state.killsInStage}`} />
+        </View>
+      ) : null}
+
+      <Text style={styles.footer}>Isekai Dragons · idle core</Text>
+    </ScrollView>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.muted}>{label}</Text>
+      <Text style={styles.value}>{value}</Text>
+    </View>
+  );
+}
+
+const c = uiTheme.colors;
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12, paddingBottom: 30 },
+  heading: { color: c.text, fontSize: 24, fontWeight: "800" },
+  card: { backgroundColor: c.panelRaised, borderColor: c.border, borderWidth: 1, borderRadius: uiTheme.radius.sm, padding: 14, gap: 8 },
+  cardTitle: { color: c.gold, fontSize: 13, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
+  muted: { color: c.muted, fontSize: 13 },
+  value: { color: c.text, fontSize: 13, fontWeight: "700" },
+  resetButton: { borderWidth: 1, borderColor: c.danger, borderRadius: uiTheme.radius.sm, paddingVertical: 10, alignItems: "center" },
+  resetButtonConfirm: { backgroundColor: c.danger },
+  resetText: { color: c.text, fontWeight: "800" },
+  cancel: { alignItems: "center", paddingVertical: 4 },
+  footer: { color: c.faint, fontSize: 11, textAlign: "center" }
+});
