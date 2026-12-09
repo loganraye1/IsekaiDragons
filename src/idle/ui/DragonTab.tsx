@@ -15,6 +15,7 @@ import {
   costDiscount,
   damagePerHit,
   evolveTarget,
+  evolveWait,
   killReward,
   maxAffordable,
   nextStarscaleStage,
@@ -191,6 +192,7 @@ function EvolveProgress({ state }: { state: IdleState }) {
       </View>
       <Text style={styles.evolveNote}>
         Evolve to {tierName(state.tier + 1)} ({formOptions(state.element, state.evolvePath ?? []).length} forms to choose from): {formatNumber(state.goldEarnedThisRun)} / {formatNumber(threshold)} gold earned this run
+        {ratio >= 1 && evolveWait(state) > 0 ? ` · ready in ${Math.ceil(evolveWait(state))}s` : ""}
       </Text>
     </View>
   );

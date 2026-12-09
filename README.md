@@ -81,7 +81,7 @@ SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
 node scripts/sim-idle-balance.js --lives 16 --hoard  # spend the starscale pouch after each Rebirth
 ```
 
-Current targets: about 30 minutes to Ancient in the first life (about 39 minutes to the first Rebirth). Later lives get shorter, settling around 9 to 12 minutes without the Hoard and about 5 minutes with it. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
+Current targets: about 30 minutes to Ancient in the first life (about 39 minutes to the first Rebirth). Later lives settle around 9 minutes, with or without the Hoard: each Evolve needs at least 60 seconds of fighting in the run (`evolve.minRunSeconds`; the Evolve bar counts it down), so late Evolves never take only seconds, and the Evolve gold target grows ×3.8 per depth (Rebirth stage +3 per depth), so players who skip the Hoard don't hit a wall. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
 
 ## Sound effects
 

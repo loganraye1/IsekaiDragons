@@ -182,6 +182,9 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve.
     baseThreshold: 9000,
     thresholdGrowthPerTier: 3,
+    // Evolve also needs this many seconds of fighting in the run: early on gold
+    // is the limit anyway; late, it keeps each Evolve from taking only seconds.
+    minRunSeconds: 60,
     soulfirePerEvolve: 1
   },
 
@@ -320,7 +323,7 @@ export const IDLE_CONFIG = {
     // Ancient-run stage needed before Rebirth unlocks, +minStagePerDepth per depth
     // (deeper lives Evolve faster, so their Ancient push goes further).
     minStage: 70,
-    minStagePerDepth: 5,
+    minStagePerDepth: 3,
     // Starscale for reaching minStage, then +1 per this many stages beyond it.
     baseStarscale: 3,
     stagesPerStarscale: 15,
@@ -331,7 +334,7 @@ export const IDLE_CONFIG = {
     hpGrowthPerDepth: 2.75,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
-    thresholdGrowthPerDepth: 5.5
+    thresholdGrowthPerDepth: 3.8
   },
 
   // Warden's Vault floor per tier, shifted one floor per depth and cycling

@@ -39,6 +39,7 @@ export type IdleStats = {
   fightSeconds: number;
   awayMs: number; // real time away that counted toward offline earnings
   lifeStartSeconds: number; // fightSeconds when the current life began
+  runStartSeconds: number; // fightSeconds when the current run (since the last Evolve or Rebirth) began
   fastestLifeSeconds: number | null; // shortest life from hatch/Rebirth to Rebirth
   formsSeen: string[]; // every evolution form ever reached (idleForms formId)
   levelsBought: number; // upgrade + companion levels bought
@@ -65,6 +66,7 @@ export function createStats(now = Date.now()): IdleStats {
     fightSeconds: 0,
     awayMs: 0,
     lifeStartSeconds: 0,
+    runStartSeconds: 0,
     fastestLifeSeconds: null,
     formsSeen: [],
     levelsBought: 0,
@@ -797,8 +799,18 @@ export function evolveTarget(state: IdleState) {
   return evolveThreshold(state.tier, state.depth) * swift;
 }
 
+/** Seconds fought since this run began. */
+export function runSeconds(state: IdleState) {
+  return state.stats.fightSeconds - (state.stats.runStartSeconds ?? 0);
+}
+
+/** Seconds until the run is long enough to Evolve (0 once it is). */
+export function evolveWait(state: IdleState) {
+  return Math.max(0, IDLE_CONFIG.evolve.minRunSeconds - runSeconds(state));
+}
+
 export function canEvolve(state: IdleState) {
-  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveTarget(state);
+  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveTarget(state) && evolveWait(state) <= EPSILON;
 }
 
 /**
@@ -841,6 +853,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     stats: {
       ...state.stats,
       evolves: state.stats.evolves + 1,
+      runStartSeconds: state.stats.fightSeconds,
       bestStage: Math.max(state.stats.bestStage, state.stage),
       formsSeen: (state.stats.formsSeen ?? []).includes(reached) ? state.stats.formsSeen : [...(state.stats.formsSeen ?? []), reached]
     }
@@ -904,7 +917,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
       starscaleEarned: state.stats.starscaleEarned + starscaleGain(state),
       deepestDepth: Math.max(state.stats.deepestDepth, state.depth + 1),
       fastestLifeSeconds: Math.min(lifeSeconds, state.stats.fastestLifeSeconds ?? Infinity),
-      lifeStartSeconds: state.stats.fightSeconds
+      lifeStartSeconds: state.stats.fightSeconds,
+      runStartSeconds: state.stats.fightSeconds
     }
   };
 }
