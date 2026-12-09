@@ -8,6 +8,7 @@ import type { DragonElement, DragonStage } from "../constants/dragonArt";
 import { encounters } from "../content";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 import { formLook, shownPath } from "./idleForms";
+import { isGuardianStage, zoneOf } from "./idleZones";
 
 // Element comes from the egg the player picked; class and path from the evolution form (idleForms).
 /** Art class, path and aura color of the dragon's current evolution form. */
@@ -51,6 +52,50 @@ export function floorBackground(floor: VaultFloor): ImageSourcePropType {
   return sceneImages[FLOOR_BACKGROUND[floor]];
 }
 
+// Each zone of a floor gets the next of these (they come round again, darker).
+const ZONE_BACKGROUNDS: Record<VaultFloor, Array<keyof typeof sceneImages>> = {
+  light: ["lightMeadow", "chapter2Light", "forest", "shrine"],
+  water: ["chapter3Water", "chapter4Water", "cave", "shrine"],
+  earth: ["chapter5Earth", "chapter6Earth", "ruins", "camp"],
+  fire: ["chapter7Fire", "chapter8Fire", "camp", "boss"],
+  dark: ["chapter9Dark", "chapter10Dark", "ruins", "boss"]
+};
+
+/** Background of the zone a stage is in, and how much darker to draw it (deeper rounds). */
+export function zoneBackground(floor: VaultFloor, stage: number): { image: ImageSourcePropType; shade: number } {
+  const list = ZONE_BACKGROUNDS[floor];
+  const zone = zoneOf(stage);
+  return { image: sceneImages[list[zone % list.length]], shade: Math.min(0.35, Math.floor(zone / list.length) * 0.12) };
+}
+
+// Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
+const FLOOR_GUARDIANS: Record<VaultFloor, EnemyImageKey[]> = {
+  light: ["willow-wisp", "sunmane-lion", "dawn-sentinel"],
+  water: ["sky-manta", "deepmaw-angler", "tidecaller-serpent"],
+  earth: ["briar-boar", "ruin-knight", "granite-brute"],
+  fire: ["rift-chimera", "ashwing-phoenix", "magma-colossus"],
+  dark: ["ruin-knight", "rift-chimera", "shadow-demon-lord"]
+};
+
+// Display names for art that has no encounter entry.
+const EXTRA_NAMES: Partial<Record<EnemyImageKey, string>> = {
+  "bouncy-slime": "Bouncy Slime",
+  "briar-boar": "Briar Boar",
+  "rift-chimera": "Rift Chimera",
+  "ruin-knight": "Ruin Knight",
+  "sky-manta": "Sky Manta",
+  "willow-wisp": "Willow Wisp"
+};
+
+// The new art joins the regular mixes too (each zone shows a different slice).
+const EXTRA_POOL: Record<VaultFloor, EnemyImageKey[]> = {
+  light: ["willow-wisp", "bouncy-slime"],
+  water: ["sky-manta", "bouncy-slime"],
+  earth: ["briar-boar"],
+  fire: ["rift-chimera"],
+  dark: ["ruin-knight"]
+};
+
 // The enemy that closes each stage (10th kill) on a floor.
 const FLOOR_STAGE_END_ENEMY: Record<VaultFloor, EnemyImageKey> = {
   light: "aurora-warden",
@@ -60,12 +105,12 @@ const FLOOR_STAGE_END_ENEMY: Record<VaultFloor, EnemyImageKey> = {
   dark: "shadow-demon-lord"
 };
 
-export type IdleEnemyLook = { key: string; name: string; image: ImageSourcePropType; stageEnd: boolean; cute: boolean };
+export type IdleEnemyLook = { key: string; name: string; image: ImageSourcePropType; stageEnd: boolean; cute: boolean; guardian?: boolean };
 
 const hasImage = (id: string): id is EnemyImageKey => id in enemyImages;
 
 function look(key: EnemyImageKey, stageEnd: boolean): IdleEnemyLook {
-  const name = encounters.find((e) => e.id === key)?.name ?? key;
+  const name = encounters.find((e) => e.id === key)?.name ?? EXTRA_NAMES[key] ?? key;
   return { key, name, image: enemyImages[key], stageEnd, cute: false };
 }
 
@@ -76,7 +121,7 @@ const FLOOR_POOL: Record<VaultFloor, EnemyImageKey[]> = (() => {
     const ids = encounters
       .filter((e) => e.element === floor && hasImage(e.id) && e.id !== FLOOR_STAGE_END_ENEMY[floor])
       .map((e) => e.id as EnemyImageKey);
-    pools[floor] = ids.length > 0 ? ids : [FLOOR_STAGE_END_ENEMY[floor]];
+    pools[floor] = [...(ids.length > 0 ? ids : [FLOOR_STAGE_END_ENEMY[floor]]), ...EXTRA_POOL[floor].filter((k) => !ids.includes(k))];
   }
   return pools;
 })();
@@ -127,14 +172,29 @@ export function cuteFloor(tier: number) {
 export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): IdleEnemyLook {
   // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
   const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
+  const zone = zoneOf(stage);
+  const guardian = stageEnd && isGuardianStage(stage);
   if (cuteFloor(tier)) {
     const cute = CUTE_ENEMIES[floor];
     const pick = stageEnd ? cute.boss : cute.critters[(stage * 7 + killsInStage) % cute.critters.length];
-    return { ...pick, stageEnd, cute: true };
+    return { ...pick, name: guardian ? `Guardian ${pick.name}` : pick.name, stageEnd, cute: true, guardian };
+  }
+  if (guardian) {
+    const list = FLOOR_GUARDIANS[floor];
+    const g = look(list[zone % list.length], true);
+    return { ...g, name: `Guardian ${g.name}`, guardian: true };
   }
   if (stageEnd) {
     return look(FLOOR_STAGE_END_ENEMY[floor], true);
   }
+  // Each zone fights a slice of the floor's pool: three kinds, shifted by zone.
   const pool = FLOOR_POOL[floor];
-  return look(pool[(stage * 7 + killsInStage) % pool.length], false);
+  const kinds = Math.min(3, pool.length);
+  const k = (stage * 7 + killsInStage) % kinds;
+  return look(pool[(zone + k) % pool.length], false);
+}
+
+/** Every regular enemy, stage-end boss and guardian of a floor's non-cute zones (for the codex). */
+export function floorGuardians(floor: VaultFloor): IdleEnemyLook[] {
+  return FLOOR_GUARDIANS[floor].map((k) => look(k, true));
 }

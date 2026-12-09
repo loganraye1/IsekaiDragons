@@ -34,7 +34,7 @@ export type GearStat =
   | "doubleStrike"
   | "breath"
   | "tail";
-export type EliteTrait = "swarm" | "armored" | "swift" | "shielded";
+export type EliteTrait = "swarm" | "armored" | "swift" | "shielded" | "giant";
 export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
@@ -88,7 +88,9 @@ export const IDLE_CONFIG = {
   // pay goldMultiplier x gold.
   elites: {
     every: 10,
-    order: ["swarm", "armored", "swift", "shielded"] as EliteTrait[],
+    order: ["swarm", "armored", "swift", "shielded", "giant"] as EliteTrait[],
+    // Traits that join the rotation only from a zone on (zone index from 0)
+    fromZone: { giant: 2 } as Partial<Record<EliteTrait, number>>,
     goldMultiplier: 5,
     // Swarm: the elite wave has this many enemies instead of waveSize
     swarmSize: 7,
@@ -97,6 +99,20 @@ export const IDLE_CONFIG = {
     // Swift: enemies bite x this
     swiftBite: 2
     // Shielded: Claws and companions do nothing until the wave's first Breath or Tail Swipe
+    // Giant: the elite wave is one enemy with the whole wave's HP and bite
+  },
+
+  // Zones (idleZones): every `every` stages of a floor is a named zone with its
+  // own background and enemy mix. A zone's last stage is its Zone Guardian: the
+  // second wave is one guardian with hp x the stage's enemy HP, bite x, and
+  // gold x per kill. Beating a floor's zone guardian the first time pays
+  // reward Ore and Shards (+perZone for each zone deeper).
+  zones: {
+    every: 25,
+    guardianHp: 10,
+    guardianBite: 4,
+    guardianGold: 10,
+    reward: { ore: 20, orePerZone: 4, shards: 10, shardsPerZone: 3 }
   },
 
   // Gear (idleGear): six slots of Forge-made equipment, kept through every reset.
@@ -264,7 +280,7 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.8e8, 3.3e11, 1.15e15, 1.5e19],
+    thresholds: [1.8e8, 6.2e11, 1.15e15, 1.5e19],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,

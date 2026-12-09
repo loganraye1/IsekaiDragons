@@ -10,7 +10,8 @@ import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "../idleConfig";
 import { FORM_TREE } from "../formTree";
 import { formId, formName } from "../idleForms";
 import type { IdleState } from "../idleState";
-import { floorRoster } from "../idleVisuals";
+import { floorGuardians, floorRoster } from "../idleVisuals";
+import { zoneName, zoneStages } from "../idleZones";
 import { ELITE_LOOK } from "../IdleBattleView";
 
 const c = uiTheme.colors;
@@ -55,7 +56,7 @@ export function codexProgress(state: IdleState) {
   return { formsSeen, formsTotal, enemiesSeen, enemiesTotal, elitesSeen, elitesTotal, seen: formsSeen + enemiesSeen + elitesSeen, total: formsTotal + enemiesTotal + elitesTotal };
 }
 
-type Section = "forms" | "enemies" | "elites";
+type Section = "forms" | "enemies" | "zones" | "elites";
 
 export default function CodexList({ state }: { state: IdleState }) {
   const [section, setSection] = useState<Section>("forms");
@@ -63,6 +64,7 @@ export default function CodexList({ state }: { state: IdleState }) {
   const label: Record<Section, string> = {
     forms: `Forms ${p.formsSeen}/${p.formsTotal}`,
     enemies: `Enemies ${p.enemiesSeen}/${p.enemiesTotal}`,
+    zones: `Zones ${(state.stats.zonesSeen ?? []).length}`,
     elites: `Elites ${p.elitesSeen}/${p.elitesTotal}`
   };
   return (
@@ -71,13 +73,21 @@ export default function CodexList({ state }: { state: IdleState }) {
         {p.seen} / {p.total} discovered. Evolve into new forms, push to new floors and beat elites to fill it in.
       </Text>
       <View style={styles.chips}>
-        {(["forms", "enemies", "elites"] as const).map((k) => (
+        {(["forms", "enemies", "zones", "elites"] as const).map((k) => (
           <Pressable key={k} onPress={() => setSection(k)} style={[styles.chip, section === k && styles.chipActive]} accessibilityRole="tab" accessibilityState={{ selected: section === k }}>
             <Text style={[styles.chipText, section === k && styles.chipTextActive]}>{label[k]}</Text>
           </Pressable>
         ))}
       </View>
-      {section === "forms" ? <FormsSection state={state} /> : section === "enemies" ? <EnemiesSection state={state} /> : <ElitesSection state={state} />}
+      {section === "forms" ? (
+        <FormsSection state={state} />
+      ) : section === "enemies" ? (
+        <EnemiesSection state={state} />
+      ) : section === "zones" ? (
+        <ZonesSection state={state} />
+      ) : (
+        <ElitesSection state={state} />
+      )}
     </ScrollView>
   );
 }
@@ -164,6 +174,47 @@ function EnemiesSection({ state }: { state: IdleState }) {
   );
 }
 
+function ZonesSection({ state }: { state: IdleState }) {
+  const seen = state.stats.zonesSeen ?? [];
+  const beaten = state.stats.guardiansBeaten ?? [];
+  return (
+    <View style={styles.section}>
+      <Text style={styles.idea}>Every {IDLE_CONFIG.zones.every} stages is a new zone, ending in a Zone Guardian. Its first clear pays Ore and Shards.</Text>
+      {IDLE_CONFIG.floors.map((floor: VaultFloor) => {
+        const zones = seen.filter((k) => k.startsWith(`${floor}:`)).map((k) => Number(k.split(":")[1]));
+        const deepest = zones.length ? Math.max(...zones) : -1;
+        const guardians = floorGuardians(floor);
+        return (
+          <View key={floor} style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>{cap(floor)} floor</Text>
+              <Text style={styles.count}>{zones.length} found</Text>
+            </View>
+            {Array.from({ length: deepest + 2 }, (_, z) => {
+              const known = zones.includes(z);
+              const won = beaten.includes(`${floor}:${z}`);
+              const g = guardians[z % guardians.length];
+              return (
+                <View key={z} style={styles.zoneRow}>
+                  <View style={[styles.zoneThumb, won && styles.bossFrame]}>
+                    <Image source={g.image} resizeMode="contain" style={[styles.enemyImage, !won && styles.silhouette]} />
+                  </View>
+                  <View style={styles.zoneInfo}>
+                    <Text style={[styles.zoneName, !known && styles.unknownText]}>{known ? zoneName(floor, z) : "???"}</Text>
+                    <Text style={styles.hint}>
+                      Stages {zoneStages(z).first}–{zoneStages(z).guardian} · {won ? `Guardian ${g.name} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function ElitesSection({ state }: { state: IdleState }) {
   const seen = state.stats.elitesSeen ?? [];
   return (
@@ -211,5 +262,9 @@ const styles = StyleSheet.create({
   silhouette: { tintColor: "#000", opacity: 0.55 },
   enemyName: { color: c.text, fontSize: 10, fontWeight: "700", textAlign: "center" },
   unknownText: { color: c.faint },
-  hint: { color: c.faint, fontSize: 11 }
+  hint: { color: c.faint, fontSize: 11 },
+  zoneRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  zoneThumb: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: "rgba(0,0,0,0.25)", padding: 3 },
+  zoneInfo: { flex: 1 },
+  zoneName: { color: c.text, fontSize: 13, fontWeight: "800" }
 });

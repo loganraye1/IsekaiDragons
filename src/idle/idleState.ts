@@ -18,6 +18,7 @@ import {
   type GearStat
 } from "./idleConfig";
 import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGear";
+import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import { attackDealt, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
@@ -56,6 +57,8 @@ export type IdleStats = {
   gearForged: number;
   bestRarity: number; // best gear rarity ever forged (-1: none)
   oreEarned: number;
+  zonesSeen: string[]; // "floor:zone" fought in, for the codex
+  guardiansBeaten: string[]; // "floor:zone" guardians beaten (first clears paid)
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -88,7 +91,9 @@ export function createStats(now = Date.now()): IdleStats {
     dailiesClaimed: 0,
     gearForged: 0,
     bestRarity: -1,
-    oreEarned: 0
+    oreEarned: 0,
+    zonesSeen: [],
+    guardiansBeaten: []
   };
 }
 
@@ -257,15 +262,19 @@ export function loadout(state: IdleState): Loadout {
   const { armoredClaw, swiftBite } = IDLE_CONFIG.elites;
   // Gear: boss damage on the stage's last wave (the boss's), dodge lowers bites, lifesteal heals.
   const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + gearStat(state, "bossDamage") : 1;
+  // One big enemy: a Giant has the whole wave's HP and bite; a Zone Guardian its own multiples.
+  const { waveSize } = IDLE_CONFIG.combat;
+  const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : 1;
+  const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : 1;
   return {
     claw: clawDamage(state) * (trait === "armored" ? armoredClaw : 1) * boss,
     tail: tailDamage(state) * boss,
     breath: breathDamage(state) * boss,
     assist: assistDamage(state),
-    hp: enemyHp(state.stage, state.depth),
+    hp: enemyHp(state.stage, state.depth) * big,
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
-    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * (1 - gearStat(state, "dodge")),
+    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - gearStat(state, "dodge")),
     shielded: trait === "shielded",
     lifesteal: gearStat(state, "lifesteal")
   };
@@ -275,17 +284,31 @@ export function loadout(state: IdleState): Loadout {
 
 /** The elite trait of a stage (every elites.every stages), or null. */
 export function eliteTrait(stage: number, depth = 0): EliteTrait | null {
-  const { every, order } = IDLE_CONFIG.elites;
-  if (stage <= 0 || stage % every !== 0) return null;
-  return order[(stage / every - 1 + depth) % order.length];
+  const { every, order, fromZone } = IDLE_CONFIG.elites;
+  // A zone's guardian stage has its guardian instead.
+  if (stage <= 0 || stage % every !== 0 || isGuardianStage(stage)) return null;
+  const zone = zoneOf(stage);
+  const pool = order.filter((t) => zone >= (fromZone[t] ?? 0));
+  // Count only the elite stages that aren't guardian stages, so every trait gets its turn.
+  // (Elite and guardian stages meet every lcm(every, zones.every) stages.)
+  const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+  const meet = (every * IDLE_CONFIG.zones.every) / gcd(every, IDLE_CONFIG.zones.every) / every;
+  const n = stage / every;
+  const k = n - 1 - Math.floor(n / meet);
+  return pool[(k + depth) % pool.length];
 }
 
-/** Wave sizes of a stage: two waves of waveSize; a Swarm elite's last wave is bigger. */
+/**
+ * Wave sizes of a stage: two waves of waveSize. A Swarm elite's last wave is
+ * bigger; a Giant elite's and a Zone Guardian's last wave is one enemy.
+ */
 export function stageWaves(stage: number, depth = 0): number[] {
   const { waveSize } = IDLE_CONFIG.combat;
   const perStage = Math.round(IDLE_CONFIG.enemy.killsPerStage / waveSize);
   const sizes = new Array<number>(perStage).fill(waveSize);
-  if (eliteTrait(stage, depth) === "swarm") sizes[perStage - 1] = IDLE_CONFIG.elites.swarmSize;
+  const trait = eliteTrait(stage, depth);
+  if (trait === "swarm") sizes[perStage - 1] = IDLE_CONFIG.elites.swarmSize;
+  if (trait === "giant" || isGuardianStage(stage)) sizes[perStage - 1] = 1;
   return sizes;
 }
 
@@ -294,7 +317,7 @@ export function stageKills(stage: number, depth = 0) {
   return stageWaves(stage, depth).reduce((a, b) => a + b, 0);
 }
 
-export type WaveInfo = { index: number; start: number; size: number; trait: EliteTrait | null };
+export type WaveInfo = { index: number; start: number; size: number; trait: EliteTrait | null; guardian: boolean };
 
 /** The wave holding kill slot `killsInStage` of a stage: its index, first slot, size and trait (last wave only). */
 export function waveAt(stage: number, depth: number, killsInStage: number): WaveInfo {
@@ -302,11 +325,12 @@ export function waveAt(stage: number, depth: number, killsInStage: number): Wave
   let start = 0;
   for (let i = 0; i < sizes.length; i += 1) {
     if (killsInStage < start + sizes[i] || i === sizes.length - 1) {
-      return { index: i, start, size: sizes[i], trait: i === sizes.length - 1 ? eliteTrait(stage, depth) : null };
+      const last = i === sizes.length - 1;
+      return { index: i, start, size: sizes[i], trait: last ? eliteTrait(stage, depth) : null, guardian: last && isGuardianStage(stage) };
     }
     start += sizes[i];
   }
-  return { index: 0, start: 0, size: sizes[0], trait: null };
+  return { index: 0, start: 0, size: sizes[0], trait: null, guardian: false };
 }
 
 export function currentWave(state: IdleState): WaveInfo {
@@ -444,7 +468,12 @@ export function waveFront(state: IdleState) {
 
 /** HP left on enemy i of the current wave (default: the front one). */
 export function currentEnemyHp(state: IdleState, i = waveFront(state)) {
-  return Math.max(0, enemyHp(state.stage, state.depth) - (state.waveDamage?.[i] ?? 0));
+  return Math.max(0, waveEnemyHp(state) - (state.waveDamage?.[i] ?? 0));
+}
+
+/** Full HP of each enemy in the current wave (a Giant or Zone Guardian has more). */
+export function waveEnemyHp(state: IdleState) {
+  return loadout(state).hp;
 }
 
 // ---------- Kills ----------
@@ -457,7 +486,12 @@ function applyKills(state: IdleState, n: number): IdleState {
   const total = stageKills(state.stage, state.depth);
   const stageEnd = state.killsInStage + n >= total;
   const eliteDone = wave.trait !== null && state.killsInStage + n >= wave.start + wave.size;
-  const elite = wave.trait !== null ? IDLE_CONFIG.elites.goldMultiplier : 1;
+  // Elite kills pay goldMultiplier x (a Giant, the whole wave's worth); a guardian guardianGold x.
+  const elite = wave.guardian
+    ? IDLE_CONFIG.zones.guardianGold
+    : wave.trait !== null
+      ? IDLE_CONFIG.elites.goldMultiplier * (wave.trait === "giant" ? IDLE_CONFIG.combat.waveSize : 1)
+      : 1;
   const reward = killReward(state) * (n * elite + (stageEnd ? statBonus(state, "bossGold") : 0));
   let stage = state.stage;
   let killsInStage = state.killsInStage + n;
@@ -473,8 +507,12 @@ function applyKills(state: IdleState, n: number): IdleState {
   const st = state.stats;
   const oreCfg = IDLE_CONFIG.gear.ore;
   // Elites pay Ore when pushing on, not when farming one after a knock-back.
-  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0);
-  const forge = state.forge ?? createForge();
+  const zKey = zoneKey(currentFloor(state.tier, state.depth), zoneOf(state.stage));
+  const guardianFirst = wave.guardian && stageEnd && !(st.guardiansBeaten ?? []).includes(zKey);
+  const gReward = guardianFirst ? guardianReward(zoneOf(state.stage)) : { ore: 0, shards: 0 };
+  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore;
+  const forge0 = state.forge ?? createForge();
+  const forge = gReward.shards > 0 ? { ...forge0, shards: forge0.shards + gReward.shards } : forge0;
   return {
     ...state,
     gold: state.gold + reward,
@@ -491,6 +529,8 @@ function applyKills(state: IdleState, n: number): IdleState {
       elitesBeaten: (st.elitesBeaten ?? 0) + (eliteDone ? 1 : 0),
       oreEarned: (st.oreEarned ?? 0) + ore,
       floorsSeen: withItem(st.floorsSeen, floorKey(state)),
+      zonesSeen: withItem(st.zonesSeen, zKey),
+      guardiansBeaten: guardianFirst ? [...(st.guardiansBeaten ?? []), zKey] : st.guardiansBeaten ?? [],
       elitesSeen: eliteDone && wave.trait ? withItem(st.elitesSeen, wave.trait) : st.elitesSeen ?? [],
       bestStage: Math.max(st.bestStage, stage),
       bestAncientStage: state.tier >= MAX_TIER ? Math.max(st.bestAncientStage, stage) : st.bestAncientStage

@@ -156,6 +156,9 @@ export function parseSave(raw: unknown): IdleState | null {
       const floorHere = floorKey(loaded);
       loaded.stats.floorsSeen = loaded.phase === "fight" && !floors.includes(floorHere) ? [...floors, floorHere] : floors;
       const traits: string[] = IDLE_CONFIG.elites.order;
+      const keys = (v: unknown) => (Array.isArray(v) ? v.filter((k): k is string => typeof k === "string" && /^[a-z]+:\d+$/.test(k)) : []);
+      loaded.stats.zonesSeen = keys(loaded.stats.zonesSeen);
+      loaded.stats.guardiansBeaten = keys(loaded.stats.guardiansBeaten);
       loaded.stats.elitesSeen = Array.isArray(loaded.stats.elitesSeen) ? loaded.stats.elitesSeen.filter((t) => traits.includes(t)) : [];
     }
     const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);

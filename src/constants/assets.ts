@@ -8,7 +8,8 @@ export type EnemyImageKey =
   | "crag-tortoise" | "quartz-stag" | "granite-brute"
   | "cinder-hound" | "ashwing-phoenix" | "magma-colossus"
   | "void-wretch" | "gloom-hound" | "wraith-knight" | "shadow-demon-lord"
-  | "shade-wisp" | "creeping-shade" | "hollow-shade";
+  | "shade-wisp" | "creeping-shade" | "hollow-shade"
+  | "bouncy-slime" | "briar-boar" | "rift-chimera" | "ruin-knight" | "sky-manta" | "willow-wisp";
 
 export const eggImages: Record<DragonElement, ImageSourcePropType> = {
   fire: require("../../assets/dragons/fire/egg.png"),
@@ -173,4 +174,10 @@ export const enemyImages: Record<EnemyImageKey, ImageSourcePropType> = {
   "shade-wisp":          require("../../assets/enemies/shade-wisp-cutout-fast.png"),
   "creeping-shade":      require("../../assets/enemies/creeping-shade-cutout-fast.png"),
   "hollow-shade":        require("../../assets/enemies/hollow-shade-cutout-fast.png"),
+  "bouncy-slime":        require("../../assets/enemies/bouncy-slime-cutout.png"),
+  "briar-boar":          require("../../assets/enemies/briar-boar-cutout.png"),
+  "rift-chimera":        require("../../assets/enemies/rift-chimera-cutout.png"),
+  "ruin-knight":         require("../../assets/enemies/ruin-knight-cutout.png"),
+  "sky-manta":           require("../../assets/enemies/sky-manta-cutout.png"),
+  "willow-wisp":         require("../../assets/enemies/willow-wisp-cutout.png"),
 };

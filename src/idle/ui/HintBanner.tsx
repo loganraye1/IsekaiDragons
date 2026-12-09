@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstGuardian":
+      return {
+        title: "Zone Guardian",
+        body: "Every 25 stages is a new zone, and its last stage ends with one huge Zone Guardian. Beat it the first time for a burst of Ore and Shards, then on into the next zone.",
+        icon: "skull"
+      };
     case "firstForge":
       return {
         title: "The Forge is ready",
@@ -105,7 +111,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "firstElite":
       return {
         title: "Elite wave ahead",
-        body: "Every 10th stage ends with an elite wave with a trait: Swarm (more enemies), Armored (Claws do half), Swift (bites harder) or Shielded (Breath or Tail Swipe breaks it). Elites pay 5x gold.",
+        body: "Every 10th stage ends with an elite wave with a trait: Swarm (more enemies), Armored (Claws do half), Swift (bites harder) or Shielded (Breath or Tail Swipe breaks it). Deeper zones add Giant (one huge enemy). Elites pay 5x gold.",
         icon: "skull"
       };
     case "firstDefeat":

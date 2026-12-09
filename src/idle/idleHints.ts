@@ -6,6 +6,7 @@
 import { MAX_TIER } from "./idleConfig";
 import { claimableBounties } from "./idleBounties";
 import { IDLE_CONFIG as CFG } from "./idleConfig";
+import { isGuardianStage } from "./idleZones";
 import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eliteTrait, type IdleState } from "./idleState";
 
 export type HintId =
@@ -28,7 +29,8 @@ export type HintId =
   | "firstHoard"
   | "firstDefeat"
   | "firstElite"
-  | "firstForge";
+  | "firstForge"
+  | "firstGuardian";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
 export type HintTab = "dragon" | "companions" | "gear" | "relics" | "stats" | null;
@@ -48,6 +50,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
+  { id: "firstGuardian", tab: null, when: (s) => s.phase === "fight" && isGuardianStage(s.stage) },
   { id: "firstForge", tab: "gear", when: (s) => s.phase === "fight" && (s.forge?.ore ?? 0) >= CFG.gear.forge.oreCost && (s.stats.gearForged ?? 0) === 0 },
   { id: "firstElite", tab: null, when: (s) => s.phase === "fight" && eliteTrait(s.stage, s.depth) !== null },
   { id: "firstDefeat", tab: "dragon", when: (s) => (s.stats.defeats ?? 0) > 0 },

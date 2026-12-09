@@ -27,6 +27,7 @@ import {
   companionGrowth,
   companionLevel,
   currentEnemyHp,
+  waveEnemyHp,
   currentFloor,
   critMultiplier,
   currentWave,
@@ -48,7 +49,8 @@ import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
-import { dragonBreathArt, dragonLook, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
+import { dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
+import { guardianReward, zoneKey, zoneName, zoneOf, zoneStages } from "./idleZones";
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
 const MAX_DAMAGE_FLOATS = 5;
@@ -58,7 +60,8 @@ export const ELITE_LOOK: Record<EliteTrait, { name: string; note: string; color:
   swarm: { name: "Swarm", note: `${IDLE_CONFIG.elites.swarmSize} enemies`, color: "#9bd46a" },
   armored: { name: "Armored", note: "Claws do half damage", color: "#c9d2e0" },
   swift: { name: "Swift", note: "bites twice as hard", color: "#ff8f6b" },
-  shielded: { name: "Shielded", note: "Breath or Tail Swipe breaks the shield", color: "#6fd3ff" }
+  shielded: { name: "Shielded", note: "Breath or Tail Swipe breaks the shield", color: "#6fd3ff" },
+  giant: { name: "Giant", note: "one huge enemy, the whole wave's HP", color: "#e0a060" }
 };
 
 const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
@@ -107,7 +110,7 @@ export default function IdleBattleView({
   const waveStart = wave.start; // index in the stage of this wave's first enemy
   const lastKill = stageKills(state.stage, state.depth) - 1;
   const shielded = shieldUp(state);
-  const maxHp = enemyHp(state.stage, state.depth);
+  const maxHp = waveEnemyHp(state);
   const laneLeft = sideMargin + dragonSize * 0.78;
   const laneRight = width - sideMargin;
   const slots: Slot[] = [];
@@ -116,9 +119,11 @@ export default function IdleBattleView({
     const enemyLook = enemyFor(floor, state.stage, waveStart + i, state.tier, waveStart + i === lastKill);
     // Floor 1 critters are drawn small (the boss a bit bigger) so they read as weak;
     // enemies further back are drawn a little smaller, for depth.
-    const scale0 = enemyLook.cute ? (enemyLook.stageEnd ? 0.6 : 0.44) : enemyLook.stageEnd ? 0.8 : 0.6;
+    // A Giant or Zone Guardian is one big enemy, drawn big.
+    const big = wave.guardian ? 1.25 : wave.trait === "giant" ? 1.1 : 1;
+    const scale0 = (enemyLook.cute ? (enemyLook.stageEnd ? 0.6 : 0.44) : enemyLook.stageEnd ? 0.8 : 0.6) * big;
     const size = baseSize * scale0 * (1 - rank * 0.06);
-    const spacing = Math.max(22, (laneRight - laneLeft - baseSize * 0.5) / (waveSize - 1));
+    const spacing = waveSize > 1 ? Math.max(22, (laneRight - laneLeft - baseSize * 0.5) / (waveSize - 1)) : 0;
     const x = Math.min(laneRight - size, laneLeft + rank * spacing);
     slots.push({
       key: `${state.depth}:${state.tier}:${state.stage}:${waveStart + i}`,
@@ -133,6 +138,8 @@ export default function IdleBattleView({
     });
   }
   const frontSlot = slots[0];
+  const zoneBg = zoneBackground(floor, state.stage);
+  const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage)));
 
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
   const [goldText, setGoldText] = useState("");
@@ -150,7 +157,8 @@ export default function IdleBattleView({
   const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
   const hurt = useRef(new Animated.Value(0)).current; // the dragon took a big hit
   const knocked = useRef(new Animated.Value(0)).current; // knocked back a stage
-  const [knockText, setKnockText] = useState("");
+  // Banner over the fight: knocked back, or a new zone reached.
+  const [banner, setBanner] = useState<{ title: string; text: string; zone: boolean }>({ title: "", text: "", zone: false });
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
@@ -209,10 +217,16 @@ export default function IdleBattleView({
       }
       if (killId !== p.killId && lastKills) {
         if (lastKills.defeats > 0) {
-          setKnockText(`Farming stage ${state.stage} for now`);
+          setBanner({ title: "Knocked back!", text: `Farming stage ${state.stage} for now`, zone: false });
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }).start();
           setGhosts([]);
+        } else if (state.tier === p.tier && zoneOf(state.stage) > zoneOf(p.stage)) {
+          // A new zone: its name, and where its guardian waits.
+          const z = zoneOf(state.stage);
+          setBanner({ title: zoneName(floor, z), text: `Zone ${z + 1} · Guardian at stage ${zoneStages(z).guardian}`, zone: true });
+          knocked.setValue(0);
+          Animated.timing(knocked, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }).start();
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           playAttack(lastKills.lastAttack);
@@ -289,8 +303,8 @@ export default function IdleBattleView({
 
   return (
     <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
-      <ImageBackground source={floorBackground(floor)} resizeMode="cover" style={StyleSheet.absoluteFill}>
-        <View style={styles.shade} />
+      <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill}>
+        <View style={[styles.shade, zoneBg.shade > 0 && { backgroundColor: `rgba(4,3,10,${0.18 + zoneBg.shade})` }]} />
       </ImageBackground>
 
       {/* Top: floor badges in the corners, front enemy name + HP + kill row in the middle */}
@@ -333,10 +347,17 @@ export default function IdleBattleView({
         <KillRow state={state} />
         <Text style={styles.stageText}>
           Stage {state.stage}
+          <Text style={styles.zoneText}>{`  ·  ${zoneName(floor, zoneOf(state.stage))}`}</Text>
           {state.depth > 0 ? `  ·  Depth ${state.depth}` : ""}
           {/* Knocked back: repeating this stage until the next one is survivable. */}
           {state.retreated ? <Text style={styles.farmingText}>{"  ·  Farming"}</Text> : null}
         </Text>
+        {wave.guardian ? (
+          <Text style={[styles.eliteText, { color: "#ffd25e" }]}>
+            Zone Guardian
+            {guardianBeaten ? " · beaten before" : ` · first clear: +${guardianReward(zoneOf(state.stage)).ore} Ore, +${guardianReward(zoneOf(state.stage)).shards} Shards`}
+          </Text>
+        ) : null}
         {wave.trait ? (
           <Text style={[styles.eliteText, { color: ELITE_LOOK[wave.trait].color }]}>
             Elite: {ELITE_LOOK[wave.trait].name} · {ELITE_LOOK[wave.trait].note}
@@ -471,9 +492,9 @@ export default function IdleBattleView({
       ) : null}
 
       {/* Knocked back a stage */}
-      <Animated.View pointerEvents="none" style={[styles.knock, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
-        <Text style={styles.knockTitle}>Knocked back!</Text>
-        <Text style={styles.knockText}>{knockText}</Text>
+      <Animated.View pointerEvents="none" style={[styles.knock, banner.zone && styles.zoneBanner, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
+        <Text style={[styles.knockTitle, banner.zone && styles.zoneTitle]}>{banner.title}</Text>
+        <Text style={styles.knockText}>{banner.text}</Text>
       </Animated.View>
 
       {/* Evolve flash */}
@@ -760,6 +781,9 @@ const styles = StyleSheet.create({
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
   critText: { fontSize: 24 },
+  zoneText: { color: "#d8c9a0" },
+  zoneTitle: { color: "#ffd98a" },
+  zoneBanner: { backgroundColor: "rgba(20,14,4,0.85)", borderColor: "#ffd25e" },
   eliteText: { fontSize: 10, fontWeight: "800", marginTop: 1, ...shadow },
   eliteRing: { position: "absolute", bottom: "2%", alignSelf: "center", borderWidth: 2, opacity: 0.9 },
   shield: { position: "absolute", alignSelf: "center", top: "5%", borderWidth: 2, borderColor: "rgba(111,211,255,0.9)", backgroundColor: "rgba(111,211,255,0.18)" },
