@@ -72,7 +72,7 @@ export default function IdleBattleView({
 
   // The enemy on screen lags the state by one death animation, so the
   // dying sprite isn't swapped for the next one mid-fall.
-  const [shownEnemy, setShownEnemy] = useState<IdleEnemyLook>(() => enemyFor(floor, state.stage, state.killsInStage));
+  const [shownEnemy, setShownEnemy] = useState<IdleEnemyLook>(() => enemyFor(floor, state.stage, state.killsInStage, state.tier));
   const [dying, setDying] = useState(false);
   const [goldText, setGoldText] = useState("");
   const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
@@ -145,7 +145,7 @@ export default function IdleBattleView({
       enemyLife.setValue(1);
       setDying(false);
       setDamageFloats([]);
-      setShownEnemy(enemyFor(currentFloor(state.tier, state.depth), state.stage, state.killsInStage));
+      setShownEnemy(enemyFor(currentFloor(state.tier, state.depth), state.stage, state.killsInStage, state.tier));
     } else if (killId !== p.killId && lastKills) {
       playSwing();
       // A stage-end enemy fell (the stage moved on): coin chime. Otherwise a soft thump.
@@ -158,7 +158,7 @@ export default function IdleBattleView({
       Animated.timing(enemyLife, { toValue: 0, duration: deathMs, delay: swingMs * 0.3, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
         if (!finished) return;
         const now = latest.current;
-        setShownEnemy(enemyFor(currentFloor(now.tier, now.depth), now.stage, now.killsInStage));
+        setShownEnemy(enemyFor(currentFloor(now.tier, now.depth), now.stage, now.killsInStage, now.tier));
         setDying(false);
         Animated.timing(enemyLife, { toValue: 1, duration: walkInMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       });
@@ -166,7 +166,7 @@ export default function IdleBattleView({
       // Moved on without a live kill (offline catch-up on return): just show the right enemy.
       enemyLife.setValue(1);
       setDying(false);
-      setShownEnemy(enemyFor(floor, state.stage, state.killsInStage));
+      setShownEnemy(enemyFor(floor, state.stage, state.killsInStage, state.tier));
     } else if (state.enemyDamageTaken > p.damage) {
       playSwing();
     }
@@ -192,7 +192,9 @@ export default function IdleBattleView({
   }, [idleBob]);
 
   // ---- Layout ----
-  const enemySize = dragonSize * (shownEnemy.stageEnd ? 1.05 : 0.88) / art.scale;
+  // Floor 1 critters are drawn small (the boss a bit bigger) so they read as weak.
+  const enemyScale0 = shownEnemy.cute ? (shownEnemy.stageEnd ? 0.82 : 0.6) : shownEnemy.stageEnd ? 1.05 : 0.88;
+  const enemySize = (dragonSize * enemyScale0) / art.scale;
   const sideMargin = width * 0.03;
   const gapLeft = sideMargin + dragonSize * 0.7;
   const gapWidth = Math.max(40, width - sideMargin - enemySize * 0.55 - gapLeft);

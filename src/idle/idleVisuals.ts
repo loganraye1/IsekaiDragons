@@ -60,13 +60,13 @@ const FLOOR_STAGE_END_ENEMY: Record<VaultFloor, EnemyImageKey> = {
   dark: "shadow-demon-lord"
 };
 
-export type IdleEnemyLook = { key: EnemyImageKey; name: string; image: ImageSourcePropType; stageEnd: boolean };
+export type IdleEnemyLook = { key: string; name: string; image: ImageSourcePropType; stageEnd: boolean; cute: boolean };
 
 const hasImage = (id: string): id is EnemyImageKey => id in enemyImages;
 
 function look(key: EnemyImageKey, stageEnd: boolean): IdleEnemyLook {
   const name = encounters.find((e) => e.id === key)?.name ?? key;
-  return { key, name, image: enemyImages[key], stageEnd };
+  return { key, name, image: enemyImages[key], stageEnd, cute: false };
 }
 
 // Regular enemy pool per floor, from the existing encounter definitions.
@@ -81,9 +81,48 @@ const FLOOR_POOL: Record<VaultFloor, EnemyImageKey[]> = (() => {
   return pools;
 })();
 
+// Floor 1 of every life (the Hatchling run) is the shallow end of the Vault:
+// small, cute critters instead of the fierce painted monsters. Each element
+// has critters and a stage-end boss. The art is in assets/enemies/cute/; the
+// slime stand-ins come from scripts/gen-cute-placeholders.js.
+type CuteEnemy = { key: string; name: string; image: ImageSourcePropType };
+export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: CuteEnemy }> = {
+  light: {
+    critters: [{ key: "cute-light-critter", name: "Glow Slime", image: require("../../assets/enemies/cute/light-critter.png") }],
+    boss: { key: "cute-light-boss", name: "Big Glow Slime", image: require("../../assets/enemies/cute/light-boss.png") }
+  },
+  water: {
+    critters: [{ key: "cute-water-critter", name: "Drip Slime", image: require("../../assets/enemies/cute/water-critter.png") }],
+    boss: { key: "cute-water-boss", name: "Big Drip Slime", image: require("../../assets/enemies/cute/water-boss.png") }
+  },
+  earth: {
+    critters: [{ key: "cute-earth-critter", name: "Moss Slime", image: require("../../assets/enemies/cute/earth-critter.png") }],
+    boss: { key: "cute-earth-boss", name: "Big Moss Slime", image: require("../../assets/enemies/cute/earth-boss.png") }
+  },
+  fire: {
+    critters: [{ key: "cute-fire-critter", name: "Ember Slime", image: require("../../assets/enemies/cute/fire-critter.png") }],
+    boss: { key: "cute-fire-boss", name: "Big Ember Slime", image: require("../../assets/enemies/cute/fire-boss.png") }
+  },
+  dark: {
+    critters: [{ key: "cute-dark-critter", name: "Gloom Slime", image: require("../../assets/enemies/cute/dark-critter.png") }],
+    boss: { key: "cute-dark-boss", name: "Big Gloom Slime", image: require("../../assets/enemies/cute/dark-boss.png") }
+  }
+};
+
+/** True on the floors that use the cute critters (Floor 1, the Hatchling run, of every life). */
+export function cuteFloor(tier: number) {
+  return tier === 0;
+}
+
 /** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
-export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number): IdleEnemyLook {
-  if (killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1) {
+export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1): IdleEnemyLook {
+  const stageEnd = killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
+  if (cuteFloor(tier)) {
+    const cute = CUTE_ENEMIES[floor];
+    const pick = stageEnd ? cute.boss : cute.critters[(stage * 7 + killsInStage) % cute.critters.length];
+    return { ...pick, stageEnd, cute: true };
+  }
+  if (stageEnd) {
     return look(FLOOR_STAGE_END_ENEMY[floor], true);
   }
   const pool = FLOOR_POOL[floor];
