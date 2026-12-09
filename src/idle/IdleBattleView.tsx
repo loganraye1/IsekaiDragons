@@ -14,10 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
 import { uiTheme } from "../constants/theme";
-import { IDLE_CONFIG, MAX_TIER, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 import {
   abilityActive,
+  assistDamage,
   attacksPerSecond,
   breathDamage,
   clawDamage,
@@ -26,6 +27,10 @@ import {
   companionLevel,
   currentEnemyHp,
   currentFloor,
+  currentWave,
+  shieldUp,
+  stageKills,
+  stageWaves,
   damagePerHit,
   dragonHp,
   dragonMaxHp,
@@ -45,13 +50,20 @@ import { dragonBreathArt, dragonLook, dragonElement, enemyFor, floorBackground, 
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
 const MAX_DAMAGE_FLOATS = 5;
-const WAVE = IDLE_CONFIG.combat.waveSize;
+
+/** How each elite trait looks and reads in the battle HUD. */
+export const ELITE_LOOK: Record<EliteTrait, { name: string; note: string; color: string }> = {
+  swarm: { name: "Swarm", note: `${IDLE_CONFIG.elites.swarmSize} enemies`, color: "#9bd46a" },
+  armored: { name: "Armored", note: "Claws do half damage", color: "#c9d2e0" },
+  swift: { name: "Swift", note: "bites twice as hard", color: "#ff8f6b" },
+  shielded: { name: "Shielded", note: "Breath or Tail Swipe breaks the shield", color: "#6fd3ff" }
+};
 
 const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
 
 type DamageFloat = { id: number; text: string; x: number; kind: AttackKind };
 type Ghost = { key: string; look: IdleEnemyLook; x: number; bottom: number; size: number };
-type Slot = { key: string; i: number; rank: number; look: IdleEnemyLook; x: number; bottom: number; size: number; hpRatio: number };
+type Slot = { key: string; i: number; rank: number; look: IdleEnemyLook; x: number; bottom: number; size: number; hpRatio: number; elite: EliteTrait | null };
 
 export default function IdleBattleView({
   state,
@@ -88,19 +100,23 @@ export default function IdleBattleView({
 
   // ---- The wave: alive enemies, front (rank 0) nearest the dragon ----
   const front = waveFront(state);
-  const waveStart = state.killsInStage - front; // index in the stage of this wave's first enemy
+  const wave = currentWave(state);
+  const waveSize = wave.size;
+  const waveStart = wave.start; // index in the stage of this wave's first enemy
+  const lastKill = stageKills(state.stage, state.depth) - 1;
+  const shielded = shieldUp(state);
   const maxHp = enemyHp(state.stage, state.depth);
   const laneLeft = sideMargin + dragonSize * 0.78;
   const laneRight = width - sideMargin;
   const slots: Slot[] = [];
-  for (let i = front; i < WAVE; i += 1) {
+  for (let i = front; i < waveSize; i += 1) {
     const rank = i - front;
-    const enemyLook = enemyFor(floor, state.stage, waveStart + i, state.tier);
+    const enemyLook = enemyFor(floor, state.stage, waveStart + i, state.tier, waveStart + i === lastKill);
     // Floor 1 critters are drawn small (the boss a bit bigger) so they read as weak;
     // enemies further back are drawn a little smaller, for depth.
     const scale0 = enemyLook.cute ? (enemyLook.stageEnd ? 0.6 : 0.44) : enemyLook.stageEnd ? 0.8 : 0.6;
     const size = baseSize * scale0 * (1 - rank * 0.06);
-    const spacing = Math.max(22, (laneRight - laneLeft - baseSize * 0.5) / (WAVE - 1));
+    const spacing = Math.max(22, (laneRight - laneLeft - baseSize * 0.5) / (waveSize - 1));
     const x = Math.min(laneRight - size, laneLeft + rank * spacing);
     slots.push({
       key: `${state.depth}:${state.tier}:${state.stage}:${waveStart + i}`,
@@ -110,7 +126,8 @@ export default function IdleBattleView({
       x,
       bottom: groundHeight + rank * 9,
       size,
-      hpRatio: Math.max(0, Math.min(1, currentEnemyHp(state, i) / maxHp))
+      hpRatio: Math.max(0, Math.min(1, currentEnemyHp(state, i) / maxHp)),
+      elite: wave.trait
     });
   }
   const frontSlot = slots[0];
@@ -157,7 +174,7 @@ export default function IdleBattleView({
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? swingMs * 1.2 : swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     if (kind === "breath") addDamageFloat(formatNumber(abilityActive(s, "inferno") ? Math.max(breathDamage(s), clawDamage(s)) : breathDamage(s)), kind);
     else if (kind === "tail") addDamageFloat(`${formatNumber(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind);
-    else addDamageFloat(formatNumber(damagePerHit(s)), kind);
+    else addDamageFloat(shieldUp(s) ? "Blocked" : formatNumber(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind);
   }
 
   // ---- React to attacks, kills and Evolve ----
@@ -180,7 +197,7 @@ export default function IdleBattleView({
       // Enemies that were on screen and aren't any more fell: leave a ghost to play the fall.
       const fallen = p.slots.filter((s) => !aliveKeys.has(s.key));
       if (fallen.length > 0) {
-        setGhosts((list) => [...list, ...fallen.slice(0, WAVE).map((s) => ({ key: `${s.key}:${killId}`, look: s.look, x: s.x, bottom: s.bottom, size: s.size }))].slice(-8));
+        setGhosts((list) => [...list, ...fallen.slice(0, 8).map((s) => ({ key: `${s.key}:${killId}`, look: s.look, x: s.x, bottom: s.bottom, size: s.size }))].slice(-8));
       }
       if (killId !== p.killId && lastKills) {
         if (lastKills.defeats > 0) {
@@ -312,6 +329,12 @@ export default function IdleBattleView({
           {/* Knocked back: repeating this stage until the next one is survivable. */}
           {state.retreated ? <Text style={styles.farmingText}>{"  ·  Farming"}</Text> : null}
         </Text>
+        {wave.trait ? (
+          <Text style={[styles.eliteText, { color: ELITE_LOOK[wave.trait].color }]}>
+            Elite: {ELITE_LOOK[wave.trait].name} · {ELITE_LOOK[wave.trait].note}
+            {wave.trait === "shielded" && !shielded ? " (broken)" : ""}
+          </Text>
+        ) : null}
       </View>
 
       {/* The wave, back enemies first so the front one draws on top */}
@@ -324,6 +347,7 @@ export default function IdleBattleView({
           moveMs={clampMs(attackIntervalMs * 0.9, 220, 520)}
           hit={hit && (hit.kind === "breath" || (hit.kind === "tail" && s.rank < IDLE_CONFIG.combat.tailTargets) || s.rank === 0) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
+          shield={shielded}
         />
       ))}
       {ghosts.map((g) => (
@@ -465,7 +489,8 @@ function WaveEnemy({
   enterDelay,
   moveMs,
   hit,
-  hitKind
+  hitKind,
+  shield
 }: {
   slot: Slot;
   enterFrom: number;
@@ -473,6 +498,7 @@ function WaveEnemy({
   moveMs: number;
   hit: number;
   hitKind: AttackKind;
+  shield: boolean;
 }) {
   const x = useRef(new Animated.Value(enterFrom)).current;
   const flinch = useRef(new Animated.Value(0)).current;
@@ -525,7 +551,14 @@ function WaveEnemy({
         { transform: [{ translateX: x }, { translateX: recoil }, { translateY: hopY }, { rotate: tilt }] }
       ]}
     >
+      {/* Elite: a ring in the trait's color under the enemy; Shielded adds a bubble until broken */}
+      {slot.elite ? (
+        <View style={[styles.eliteRing, { width: slot.size * 0.8, height: slot.size * 0.2, borderRadius: slot.size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
+      ) : null}
       <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />
+      {slot.elite === "shielded" && shield ? (
+        <View style={[styles.shield, { width: slot.size * 0.9, height: slot.size * 0.9, borderRadius: slot.size * 0.45 }]} />
+      ) : null}
       {shownKind === "breath" ? (
         <Animated.View
           style={[styles.impact, styles.burn, { width: slot.size * 0.9, height: slot.size * 0.8, borderRadius: slot.size * 0.4 }, { opacity: glow }]}
@@ -594,7 +627,11 @@ function FloatingNumber({ text, color, style, onDone }: { text: string; color: s
 }
 
 function KillRow({ state }: { state: IdleState }) {
-  const total = IDLE_CONFIG.enemy.killsPerStage;
+  const sizes = stageWaves(state.stage, state.depth);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  const starts = sizes.map((_, w) => sizes.slice(0, w).reduce((a, b) => a + b, 0));
+  const eliteStart = currentWave({ ...state, killsInStage: total - 1 }).trait ? starts[starts.length - 1] : Infinity;
+  const eliteColor = eliteStart < Infinity ? ELITE_LOOK[currentWave({ ...state, killsInStage: total - 1 }).trait as EliteTrait].color : undefined;
   return (
     <View style={styles.killRow}>
       {Array.from({ length: total }, (_, i) => {
@@ -610,8 +647,11 @@ function KillRow({ state }: { state: IdleState }) {
               current && styles.killDotCurrent,
               isLast && styles.killDotBoss,
               isLast && current && styles.killDotBossCurrent,
+              // Elite wave: outlined in its trait's color.
+              i >= eliteStart && !isLast && { borderColor: eliteColor },
               // A small gap between the waves.
-              i === WAVE && styles.killDotWaveGap
+              i > 0 && starts.includes(i) && styles.killDotWaveGap,
+              total > 10 && styles.killDotSmall
             ]}
           >
             {isLast ? <GameIcon name="skull" size={15} /> : null}
@@ -674,6 +714,7 @@ const styles = StyleSheet.create({
   killDotBoss: { width: 22, height: 22, borderRadius: 11, borderColor: "#ff5f7a", backgroundColor: "rgba(60,0,10,0.7)" },
   killDotBossCurrent: { borderColor: "#ffb3c0", backgroundColor: "rgba(255,95,122,0.55)" },
   killDotWaveGap: { marginLeft: 8 },
+  killDotSmall: { width: 12, height: 12, borderRadius: 6 },
   enemyNameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   badgeKickerRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   stageText: { color: c.muted, fontSize: 11, fontWeight: "700", ...shadow },
@@ -710,6 +751,9 @@ const styles = StyleSheet.create({
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
+  eliteText: { fontSize: 10, fontWeight: "800", marginTop: 1, ...shadow },
+  eliteRing: { position: "absolute", bottom: "2%", alignSelf: "center", borderWidth: 2, opacity: 0.9 },
+  shield: { position: "absolute", alignSelf: "center", top: "5%", borderWidth: 2, borderColor: "rgba(111,211,255,0.9)", backgroundColor: "rgba(111,211,255,0.18)" },
   dragonHp: { position: "absolute", bottom: 24, left: 10, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
   dragonHpTrack: { width: 84, height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
   dragonHpFill: { height: "100%" },

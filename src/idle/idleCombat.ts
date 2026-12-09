@@ -18,6 +18,7 @@ export type Loadout = {
   interval: number; // seconds between attacks
   inferno?: boolean; // Inferno ability: every attack is a Breath, at least as strong as a Claw
   bite?: number; // damage per second each standing enemy deals to the dragon (0/absent: none)
+  shielded?: boolean; // Shielded elite: Claws and companions do nothing until the first Breath / Tail Swipe
 };
 
 const EPSILON = 1e-9;
@@ -38,9 +39,18 @@ export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno">, a: n
  * front (enemies fall front to back: the front always takes at least as much
  * as anyone behind it, and all share the same HP).
  */
+/** The attack that breaks a Shielded wave's shield (the first Breath or Tail Swipe), Infinity if none comes. */
+export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno">): number {
+  if (l.inferno || l.breath > 0) return 1;
+  if (l.tail > 0) return IDLE_CONFIG.combat.tailEvery;
+  return Infinity;
+}
+
 export function strike(l: Loadout, a: number, damage: number[], front: number): number {
   const size = damage.length;
   const kind = attackKind(l, a);
+  // Shield still up: Claws and companions bounce off.
+  if (l.shielded && a < shieldBreakAttack(l)) return front;
   if (kind === "breath") {
     const breath = l.inferno ? Math.max(l.breath, l.claw) : l.breath;
     for (let i = front; i < size; i += 1) damage[i] += breath;
@@ -64,7 +74,7 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
 const waveCache = new Map<string, { attacks: number; standing: number }>();
 
 function freshWaveRun(l: Loadout, size: number) {
-  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}`;
+  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}`;
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
@@ -83,7 +93,7 @@ function freshWaveRun(l: Loadout, size: number) {
 }
 
 /** Attacks needed to clear a fresh wave of `size` enemies (Infinity if hopeless). */
-export function waveAttacks(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+export function waveAttacks(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   return freshWaveRun(l, size).attacks;
 }
 
@@ -92,22 +102,22 @@ export function waveAttacks(l: Loadout, size = IDLE_CONFIG.combat.waveSize): num
  * falls, which takes at least hp / (the most any attack does to it) attacks.
  * Lets hopeless waves be ruled out without stepping through them.
  */
-export function waveHurtFloor(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
   if (bite <= 0) return 0;
   const best = Math.max(l.claw, l.tail, l.inferno ? Math.max(l.breath, l.claw) : l.breath) + l.assist;
-  if (best <= 0) return Infinity;
+  if (best <= 0 || (l.shielded && !Number.isFinite(shieldBreakAttack(l)))) return Infinity;
   return size * bite * l.interval * Math.ceil(l.hp / best - EPSILON);
 }
 
 /** Damage the dragon takes clearing a fresh wave (attack timer starting at 0). */
-export function waveHurt(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+export function waveHurt(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
   if (bite <= 0) return 0;
   return freshWaveRun(l, size).standing * l.interval * bite;
 }
 
 /** Seconds to clear a fresh wave. */
-export function waveSeconds(l: Loadout, size = IDLE_CONFIG.combat.waveSize) {
+export function waveSeconds(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize) {
   return waveAttacks(l, size) * l.interval;
 }

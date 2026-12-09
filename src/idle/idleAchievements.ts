@@ -46,6 +46,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     [150, "The Long Dark", "Reach stage 150"],
     [200, "Bottomless", "Reach stage 200"]
   ]),
+  ...tiered("elites", "skull", st("elitesBeaten"), [
+    [1, "Elite Breaker", "Beat an elite wave"],
+    [25, "Elite Hunter", "Beat 25 elite waves"],
+    [250, "Bane of Champions", "Beat 250 elite waves"]
+  ]),
   ...tiered("gold", "coin", st("goldEarned"), [
     [1e6, "Hoard Starter", "Earn 1M gold in total"],
     [1e9, "Dragon's Hoard", "Earn 1B gold in total"],

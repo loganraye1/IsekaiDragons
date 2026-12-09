@@ -27,6 +27,8 @@ function counter(state: IdleState, kind: BountyKind) {
       return s.abilityUses ?? 0;
     case "levels":
       return s.levelsBought ?? 0;
+    case "elites":
+      return s.elitesBeaten ?? 0;
   }
 }
 

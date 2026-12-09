@@ -16,7 +16,8 @@ const KIND_ICON: Record<BountyKind, IconName> = {
   stages: "skull",
   gold: "coin",
   abilities: "quickening",
-  levels: "claws"
+  levels: "claws",
+  elites: "skull"
 };
 
 function title(slot: Extract<BountySlot, { kind: BountyKind }>) {
@@ -31,6 +32,8 @@ function title(slot: Extract<BountySlot, { kind: BountyKind }>) {
       return `Use abilities ${slot.target} times`;
     case "levels":
       return `Buy ${slot.target} upgrade or companion levels`;
+    case "elites":
+      return `Beat ${slot.target} elite waves`;
   }
 }
 

@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstElite":
+      return {
+        title: "Elite wave ahead",
+        body: "Every 10th stage ends with an elite wave with a trait: Swarm (more enemies), Armored (Claws do half), Swift (bites harder) or Shielded (Breath or Tail Swipe breaks it). Elites pay 5x gold.",
+        icon: "skull"
+      };
     case "firstDefeat":
       return {
         title: "Knocked back",

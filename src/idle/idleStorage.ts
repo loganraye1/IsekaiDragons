@@ -4,7 +4,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { createIdleState, createStats, hoardSpent, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
+import { createIdleState, createStats, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -120,7 +120,9 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.bountySeed = Number.isInteger(parsed.bountySeed) && (parsed.bountySeed as number) >= 0 ? (parsed.bountySeed as number) : 0;
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.
-    const W = IDLE_CONFIG.combat.waveSize;
+    // Stage sizes vary (Swarm elites): keep killsInStage inside the stage, size the wave from it.
+    loaded.killsInStage = Math.min(loaded.killsInStage, stageKills(loaded.stage, loaded.depth) - 1);
+    const W = waveAt(loaded.stage, loaded.depth, loaded.killsInStage).size;
     const rawWave = parsed.waveDamage as unknown;
     const okWave = Array.isArray(rawWave) && rawWave.length === W && rawWave.every((d) => Number.isFinite(d) && d >= 0);
     loaded.waveDamage = okWave ? (rawWave as number[]) : new Array<number>(W).fill(0);

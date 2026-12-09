@@ -20,6 +20,7 @@ export type RelicId =
   | "stormSigil"
   | "dragonhide";
 export type AbilityId = "frenzy" | "inferno" | "goldRush";
+export type EliteTrait = "swarm" | "armored" | "swift" | "shielded";
 export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
@@ -68,6 +69,22 @@ export const IDLE_CONFIG = {
 
   upgradeOrder: ["claws", "tail", "breath", "quickening", "scales", "plunder"] as UpgradeId[],
 
+  // Elite waves: every `every`th stage, the stage's last wave (with the boss)
+  // has a trait, taken in `order` (shifted by depth so lives differ). Its kills
+  // pay goldMultiplier x gold.
+  elites: {
+    every: 10,
+    order: ["swarm", "armored", "swift", "shielded"] as EliteTrait[],
+    goldMultiplier: 5,
+    // Swarm: the elite wave has this many enemies instead of waveSize
+    swarmSize: 7,
+    // Armored: Claw damage x this (Tail Swipe and Breath do full damage)
+    armoredClaw: 0.5,
+    // Swift: enemies bite x this
+    swiftBite: 2
+    // Shielded: Claws and companions do nothing until the wave's first Breath or Tail Swipe
+  },
+
   // Bounties: a few short goals at a time. Progress counts from lifetime
   // counters, so it carries through Evolve and Rebirth. Claiming pays a gold
   // burst worth rewardSeconds of the current idle gold rate; the slot then
@@ -81,7 +98,8 @@ export const IDLE_CONFIG = {
       // target = this many seconds of the idle gold rate when the bounty is rolled
       gold: { target: 180, rewardSeconds: 150 },
       abilities: { target: 2, rewardSeconds: 120 },
-      levels: { target: 20, rewardSeconds: 90 }
+      levels: { target: 20, rewardSeconds: 90 },
+      elites: { target: 2, rewardSeconds: 150 }
     }
   },
 

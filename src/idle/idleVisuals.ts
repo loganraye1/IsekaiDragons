@@ -115,8 +115,9 @@ export function cuteFloor(tier: number) {
 }
 
 /** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
-export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1): IdleEnemyLook {
-  const stageEnd = killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
+export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): IdleEnemyLook {
+  // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
+  const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
   if (cuteFloor(tier)) {
     const cute = CUTE_ENEMIES[floor];
     const pick = stageEnd ? cute.boss : cute.critters[(stage * 7 + killsInStage) % cute.critters.length];
