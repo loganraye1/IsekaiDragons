@@ -49,6 +49,7 @@ export type IdleStats = {
   elitesBeaten: number; // elite waves cleared
   floorsSeen: string[]; // Vault floors fought on, for the codex: "water", or "cute-water" for Floor 1's critters
   elitesSeen: EliteTrait[]; // elite traits beaten at least once
+  dailiesClaimed: number; // daily gifts claimed
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -77,7 +78,8 @@ export function createStats(now = Date.now()): IdleStats {
     defeats: 0,
     elitesBeaten: 0,
     floorsSeen: [],
-    elitesSeen: []
+    elitesSeen: [],
+    dailiesClaimed: 0
   };
 }
 
@@ -114,6 +116,8 @@ export type IdleState = {
   // Bounty slots (idleBounties) and the counter that seeds the next roll. Kept through every reset.
   bounties: BountySlot[];
   bountySeed: number;
+  // Daily gift calendar (idleDaily): gifts claimed and the local day of the last one. Kept through every reset.
+  daily: { claimed: number; lastDay: string | null };
   // Dragon Hoard levels (bought with starscale; kept through every reset but a full one).
   hoard: Partial<Record<HoardId, number>>;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
@@ -174,6 +178,7 @@ export function createIdleState(now = Date.now()): IdleState {
     abilities: {},
     bounties: [],
     bountySeed: 0,
+    daily: { claimed: 0, lastDay: null },
     hoard: {},
     relics: {},
     equippedRelics: [],
@@ -859,6 +864,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     abilities: unlockAbilities(state.abilities, state.tier + 1),
     bounties: state.bounties ?? [],
     bountySeed: state.bountySeed ?? 0,
+    daily: state.daily ?? { claimed: 0, lastDay: null },
     hoard: state.hoard ?? {},
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
@@ -922,6 +928,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     abilities: state.abilities ?? {},
     bounties: state.bounties ?? [],
     bountySeed: state.bountySeed ?? 0,
+    daily: state.daily ?? { claimed: 0, lastDay: null },
     hoard: state.hoard ?? {},
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,

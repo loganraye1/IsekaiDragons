@@ -117,6 +117,11 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.hoard = cleanHoard(parsed.hoard);
     // Never more spent than earned (a hand-edited save): drop the Hoard if so.
     if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
+    const daily = (parsed.daily ?? {}) as { claimed?: unknown; lastDay?: unknown };
+    loaded.daily = {
+      claimed: Number.isInteger(daily.claimed) && (daily.claimed as number) >= 0 ? (daily.claimed as number) : 0,
+      lastDay: typeof daily.lastDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.lastDay) ? daily.lastDay : null
+    };
     loaded.bountySeed = Number.isInteger(parsed.bountySeed) && (parsed.bountySeed as number) >= 0 ? (parsed.bountySeed as number) : 0;
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.

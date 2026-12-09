@@ -35,6 +35,7 @@ import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
+import { claimDaily, dayKey } from "./idleDaily";
 import type { AttackKind } from "./idleCombat";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean };
@@ -242,6 +243,15 @@ export function useIdleLoop() {
     cue("collect");
   }, [commit, persistNow]);
 
+  const claimDailyGift = useCallback(() => {
+    const current = stateRef.current;
+    const next = claimDaily(current, dayKey(Date.now()));
+    if (next === current) return;
+    commit(next);
+    persistNow();
+    cue("collect");
+  }, [commit, persistNow]);
+
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
@@ -355,6 +365,7 @@ export function useIdleLoop() {
     buyCompanion: buyCompanionLevels,
     triggerAbility: activateAbility,
     claimBounty: claimBountyAt,
+    claimDaily: claimDailyGift,
     buyHoard: buyHoardLevel,
     pickEgg,
     tapEgg: tap,

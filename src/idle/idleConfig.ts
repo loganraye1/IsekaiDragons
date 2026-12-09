@@ -85,6 +85,23 @@ export const IDLE_CONFIG = {
     // Shielded: Claws and companions do nothing until the wave's first Breath or Tail Swipe
   },
 
+  // Daily gift: one claim per local calendar day, a 7-day calendar that repeats.
+  // goldSeconds: that many seconds of the current idle gold rate; recharge:
+  // every cooling ability is ready again (or rechargeGoldSeconds of gold if
+  // none is cooling); starscale goes in the Hoard pouch and counts as earned.
+  daily: {
+    rechargeGoldSeconds: 600,
+    calendar: [
+      { goldSeconds: 600, recharge: false, starscale: 0 },
+      { goldSeconds: 0, recharge: true, starscale: 0 },
+      { goldSeconds: 1200, recharge: false, starscale: 0 },
+      { goldSeconds: 600, recharge: true, starscale: 0 },
+      { goldSeconds: 1800, recharge: false, starscale: 0 },
+      { goldSeconds: 900, recharge: true, starscale: 0 },
+      { goldSeconds: 1800, recharge: false, starscale: 2 }
+    ]
+  },
+
   // Bounties: a few short goals at a time. Progress counts from lifetime
   // counters, so it carries through Evolve and Rebirth. Claiming pays a gold
   // burst worth rewardSeconds of the current idle gold rate; the slot then

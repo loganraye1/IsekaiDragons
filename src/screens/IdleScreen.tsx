@@ -13,6 +13,7 @@ import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import AbilityBar from "../idle/ui/AbilityBar";
 import { claimableBounties } from "../idle/idleBounties";
+import { dailyReady, dayKey } from "../idle/idleDaily";
 import { formatNumber } from "../idle/formatNumber";
 import { offlineCapMs, offlineRate } from "../idle/idleState";
 import { dueHint } from "../idle/idleHints";
@@ -45,8 +46,9 @@ export default function IdleScreen() {
     setDots((d) => d.filter((x) => x !== t));
   };
   const [statsView, setStatsView] = useState<StatsView>("bounties");
-  // A bounty ready to claim while elsewhere: dot the Stats tab and open it on Bounties.
-  const claimable = idle.ready ? claimableBounties(idle.state) : 0;
+  // A bounty or daily gift ready to claim while elsewhere: dot the Stats tab and open it on Bounties.
+  // The daily gift counts too, so a new day dots the tab.
+  const claimable = idle.ready ? claimableBounties(idle.state) + (dailyReady(idle.state, dayKey(Date.now())) ? 1 : 0) : 0;
   useEffect(() => {
     if (claimable === 0 || tab === "stats") return;
     setDots((d) => (d.includes("stats") ? d : [...d, "stats"]));
@@ -107,7 +109,7 @@ export default function IdleScreen() {
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : tab === "stats" ? (
-            <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} />
+            <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} onClaimDaily={idle.claimDaily} />
           ) : (
             <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
           )}

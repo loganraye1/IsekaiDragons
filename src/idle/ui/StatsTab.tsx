@@ -14,6 +14,7 @@ import GoldIcon from "./GoldIcon";
 import AchievementList from "./AchievementList";
 import BountyList from "./BountyList";
 import CodexList from "./CodexList";
+import DailyCard from "./DailyCard";
 
 export type StatsView = "bounties" | "stats" | "achievements" | "codex";
 
@@ -37,12 +38,14 @@ export default function StatsTab({
   state,
   view,
   onView,
-  onClaim
+  onClaim,
+  onClaimDaily
 }: {
   state: IdleState;
   view: StatsView;
   onView: (v: StatsView) => void;
   onClaim: (index: number) => void;
+  onClaimDaily: () => void;
 }) {
   return (
     <View style={styles.root}>
@@ -53,7 +56,12 @@ export default function StatsTab({
           </Pressable>
         ))}
       </View>
-      {view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? <BountyList state={state} onClaim={onClaim} /> : <StatsView state={state} />}
+      {view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? (
+        <View style={styles.root}>
+          <DailyCard state={state} onClaim={onClaimDaily} />
+          <BountyList state={state} onClaim={onClaim} />
+        </View>
+      ) : <StatsView state={state} />}
     </View>
   );
 }

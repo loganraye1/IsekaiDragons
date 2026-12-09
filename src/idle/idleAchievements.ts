@@ -56,6 +56,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     [10, "Vault Cartographer", "Fight on every floor, critters and monsters alike"]
   ]),
   ...tiered("eliteKinds", "skull", (s) => (s.stats.elitesSeen ?? []).length, [[4, "Elite Collector", "Beat one elite of every trait"]]),
+  ...tiered("daily", "coin", st("dailiesClaimed"), [
+    [7, "Faithful Keeper", "Claim 7 daily gifts"],
+    [30, "Devoted Keeper", "Claim 30 daily gifts"]
+  ]),
   ...tiered("gold", "coin", st("goldEarned"), [
     [1e6, "Hoard Starter", "Earn 1M gold in total"],
     [1e9, "Dragon's Hoard", "Earn 1B gold in total"],
