@@ -23,7 +23,8 @@
         {
           "backgroundColor": "#160c2f"
         }
-      ]
+      ],
+      "expo-audio"
     ]
   }
 }

@@ -7,12 +7,14 @@
 // All game math lives in src/idle/; screens only read state and call actions.
 
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import { formatNumber } from "../idle/formatNumber";
 import { offlineCapMs, offlineRate } from "../idle/idleState";
+import { initFeedback } from "../idle/feedback";
+import { useIdlePrefs } from "../idle/idlePrefs";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
@@ -28,6 +30,8 @@ const BATTLE_SHARE = 0.45;
 
 export default function IdleScreen() {
   const idle = useIdleLoop();
+  const { prefs, update: updatePrefs } = useIdlePrefs();
+  useEffect(() => initFeedback(), []);
   const [tab, setTab] = useState<IdleTab>("dragon");
   const [mode, setMode] = useState<BuyMode>(1);
   const { width, height } = useWindowDimensions();
@@ -55,7 +59,13 @@ export default function IdleScreen() {
         <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
         <View style={styles.body}>
           {tab === "settings" ? (
-            <IdleSettingsPanel state={idle.state} onReset={idle.resetSave} onLoadDevSave={idle.loadDevSave} />
+            <IdleSettingsPanel
+              state={idle.state}
+              prefs={prefs}
+              onPrefs={updatePrefs}
+              onReset={idle.resetSave}
+              onLoadDevSave={idle.loadDevSave}
+            />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : tab === "stats" ? (

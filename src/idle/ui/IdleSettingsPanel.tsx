@@ -2,7 +2,7 @@
 // a raw readout of the numbers the balance sim uses.
 
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { dragonForms } from "../../content";
 import { IDLE_CONFIG } from "../idleConfig";
@@ -20,6 +20,7 @@ import {
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
 import { DEV_SAVES, type DevSaveId } from "../devSaves";
+import type { IdlePrefs } from "../idlePrefs";
 import GameIcon, { type IconName } from "./GameIcon";
 
 const ICON_NAMES: IconName[] = [
@@ -29,10 +30,14 @@ const ICON_NAMES: IconName[] = [
 
 export default function IdleSettingsPanel({
   state,
+  prefs,
+  onPrefs,
   onReset,
   onLoadDevSave
 }: {
   state: IdleState;
+  prefs: IdlePrefs;
+  onPrefs: (patch: Partial<IdlePrefs>) => void;
   onReset: () => void;
   onLoadDevSave: (id: DevSaveId) => void;
 }) {
@@ -43,6 +48,13 @@ export default function IdleSettingsPanel({
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Settings</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Sound & haptics</Text>
+        <Toggle label="Sound effects" value={prefs.sound} onChange={(sound) => onPrefs({ sound })} />
+        {Platform.OS !== "web" ? <Toggle label="Haptics" value={prefs.haptics} onChange={(haptics) => onPrefs({ haptics })} /> : null}
+        <Text style={styles.hint}>Sounds follow your phone's silent switch.</Text>
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your dragon</Text>
@@ -130,6 +142,21 @@ export default function IdleSettingsPanel({
   );
 }
 
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={[styles.row, styles.toggleRow]}>
+      <Text style={styles.toggleLabel}>{label}</Text>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: "rgba(255,255,255,0.15)", true: c.gold }}
+        thumbColor={value ? c.goldDark : "#cfc9e6"}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -152,6 +179,9 @@ const styles = StyleSheet.create({
   resetButtonConfirm: { backgroundColor: c.danger },
   resetText: { color: c.text, fontWeight: "800" },
   cancel: { alignItems: "center", paddingVertical: 4 },
+  toggleRow: { alignItems: "center" },
+  toggleLabel: { color: c.text, fontSize: 15, fontWeight: "700" },
+  hint: { color: c.faint, fontSize: 11 },
   devButton: { borderWidth: 1, borderColor: "#8fb8ff", borderRadius: uiTheme.radius.sm, paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
   devButtonArmed: { backgroundColor: "rgba(143,184,255,0.25)" },
   devButtonText: { color: c.text, fontWeight: "800", fontSize: 14 },

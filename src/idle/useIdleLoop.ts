@@ -27,6 +27,7 @@ import {
 } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
 import { buildDevSave, type DevSaveId } from "./devSaves";
+import { cue } from "./feedback";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 export type KillBatch = { id: number; kills: number; gold: number };
@@ -171,20 +172,32 @@ export function useIdleLoop() {
   const buy = useCallback((id: UpgradeId, count: number | "max" = 1) => {
     const current = stateRef.current;
     const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold, costDiscount(current)) : count;
-    commit(buyUpgrade(current, id, n));
+    const next = buyUpgrade(current, id, n);
+    if (next === current) return;
+    commit(next);
+    cue("buy");
   }, [commit]);
 
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
+    cue("eggPick");
   }, [commit, persistNow]);
 
   const tap = useCallback(() => {
-    commit(tapEgg(stateRef.current));
+    const current = stateRef.current;
+    const next = tapEgg(current);
+    if (next === current) return;
+    commit(next);
+    cue("eggTap");
   }, [commit]);
 
   const buyBoost = useCallback((id: EggBoostId) => {
-    commit(buyEggBoost(stateRef.current, id));
+    const current = stateRef.current;
+    const next = buyEggBoost(current, id);
+    if (next === current) return;
+    commit(next);
+    cue("eggBoost");
   }, [commit]);
 
   const doHatch = useCallback(() => {
@@ -195,24 +208,39 @@ export function useIdleLoop() {
 
   const doEvolve = useCallback(() => {
     pendingSecondsRef.current = 0;
-    commit(evolve(stateRef.current));
+    const current = stateRef.current;
+    const next = evolve(current);
+    if (next === current) return;
+    commit(next);
     persistNow();
+    cue("evolve");
   }, [commit, persistNow]);
 
   const doRebirth = useCallback(() => {
     pendingSecondsRef.current = 0;
-    commit(rebirth(stateRef.current));
+    const current = stateRef.current;
+    const next = rebirth(current);
+    if (next === current) return;
+    commit(next);
     persistNow();
+    cue("rebirth");
   }, [commit, persistNow]);
 
   const pickRelic = useCallback((id: RelicId) => {
-    commit(chooseRelic(stateRef.current, id));
+    const current = stateRef.current;
+    const next = chooseRelic(current, id);
+    if (next === current) return;
+    commit(next);
     persistNow();
+    cue("relic");
   }, [commit, persistNow]);
 
   const toggleRelic = useCallback((id: RelicId) => {
     const current = stateRef.current;
-    commit(current.equippedRelics.includes(id) ? unequipRelic(current, id) : equipRelic(current, id));
+    const next = current.equippedRelics.includes(id) ? unequipRelic(current, id) : equipRelic(current, id);
+    if (next === current) return;
+    commit(next);
+    cue("equip");
   }, [commit]);
 
   /** Dev builds only (Settings): replace the save with a test save. */
@@ -233,7 +261,10 @@ export function useIdleLoop() {
     state,
     ready,
     offlineReport,
-    dismissOfflineReport: () => setOfflineReport(null),
+    dismissOfflineReport: () => {
+      setOfflineReport(null);
+      cue("collect");
+    },
     lastKills,
     buy,
     pickEgg,

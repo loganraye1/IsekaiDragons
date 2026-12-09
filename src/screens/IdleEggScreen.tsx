@@ -5,10 +5,9 @@
 // 3. hatch once the meter is full -> existing hatch animation -> the fight starts.
 // Reuses the existing egg art, crack stages, hatch animations, names and colors.
 
-import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { eggCrackStageImages, eggHatchAnimations, eggImages } from "../constants/assets";
 import { uiTheme } from "../constants/theme";
 import { dragonForms, elementTheme } from "../content";
@@ -16,6 +15,7 @@ import { IDLE_CONFIG, type EggBoostId, type IdleElement } from "../idle/idleConf
 import { canHatch, eggBoostCost, hatchProgress } from "../idle/idleState";
 import { formatNumber } from "../idle/formatNumber";
 import type { IdleLoop } from "../idle/useIdleLoop";
+import { cue } from "../idle/feedback";
 import { SafeExpoImage } from "../ui/SafeMedia";
 
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
@@ -28,11 +28,6 @@ const BOOST_TEXT: Record<EggBoostId, (level: number) => string> = {
 function offlineRateLabel() {
   const r = IDLE_CONFIG.offline.rateMultiplier;
   return r === 0.5 ? "half speed" : `${Math.round(r * 100)}% speed`;
-}
-
-function tapHaptic() {
-  if (Platform.OS === "web") return;
-  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 }
 
 export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
@@ -119,8 +114,8 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
   }, [ready, glow]);
 
   function onTap() {
+    // Sound and haptic come from the tapEgg action (idle/feedback.ts).
     idle.tapEgg();
-    tapHaptic();
     wobble.setValue(0);
     Animated.timing(wobble, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     floatId.current += 1;
@@ -210,7 +205,10 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
       {/* Hatch */}
       <Pressable
         disabled={!ready}
-        onPress={() => setHatching(true)}
+        onPress={() => {
+          cue("hatch");
+          setHatching(true);
+        }}
         style={[styles.button, styles.hatchButton, { backgroundColor: theme.primary }, !ready && styles.buttonDisabled]}
       >
         <Text style={styles.buttonText}>{ready ? "Hatch!" : `Hatching at ${Math.floor(progress * 100)}%`}</Text>

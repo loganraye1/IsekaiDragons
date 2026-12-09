@@ -25,6 +25,7 @@ import {
 } from "./idleState";
 import { formatNumber } from "./formatNumber";
 import type { KillBatch } from "./useIdleLoop";
+import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
 import { IDLE_DRAGON_LOOK, dragonBreathArt, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
@@ -137,6 +138,8 @@ export default function IdleBattleView({
       setShownEnemy(enemyFor(currentFloor(state.tier, state.depth), state.stage, state.killsInStage));
     } else if (killId !== p.killId && lastKills) {
       playSwing();
+      // A stage-end enemy fell (the stage moved on): coin chime. Otherwise a soft thump.
+      cue(state.stage !== p.stage ? "stageClear" : "kill");
       // Kill: the shown enemy falls, then the next one walks in.
       setDying(true);
       setGoldText(`+${formatNumber(lastKills.gold)}${lastKills.kills > 1 ? `  ×${lastKills.kills}` : ""}`);

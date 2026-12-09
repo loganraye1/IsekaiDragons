@@ -1,0 +1,220 @@
+// Generates the idle game's sound effects as small WAV files in assets/sfx/.
+// Every sound is synthesized here from sine partials and filtered noise, so they
+// are fully original and can be re-tuned by editing a recipe and re-running:
+//
+//   node scripts/gen-sfx.js
+//
+// Style: soft and warm (gentle attacks, bell-like decays, a little low-pass),
+// quiet enough to sit under an idle loop that plays for hours.
+
+const fs = require("fs");
+const path = require("path");
+
+const RATE = 44100;
+const OUT = path.join(__dirname, "..", "assets", "sfx");
+
+// ---------- building blocks ----------
+
+const buf = (seconds) => new Float32Array(Math.ceil(seconds * RATE));
+
+/** Attack/decay envelope: linear attack, exponential decay. */
+function env(t, attack, decay) {
+  if (t < 0) return 0;
+  if (t < attack) return t / attack;
+  return Math.exp(-(t - attack) / decay);
+}
+
+/** Add a sine tone (optionally gliding from f0 to f1) into `out`. */
+function tone(out, { start = 0, f0, f1 = f0, glide = 0.1, amp = 0.5, attack = 0.004, decay = 0.2, length = 1 }) {
+  let phase = 0;
+  const s0 = Math.floor(start * RATE);
+  const n = Math.min(out.length - s0, Math.floor(length * RATE));
+  for (let i = 0; i < n; i += 1) {
+    const t = i / RATE;
+    const k = Math.min(1, t / glide);
+    const f = f0 + (f1 - f0) * k;
+    phase += (2 * Math.PI * f) / RATE;
+    out[s0 + i] += Math.sin(phase) * amp * env(t, attack, decay);
+  }
+}
+
+/** Bell: inharmonic partials with shorter decays up the series. */
+function bell(out, { start = 0, f, amp = 0.4, decay = 0.6, bright = 1 }) {
+  const partials = [
+    [1, 1, 1],
+    [2.0, 0.45 * bright, 0.6],
+    [2.76, 0.3 * bright, 0.45],
+    [5.4, 0.12 * bright, 0.25]
+  ];
+  for (const [ratio, a, d] of partials) {
+    tone(out, { start, f0: f * ratio, amp: amp * a, attack: 0.002, decay: decay * d, length: decay * d * 6 });
+  }
+}
+
+/** Noise burst through a simple one-pole low-pass (and optional high-pass). */
+function noise(out, { start = 0, amp = 0.3, attack = 0.001, decay = 0.05, length = 0.3, lowpass = 0.2, highpass = 0 }) {
+  let seed = 12345;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
+  let lp = 0;
+  let hpPrev = 0;
+  let hp = 0;
+  const s0 = Math.floor(start * RATE);
+  const n = Math.min(out.length - s0, Math.floor(length * RATE));
+  for (let i = 0; i < n; i += 1) {
+    const t = i / RATE;
+    lp += lowpass * (rand() - lp);
+    let v = lp;
+    if (highpass > 0) {
+      hp = highpass * (hp + v - hpPrev);
+      hpPrev = v;
+      v = hp;
+    }
+    out[s0 + i] += v * amp * env(t, attack, decay);
+  }
+}
+
+/** Gentle one-pole low-pass over the whole sound, to take the edge off. */
+function soften(out, amount = 0.5) {
+  let y = 0;
+  for (let i = 0; i < out.length; i += 1) {
+    y += amount * (out[i] - y);
+    out[i] = y;
+  }
+}
+
+/** Scale so the loudest sample sits at `peak`, and fade the last 10ms to silence. */
+function finish(out, peak) {
+  let max = 0;
+  for (const v of out) max = Math.max(max, Math.abs(v));
+  const g = max > 0 ? peak / max : 1;
+  const fade = Math.floor(0.01 * RATE);
+  for (let i = 0; i < out.length; i += 1) {
+    const tail = out.length - i;
+    out[i] *= g * (tail < fade ? tail / fade : 1);
+  }
+  return out;
+}
+
+const note = (semitonesFromA4) => 440 * Math.pow(2, semitonesFromA4 / 12);
+const C5 = note(3), E5 = note(7), G5 = note(10), C6 = note(15), E6 = note(19), G6 = note(22), B6 = note(26), A2 = note(-24), E3 = note(-17), A3 = note(-12);
+
+// ---------- recipes ----------
+
+const SOUNDS = {
+  // Regular kill: a soft, low thump. Plays often, so it is short and dull.
+  kill() {
+    const o = buf(0.16);
+    tone(o, { f0: 150, f1: 55, glide: 0.08, amp: 0.9, attack: 0.003, decay: 0.045, length: 0.16 });
+    noise(o, { amp: 0.25, decay: 0.02, length: 0.06, lowpass: 0.08 });
+    soften(o, 0.35);
+    return finish(o, 0.55);
+  },
+
+  // Stage-end enemy falls: a two-note coin chime.
+  stageClear() {
+    const o = buf(0.7);
+    bell(o, { f: E6, amp: 0.5, decay: 0.35, bright: 0.6 });
+    bell(o, { start: 0.075, f: B6, amp: 0.55, decay: 0.45, bright: 0.6 });
+    soften(o, 0.55);
+    return finish(o, 0.6);
+  },
+
+  // Upgrade bought: a short wooden pluck with a hint of coin.
+  buy() {
+    const o = buf(0.22);
+    tone(o, { f0: 660, f1: 880, glide: 0.015, amp: 0.6, attack: 0.002, decay: 0.05, length: 0.2 });
+    tone(o, { f0: 1760, amp: 0.15, attack: 0.002, decay: 0.03, length: 0.1 });
+    noise(o, { amp: 0.12, decay: 0.008, length: 0.03, lowpass: 0.3 });
+    soften(o, 0.5);
+    return finish(o, 0.5);
+  },
+
+  // Evolve: a quick rising arpeggio over a warm pad, ending on a bright bell.
+  evolve() {
+    const o = buf(1.6);
+    [C5, E5, G5, C6].forEach((f, i) => bell(o, { start: i * 0.085, f, amp: 0.38, decay: 0.55, bright: 0.5 }));
+    for (const f of [C5 / 2, G5 / 2, E5]) tone(o, { f0: f, amp: 0.14, attack: 0.25, decay: 0.55, length: 1.5 });
+    bell(o, { start: 0.34, f: E6, amp: 0.3, decay: 0.8, bright: 0.4 });
+    soften(o, 0.45);
+    return finish(o, 0.75);
+  },
+
+  // Rebirth: a deep swell rising into a high bell, slower and larger than Evolve.
+  rebirth() {
+    const o = buf(2.6);
+    for (const f of [A2, E3, A3]) tone(o, { f0: f * 0.94, f1: f, glide: 0.9, amp: 0.22, attack: 0.7, decay: 0.9, length: 2.5 });
+    noise(o, { amp: 0.18, attack: 0.8, decay: 0.25, length: 1.3, lowpass: 0.05 });
+    [A3 * 2, C6 * 0.84, E6 * 0.75, A3 * 4].forEach((f, i) => bell(o, { start: 0.85 + i * 0.11, f, amp: 0.3, decay: 0.8, bright: 0.45 }));
+    soften(o, 0.4);
+    return finish(o, 0.8);
+  },
+
+  // Relic chosen: one clear, ringing bell.
+  relic() {
+    const o = buf(1.3);
+    bell(o, { f: G5 * 2, amp: 0.55, decay: 0.75, bright: 0.8 });
+    bell(o, { start: 0.012, f: G5, amp: 0.25, decay: 0.6, bright: 0.3 });
+    soften(o, 0.6);
+    return finish(o, 0.7);
+  },
+
+  // Egg tap: a small hollow knock.
+  eggTap() {
+    const o = buf(0.12);
+    tone(o, { f0: 420, f1: 300, glide: 0.03, amp: 0.7, attack: 0.001, decay: 0.03, length: 0.12 });
+    tone(o, { f0: 1150, amp: 0.2, attack: 0.001, decay: 0.012, length: 0.05 });
+    noise(o, { amp: 0.18, decay: 0.006, length: 0.02, lowpass: 0.4 });
+    soften(o, 0.55);
+    return finish(o, 0.55);
+  },
+
+  // Hatch: the shell cracks, then a bright welcoming chime.
+  hatch() {
+    const o = buf(1.6);
+    noise(o, { amp: 0.6, decay: 0.03, length: 0.1, lowpass: 0.5, highpass: 0.9 });
+    noise(o, { start: 0.06, amp: 0.45, decay: 0.04, length: 0.12, lowpass: 0.5, highpass: 0.9 });
+    [G5, C6, E6, G6].forEach((f, i) => bell(o, { start: 0.18 + i * 0.07, f, amp: 0.32, decay: 0.6, bright: 0.55 }));
+    soften(o, 0.5);
+    return finish(o, 0.75);
+  },
+
+  // Collecting away earnings: a short cascade of coins.
+  collect() {
+    const o = buf(0.9);
+    [E6, G6, B6, E6 * 2, B6].forEach((f, i) => bell(o, { start: i * 0.055, f: f * (1 + ((i % 2) - 0.5) * 0.01), amp: 0.3, decay: 0.3, bright: 0.6 }));
+    soften(o, 0.55);
+    return finish(o, 0.6);
+  }
+};
+
+// ---------- WAV writer (16-bit PCM mono) ----------
+
+function wav(samples) {
+  const data = Buffer.alloc(samples.length * 2);
+  samples.forEach((v, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i * 2));
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0);
+  h.writeUInt32LE(36 + data.length, 4);
+  h.write("WAVE", 8);
+  h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); // PCM
+  h.writeUInt16LE(1, 22); // mono
+  h.writeUInt32LE(RATE, 24);
+  h.writeUInt32LE(RATE * 2, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write("data", 36);
+  h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+}
+
+fs.mkdirSync(OUT, { recursive: true });
+for (const [name, make] of Object.entries(SOUNDS)) {
+  const samples = make();
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  const file = path.join(OUT, `${name}.wav`);
+  fs.writeFileSync(file, wav(samples));
+  console.log(`${name.padEnd(11)} ${(samples.length / RATE).toFixed(2)}s  peak ${peak.toFixed(2)}  ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
+}
