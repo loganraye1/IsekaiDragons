@@ -12,7 +12,7 @@ import { IDLE_CONFIG } from "./idleConfig";
 import { attacksPerSecond, currentEnemyHp, currentFloor, enemyHp, tierName, visualKillTime, type IdleState } from "./idleState";
 import { formatNumber } from "./formatNumber";
 import type { KillBatch } from "./useIdleLoop";
-import { IDLE_DRAGON_LOOK, dragonBreathArt, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
+import { IDLE_DRAGON_LOOK, dragonBreathArt, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
 
 const SCENE_HEIGHT = 300;
 const DRAGON_BASE = 170;
@@ -26,7 +26,7 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
   const sceneWidth = Math.min(width - 32, 520);
   const floor = currentFloor(state.tier);
   const art = tierArt(state.tier);
-  const breath = art.breathes ? dragonBreathArt() : undefined;
+  const breath = art.breathes ? dragonBreathArt(state.element) : undefined;
   const dragonSize = DRAGON_BASE * art.scale;
 
   // The enemy on screen lags the state by one death animation, so the
@@ -203,7 +203,7 @@ export default function IdleBattleView({ state, lastKills }: { state: IdleState;
         ]}
       >
         <DragonImage
-          element={IDLE_DRAGON_LOOK.element}
+          element={dragonElement(state.element)}
           stage={art.stage}
           dragonClass={IDLE_DRAGON_LOOK.dragonClass}
           path={IDLE_DRAGON_LOOK.path}

@@ -3,6 +3,7 @@
 //
 //   node scripts/sim-idle-balance.js            (all tiers)
 //   node scripts/sim-idle-balance.js --tiers 1  (first Evolve only)
+//   node scripts/sim-idle-balance.js --egg max  (egg boosts at max level; default 0)
 //
 // Loads the TypeScript sources by transpiling them in memory, so the sim can
 // never drift from the game's math.
@@ -33,6 +34,8 @@ const { IDLE_CONFIG, MAX_TIER } = loadTs("idleConfig");
 const tiersArg = process.argv.indexOf("--tiers");
 const tiersToRun = tiersArg > 0 ? Number(process.argv[tiersArg + 1]) : MAX_TIER;
 const STEP = 0.1; // seconds
+const eggArg = process.argv.indexOf("--egg");
+const eggLevel = eggArg > 0 ? process.argv[eggArg + 1] : "0";
 
 // Gold per second at the current stage if a fresh enemy were fought.
 function goldRate(state) {
@@ -52,7 +55,19 @@ function bestBuy(state) {
   return best;
 }
 
-let state = S.createIdleState(0);
+// Start already hatched (the egg phase is untimed here), with the chosen egg boost levels.
+const boostLevels = {};
+for (const id of IDLE_CONFIG.egg.boostOrder) {
+  boostLevels[id] = eggLevel === "max" ? IDLE_CONFIG.egg.boosts[id].maxLevel : Number(eggLevel);
+}
+let state = S.hatch({
+  ...S.createIdleState(0),
+  element: "fire",
+  essenceEarned: IDLE_CONFIG.egg.hatchEssence,
+  eggBoosts: boostLevels
+});
+if (state.phase !== "fight") throw new Error("sim could not hatch the egg");
+console.log(`egg boosts: ${JSON.stringify(boostLevels)}`);
 let total = 0;
 console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder");
 for (let t = 0; t < tiersToRun; t += 1) {

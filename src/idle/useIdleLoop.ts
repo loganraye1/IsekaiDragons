@@ -5,11 +5,24 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { IDLE_CONFIG, type UpgradeId } from "./idleConfig";
-import { advance, buyUpgrade, createIdleState, evolve, killTime, maxAffordable, offlineEarnings, type IdleState } from "./idleState";
+import { IDLE_CONFIG, type EggBoostId, type IdleElement, type UpgradeId } from "./idleConfig";
+import {
+  advance,
+  buyEggBoost,
+  buyUpgrade,
+  chooseEgg,
+  createIdleState,
+  evolve,
+  hatch,
+  killTime,
+  maxAffordable,
+  offlineEarnings,
+  tapEgg,
+  type IdleState
+} from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
 
-export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; capped: boolean };
+export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 export type KillBatch = { id: number; kills: number; gold: number };
 
 export function useIdleLoop() {
@@ -52,8 +65,14 @@ export function useIdleLoop() {
   const applyOffline = useCallback((from: IdleState) => {
     const result = offlineEarnings(from, Date.now());
     commit(result.state);
-    if (result.elapsedMs >= IDLE_CONFIG.offline.minReportMs && result.kills > 0) {
-      setOfflineReport({ elapsedMs: result.elapsedMs, kills: result.kills, goldGained: result.goldGained, capped: result.capped });
+    if (result.elapsedMs >= IDLE_CONFIG.offline.minReportMs && (result.kills > 0 || result.essenceGained > 0)) {
+      setOfflineReport({
+        elapsedMs: result.elapsedMs,
+        kills: result.kills,
+        goldGained: result.goldGained,
+        essenceGained: result.essenceGained,
+        capped: result.capped
+      });
     }
   }, [commit]);
 
@@ -75,7 +94,9 @@ export function useIdleLoop() {
       const changed =
         result.kills > 0 ||
         next.enemyDamageTaken !== current.enemyDamageTaken ||
-        next.stage !== current.stage;
+        next.stage !== current.stage ||
+        // Egg phase: essence grows every frame; re-render once per whole point.
+        Math.floor(next.essenceEarned) !== Math.floor(current.essenceEarned);
       // attackTimer moves every frame; only re-render when a hit or kill actually happened.
       stateRef.current = next;
       if (changed) commit(next);
@@ -147,6 +168,25 @@ export function useIdleLoop() {
     commit(buyUpgrade(current, id, n));
   }, [commit]);
 
+  const pickEgg = useCallback((element: IdleElement) => {
+    commit(chooseEgg(stateRef.current, element));
+    persistNow();
+  }, [commit, persistNow]);
+
+  const tap = useCallback(() => {
+    commit(tapEgg(stateRef.current));
+  }, [commit]);
+
+  const buyBoost = useCallback((id: EggBoostId) => {
+    commit(buyEggBoost(stateRef.current, id));
+  }, [commit]);
+
+  const doHatch = useCallback(() => {
+    pendingSecondsRef.current = 0;
+    commit(hatch(stateRef.current));
+    persistNow();
+  }, [commit, persistNow]);
+
   const doEvolve = useCallback(() => {
     pendingSecondsRef.current = 0;
     commit(evolve(stateRef.current));
@@ -167,7 +207,13 @@ export function useIdleLoop() {
     dismissOfflineReport: () => setOfflineReport(null),
     lastKills,
     buy,
+    pickEgg,
+    tapEgg: tap,
+    buyEggBoost: buyBoost,
+    hatch: doHatch,
     evolve: doEvolve,
     resetSave
   };
 }
+
+export type IdleLoop = ReturnType<typeof useIdleLoop>;

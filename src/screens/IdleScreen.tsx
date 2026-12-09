@@ -26,6 +26,7 @@ import {
 import { formatNumber } from "../idle/formatNumber";
 import { useIdleLoop } from "../idle/useIdleLoop";
 import IdleBattleView from "../idle/IdleBattleView";
+import IdleEggScreen from "./IdleEggScreen";
 
 type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
@@ -57,6 +58,10 @@ export default function IdleScreen() {
     );
   }
 
+  if (state.phase === "egg") {
+    return <IdleEggScreen idle={idle} />;
+  }
+
   const threshold = evolveThreshold(state.tier);
   const evolveReady = canEvolve(state);
   const atMaxTier = state.tier >= MAX_TIER;
@@ -78,6 +83,9 @@ export default function IdleScreen() {
         </View>
         <Text style={styles.line}>
           Soulfire {state.soulfire} (gold x{formatNumber(soulfireMultiplier(state.soulfire))})
+        </Text>
+        <Text style={styles.muted}>
+          Egg boosts: {IDLE_CONFIG.egg.boostOrder.map((id) => `${IDLE_CONFIG.egg.boosts[id].name} ${state.eggBoosts[id]}`).join(" · ")}
         </Text>
 
         {idle.offlineReport ? (

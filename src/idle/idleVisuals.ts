@@ -6,20 +6,22 @@ import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/asset
 import { getBreathArt } from "../constants/breathArt";
 import type { DragonClass, DragonElement, DragonPath, DragonStage } from "../constants/dragonArt";
 import { encounters } from "../content";
-import { IDLE_CONFIG, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 
-// The idle dragon has no element/class choice yet; these pick its art.
-// Fire is the only element with breath art so far.
-export const IDLE_DRAGON_LOOK: { element: DragonElement; dragonClass: DragonClass; path: DragonPath } = {
-  element: "fire",
+// Element comes from the egg the player picked (look only). There is no class/path
+// choice yet; these pick the drake/young art.
+export const IDLE_DRAGON_LOOK: { dragonClass: DragonClass; path: DragonPath } = {
   dragonClass: "raider",
   path: "elemental"
 };
 
+export function dragonElement(element: IdleElement | null): DragonElement {
+  return element ?? "fire";
+}
+
 // Tier index -> art stage + on-screen scale. Dragon/Ancient reuse Young art, drawn bigger,
 // until higher-tier art exists.
 export const TIER_ART: Array<{ stage: DragonStage; scale: number; breathes: boolean }> = [
-  { stage: "egg", scale: 0.75, breathes: false },
   { stage: "hatchling", scale: 0.85, breathes: true },
   { stage: "drake", scale: 0.95, breathes: true },
   { stage: "young", scale: 1, breathes: true },
@@ -31,8 +33,9 @@ export function tierArt(tier: number) {
   return TIER_ART[Math.min(Math.max(0, tier), TIER_ART.length - 1)];
 }
 
-export function dragonBreathArt(): ImageSourcePropType | undefined {
-  return getBreathArt(IDLE_DRAGON_LOOK.element);
+/** Breath art for this element, if it exists yet (fire only so far; others just lunge). */
+export function dragonBreathArt(element: IdleElement | null): ImageSourcePropType | undefined {
+  return getBreathArt(dragonElement(element));
 }
 
 // Floor background, from the existing chapter art.

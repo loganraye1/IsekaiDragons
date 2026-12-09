@@ -4,6 +4,8 @@
 
 export type UpgradeId = "claws" | "quickening" | "plunder";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
+export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
+export type EggBoostId = "warmth" | "gilding";
 
 export const IDLE_CONFIG = {
   dragon: {
@@ -42,7 +44,26 @@ export const IDLE_CONFIG = {
     goldMultiplierBase: 2
   },
 
-  tiers: ["Egg", "Hatchling", "Drake", "Young Dragon", "Dragon", "Ancient"],
+  // The egg is not a fighting tier: it is picked and hatched once, at the start of the game.
+  tiers: ["Hatchling", "Drake", "Young Dragon", "Dragon", "Ancient"],
+
+  egg: {
+    // Essence gathered (lifetime, spending doesn't lower it) needed before Hatch unlocks.
+    hatchEssence: 600,
+    // Trickles in on its own, offline too.
+    essencePerSecond: 1,
+    // Each tap on the egg.
+    essencePerTap: 3,
+    // Spend essence on these before hatching; they last the whole game.
+    boosts: {
+      // +5% damage per hit per level (multiplies Claws damage)
+      warmth: { name: "Warm Shell", stat: "damage", effectPerLevel: 0.05, baseCost: 50, costGrowth: 1.5, maxLevel: 5 },
+      // +5% gold per kill per level
+      gilding: { name: "Gilded Yolk", stat: "gold", effectPerLevel: 0.05, baseCost: 50, costGrowth: 1.5, maxLevel: 5 }
+    } satisfies Record<EggBoostId, { name: string; stat: "damage" | "gold"; effectPerLevel: number; baseCost: number; costGrowth: number; maxLevel: number }>,
+    boostOrder: ["warmth", "gilding"] as EggBoostId[],
+    elements: ["fire", "water", "earth", "light", "dark"] as IdleElement[]
+  },
 
   // Warden's Vault floor per tier. Picks enemy pool + background only.
   // Tiers past the last floor stay on the last floor.

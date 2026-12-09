@@ -2,10 +2,18 @@
 // and returns a new one, so live play, offline catch-up and the balance sim
 // all run through the same rules.
 
-import { IDLE_CONFIG, MAX_TIER, type UpgradeId, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, MAX_TIER, type EggBoostId, type IdleElement, type UpgradeId, type VaultFloor } from "./idleConfig";
+
+export type IdlePhase = "egg" | "fight";
 
 export type IdleState = {
-  version: 1;
+  version: 2;
+  // "egg": pick and charge an egg (no fighting). "fight": the idle loop proper.
+  phase: IdlePhase;
+  element: IdleElement | null; // chosen egg; null until picked. Look only.
+  essence: number; // spendable egg essence
+  essenceEarned: number; // lifetime egg essence; fills the hatch meter
+  eggBoosts: Record<EggBoostId, number>; // levels; permanent for the whole game
   gold: number;
   goldEarnedThisRun: number;
   soulfire: number;
@@ -23,13 +31,19 @@ export type AdvanceResult = {
   state: IdleState;
   kills: number;
   goldGained: number;
+  essenceGained: number;
 };
 
 const EPSILON = 1e-9;
 
 export function createIdleState(now = Date.now()): IdleState {
   return {
-    version: 1,
+    version: 2,
+    phase: "egg",
+    element: null,
+    essence: 0,
+    essenceEarned: 0,
+    eggBoosts: { warmth: 0, gilding: 0 },
     gold: 0,
     goldEarnedThisRun: 0,
     soulfire: 0,
@@ -47,7 +61,13 @@ export function createIdleState(now = Date.now()): IdleState {
 
 export function damagePerHit(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
-  return dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
+  const base = dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
+  return base * eggBoostMultiplier(state, "warmth");
+}
+
+/** 1 + level * effect for an egg boost. */
+export function eggBoostMultiplier(state: IdleState, id: EggBoostId) {
+  return 1 + state.eggBoosts[id] * IDLE_CONFIG.egg.boosts[id].effectPerLevel;
 }
 
 export function attacksPerSecond(state: IdleState) {
@@ -61,7 +81,7 @@ export function soulfireMultiplier(soulfire: number) {
 
 export function goldMultiplier(state: IdleState) {
   const plunder = 1 + state.upgrades.plunder * IDLE_CONFIG.upgrades.plunder.effectPerLevel;
-  return plunder * soulfireMultiplier(state.soulfire);
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire);
 }
 
 // ---------- Enemies ----------
@@ -132,6 +152,7 @@ export function onKill(state: IdleState): IdleState {
  * Steps whole stages at once, so hours of offline time stay cheap.
  */
 export function advance(state: IdleState, seconds: number): AdvanceResult {
+  if (state.phase === "egg") return advanceEgg(state, seconds);
   let s = state;
   let t = Math.max(0, seconds);
   let kills = 0;
@@ -170,7 +191,7 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
     if (t <= EPSILON) break;
   }
 
-  return { state: s, kills, goldGained: s.gold - goldBefore };
+  return { state: s, kills, goldGained: s.gold - goldBefore, essenceGained: 0 };
 }
 
 // ---------- Offline ----------
@@ -243,6 +264,10 @@ export function evolve(state: IdleState): IdleState {
   const fresh = createIdleState(state.lastSeenAt);
   return {
     ...fresh,
+    // The egg is hatched once per game: element and egg boosts carry through every Evolve.
+    phase: "fight",
+    element: state.element,
+    eggBoosts: state.eggBoosts,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
     tier: state.tier + 1
   };
@@ -257,4 +282,61 @@ export function tierName(tier: number) {
 export function currentFloor(tier: number): VaultFloor {
   const floors = IDLE_CONFIG.floors;
   return floors[Math.min(Math.max(0, tier), floors.length - 1)];
+}
+
+// ---------- Egg phase ----------
+
+function advanceEgg(state: IdleState, seconds: number): AdvanceResult {
+  const gained = Math.max(0, seconds) * IDLE_CONFIG.egg.essencePerSecond;
+  // No essence before an egg is picked.
+  if (!state.element || gained <= 0) return { state, kills: 0, goldGained: 0, essenceGained: 0 };
+  return {
+    state: { ...state, essence: state.essence + gained, essenceEarned: state.essenceEarned + gained },
+    kills: 0,
+    goldGained: 0,
+    essenceGained: gained
+  };
+}
+
+export function chooseEgg(state: IdleState, element: IdleElement): IdleState {
+  if (state.phase !== "egg" || state.element) return state;
+  return { ...state, element };
+}
+
+export function tapEgg(state: IdleState): IdleState {
+  if (state.phase !== "egg" || !state.element) return state;
+  const add = IDLE_CONFIG.egg.essencePerTap;
+  return { ...state, essence: state.essence + add, essenceEarned: state.essenceEarned + add };
+}
+
+export function hatchProgress(state: IdleState) {
+  return Math.min(1, state.essenceEarned / IDLE_CONFIG.egg.hatchEssence);
+}
+
+export function canHatch(state: IdleState) {
+  return state.phase === "egg" && !!state.element && state.essenceEarned + EPSILON >= IDLE_CONFIG.egg.hatchEssence;
+}
+
+/** Cost of the next level of an egg boost, or null at max level. */
+export function eggBoostCost(id: EggBoostId, level: number) {
+  const b = IDLE_CONFIG.egg.boosts[id];
+  if (level >= b.maxLevel) return null;
+  return b.baseCost * Math.pow(b.costGrowth, level);
+}
+
+export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
+  if (state.phase !== "egg" || !state.element) return state;
+  const cost = eggBoostCost(id, state.eggBoosts[id]);
+  if (cost === null || state.essence + EPSILON < cost) return state;
+  return {
+    ...state,
+    essence: Math.max(0, state.essence - cost),
+    eggBoosts: { ...state.eggBoosts, [id]: state.eggBoosts[id] + 1 }
+  };
+}
+
+/** Hatch: the fight starts fresh at stage 1 as a Hatchling. Leftover essence has no further use. */
+export function hatch(state: IdleState): IdleState {
+  if (!canHatch(state)) return state;
+  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, enemyDamageTaken: 0, attackTimer: 0 };
 }
