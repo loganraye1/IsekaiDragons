@@ -35,7 +35,7 @@ export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.kicker}>IDLE CORE · EGG</Text>
+        <Text style={styles.kicker}>ISEKAI DRAGONS</Text>
         {idle.state.element ? <Incubate idle={idle} element={idle.state.element} /> : <PickEgg onPick={idle.pickEgg} />}
         <DevReset onReset={idle.resetSave} />
       </ScrollView>

@@ -1,0 +1,59 @@
+# Builds the web version of the game and publishes it to GitHub Pages:
+#   https://loganraye1.github.io/IsekaiDragons/
+# Runs on every push to the main branch, or by hand from the Actions tab.
+name: Deploy web version
+
+on:
+  push:
+    branches: [drake-production-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Export web build
+        # Pages serves this repo from /IsekaiDragons/ (see app.config.js).
+        env:
+          EXPO_BASE_URL: /IsekaiDragons
+        run: npx expo export --platform web --output-dir dist
+
+      # Pages must not run Jekyll over the build: it hides folders starting
+      # with "_", and Expo's code lives in _expo/.
+      - run: touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

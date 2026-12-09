@@ -23,6 +23,9 @@ import { DEV_SAVES, type DevSaveId } from "../devSaves";
 import type { IdlePrefs } from "../idlePrefs";
 import GameIcon, { type IconName } from "./GameIcon";
 import SaveBackupCard from "./SaveBackupCard";
+import appJson from "../../../app.json";
+
+const APP_VERSION = appJson.expo.version;
 
 const ICON_NAMES: IconName[] = [
   "claws", "quickening", "plunder", "coin", "soulfire", "evolve", "skull",
@@ -159,7 +162,7 @@ export default function IdleSettingsPanel({
         </View>
       ) : null}
 
-      <Text style={styles.footer}>Isekai Dragons · idle core</Text>
+      <Text style={styles.footer}>Isekai Dragons v{APP_VERSION}</Text>
     </ScrollView>
   );
 }

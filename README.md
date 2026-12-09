@@ -21,6 +21,17 @@ npm run iphone     # tunnel server, works off your Wi-Fi too
 
 Open Expo Go and scan the QR code. Expo Go shows its own icon and splash; the game's own ones appear only in real builds (see Releasing to TestFlight).
 
+## Web version
+
+Every push to `drake-production-integration` builds the web version and publishes it to GitHub Pages (`.github/workflows/deploy-web.yml`):
+
+**https://loganraye1.github.io/IsekaiDragons/**
+
+- Plays in any phone or desktop browser. On a phone, Share → Add to Home Screen installs it with its own icon, full screen.
+- Saves live in that browser. Clearing site data, or (on iPhone) not opening it for a few weeks unless it's on the Home Screen, can wipe them, so use Settings → Save backup.
+- Sound starts after the first tap (browsers block sound until then).
+- To test a build locally the way Pages serves it: `EXPO_BASE_URL=/IsekaiDragons npx expo export --platform web`, then serve `dist/` under `/IsekaiDragons/`. The page template and install icons are in `public/`.
+
 ## How the game works
 
 - **Egg:** pick an element (fire, water, earth, light, dark), warm the egg with taps and time, buy egg boosts, then hatch.
