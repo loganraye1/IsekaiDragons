@@ -1,34 +1,90 @@
 # Isekai Dragons
 
-Expo React Native idle dragon RPG prototype.
+An idle prestige game about raising a dragon, built with Expo (SDK 58) and React Native.
 
-## Run Locally
+Pick one of five dragon eggs and hatch it. Your dragon then fights its way down the Vault on its own while you spend the gold it earns. Evolve it from Hatchling to Ancient, collect relics, Rebirth deeper into the Vault, and raise your four clutch-mates as companions. Progress keeps going while the app is closed.
 
-Install dependencies, then start Expo:
+## Run locally
 
 ```bash
 npm install
-npm start
-```
-
-Useful scripts:
-
-```bash
+npm start          # Expo dev server
+npm run web        # in a browser
 npm run typecheck
-npm run ios
-npm run android
-npm run web
 ```
 
-## Test In Expo Go
-
-Start the tunnel server:
+## Test on a phone (Expo Go)
 
 ```bash
-npm run iphone
+npm run iphone     # tunnel server, works off your Wi-Fi too
 ```
 
-Open Expo Go on a device and scan the QR code from the terminal or browser dev tools. Use the in-app Settings panel for save export/import, reduced motion, haptics, and number formatting checks.
+Open Expo Go and scan the QR code. Expo Go shows its own icon and splash; the game's own ones appear only in real builds (see Releasing to TestFlight).
+
+## How the game works
+
+- **Egg:** pick an element (fire, water, earth, light, dark), warm the egg with taps and time, buy egg boosts, then hatch.
+- **Fighting:** the dragon attacks on its own. Each stage has 10 enemies and ends with a tougher one. Gold buys three upgrades: Claws (damage), Quickening (attack speed) and Plunder (gold).
+- **Evolve** (prestige layer 1): earn enough gold in a run to evolve, from Hatchling to Drake, Young Dragon, Dragon and Ancient. Each Evolve resets the run and gives soulfire (more gold) and a choice of 1 of 3 relics.
+- **Relics:** nine of them, from the Vault's five floors. Three can be equipped; finding one again levels it up (max 5).
+- **Rebirth** (prestige layer 2): at Ancient, push to the Rebirth stage, then start over as a Hatchling one depth deeper. Rebirth pays Starscale, a permanent boost to damage and gold. Egg, relics and achievements are kept.
+- **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
+- **Achievements:** 35 goals, each worth +2% gold forever.
+- **Also:** offline progress (half speed, up to 8 hours; relics can raise both), first-time tips, a Stats tab, synthesized sound effects, haptics, and save backup codes.
+
+## Project layout
+
+The app starts at `index.ts`, which mounts `src/screens/IdleScreen.tsx`.
+
+| Path | What's there |
+|---|---|
+| `src/idle/idleConfig.ts` | Every tuning number: costs, growth rates, relics, companions, Rebirth, achievements bonus. |
+| `src/idle/idleState.ts` | The game rules as pure functions. `advance()` runs the fight for any length of time and gives the same result in one jump as in many small steps, so live play, offline catch-up and the balance sim all share it. |
+| `src/idle/idleAchievements.ts`, `idleHints.ts` | Achievement and first-time-tip rules. |
+| `src/idle/idleStorage.ts`, `saveCode.ts` | Saving, loading, migrating old saves, and backup codes. |
+| `src/idle/useIdleLoop.ts` | The frame loop, offline catch-up, and every player action. |
+| `src/idle/IdleBattleView.tsx`, `src/idle/ui/` | The battle scene, tabs, overlays and icons. |
+| `src/idle/feedback.ts` | Sound and haptic cues. |
+| `assets/` | Dragon, egg, enemy and floor art; `assets/sfx/` sounds; `assets/app/` app icon and splash. |
+
+`App.tsx` and most of `src/` outside `src/idle/` are the earlier roguelite adventure prototype. It's kept in the repo but not mounted. The idle game only borrows its art (dragons, eggs, enemies, floors) and the theme colors.
+
+## Tuning and the balance sim
+
+Change numbers in `src/idle/idleConfig.ts`, then check pacing with the sim. It plays a perfect-buying player through the real rules:
+
+```bash
+npm run sim:idle                                   # minutes to each Evolve, first life
+node scripts/sim-idle-balance.js --relics          # with relic picks, averaged over 40 seeded runs
+node scripts/sim-idle-balance.js --lives 10        # whole lives with Rebirth
+node scripts/sim-idle-balance.js --egg max         # egg boosts maxed
+node scripts/sim-idle-balance.js --no-achievements # leave the achievement bonus out
+SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
+```
+
+Current targets: about 12 to 14 minutes per Evolve in the first life (about 49 minutes to Ancient). Later lives get shorter, settling around 12 to 13 minutes.
+
+## Sound effects
+
+All sounds are synthesized by `scripts/gen-sfx.js` into `assets/sfx/`. Edit a recipe and rerun it; unchanged sounds come out byte-identical.
+
+```bash
+node scripts/gen-sfx.js
+```
+
+## Saves
+
+- Stored on the device with AsyncStorage under `isekai-dragons-idle-v1` (save format version 2). Sound and haptics preferences are stored separately.
+- New fields are filled in on load, so old saves keep working. Version 1 saves (from before the egg phase) are migrated.
+- Settings has **Save backup**: a copyable code (`IDRG1-...`) to restore progress or move it to another phone. Codes are checked (a checksum plus sanity checks) before anything is replaced.
+
+## Dev tools
+
+In development builds, Settings also has:
+
+- **Dev test saves:** jump to Ancient, ready to Rebirth or a few stages short (keeps your egg).
+- **Show tips again:** replays the first-time tips.
+- A readout of the current state, and a grid of every game icon.
 
 ## Releasing to TestFlight
 
@@ -68,14 +124,8 @@ Each release:
 
 Testers install the TestFlight app, accept the invite, and get updates automatically.
 
-## Balance Values
+## Art
 
-Game tuning lives in `src/balance.ts` under the `BALANCE` object. It controls evolution costs, upgrade pricing/scaling, quest reward scaling, enemy HP scaling, drop rates, and reincarnation constants.
-
-Current balance version: `0.1.0`.
-
-The first 15-minute target balance is stable and should stay frozen until real device playtesting. Expected result: Drake, Ember Woods, about 8-12 defeats, 1 treasure, 0-1 equipment, and Rebirth locked.
-
-## Art Status
-
-The Fire, Water, and Earth hatchlings in `assets/dragons/` are production-approved for the current visual direction. Use them as the continuity reference before generating Drakes so each evolution feels like the same companion growing up.
+- Dragon art lives in `assets/dragons/<element>/`: hatchling, three drake classes, and six young-dragon looks. Dragon and Ancient reuse the young-dragon art drawn bigger until their own art exists.
+- Breath effects for the non-fire elements are recolors of the painted fire breath (`assets/effects/breath/`).
+- Game icons are drawn in code (`src/idle/ui/GameIcon.tsx`).
