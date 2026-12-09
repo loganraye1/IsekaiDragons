@@ -26,6 +26,7 @@ import {
   type IdleState
 } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
+import { buildDevSave, type DevSaveId } from "./devSaves";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 export type KillBatch = { id: number; kills: number; gold: number };
@@ -214,6 +215,13 @@ export function useIdleLoop() {
     commit(current.equippedRelics.includes(id) ? unequipRelic(current, id) : equipRelic(current, id));
   }, [commit]);
 
+  /** Dev builds only (Settings): replace the save with a test save. */
+  const loadDevSave = useCallback((id: DevSaveId) => {
+    pendingSecondsRef.current = 0;
+    commit(buildDevSave(id, stateRef.current));
+    persistNow();
+  }, [commit, persistNow]);
+
   const resetSave = useCallback(() => {
     void clearIdleState();
     pendingSecondsRef.current = 0;
@@ -236,6 +244,7 @@ export function useIdleLoop() {
     rebirth: doRebirth,
     pickRelic,
     toggleRelic,
+    loadDevSave,
     resetSave
   };
 }

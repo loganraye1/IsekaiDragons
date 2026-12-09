@@ -19,6 +19,7 @@ import {
   type IdleState
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
+import { DEV_SAVES, type DevSaveId } from "../devSaves";
 import GameIcon, { type IconName } from "./GameIcon";
 
 const ICON_NAMES: IconName[] = [
@@ -26,8 +27,17 @@ const ICON_NAMES: IconName[] = [
   "lock", "companions", "relics", "stats", "settings", "defeated", "hourglass", "starscale", "eye"
 ];
 
-export default function IdleSettingsPanel({ state, onReset }: { state: IdleState; onReset: () => void }) {
+export default function IdleSettingsPanel({
+  state,
+  onReset,
+  onLoadDevSave
+}: {
+  state: IdleState;
+  onReset: () => void;
+  onLoadDevSave: (id: DevSaveId) => void;
+}) {
   const [confirm, setConfirm] = useState(false);
+  const [devConfirm, setDevConfirm] = useState<DevSaveId | null>(null);
   const egg = state.element ? dragonForms.find((f) => f.stage === "egg" && f.element === state.element) : undefined;
 
   return (
@@ -68,6 +78,31 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
           </Pressable>
         ) : null}
       </View>
+
+      {__DEV__ ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Dev test saves</Text>
+          <Text style={styles.muted}>Replaces your current progress (keeps your egg). Dev builds only.</Text>
+          {DEV_SAVES.map((d) => {
+            const armed = devConfirm === d.id;
+            return (
+              <Pressable
+                key={d.id}
+                onPress={() => {
+                  if (armed) {
+                    setDevConfirm(null);
+                    onLoadDevSave(d.id);
+                  } else setDevConfirm(d.id);
+                }}
+                style={[styles.devButton, armed && styles.devButtonArmed]}
+              >
+                <Text style={styles.devButtonText}>{armed ? "Tap again to load" : d.label}</Text>
+                <Text style={styles.devButtonNote}>{d.note}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
 
       {__DEV__ ? (
         <View style={styles.card}>
@@ -117,6 +152,10 @@ const styles = StyleSheet.create({
   resetButtonConfirm: { backgroundColor: c.danger },
   resetText: { color: c.text, fontWeight: "800" },
   cancel: { alignItems: "center", paddingVertical: 4 },
+  devButton: { borderWidth: 1, borderColor: "#8fb8ff", borderRadius: uiTheme.radius.sm, paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
+  devButtonArmed: { backgroundColor: "rgba(143,184,255,0.25)" },
+  devButtonText: { color: c.text, fontWeight: "800", fontSize: 14 },
+  devButtonNote: { color: c.faint, fontSize: 11 },
   iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   iconCell: { width: 64, alignItems: "center", gap: 2 },
   iconLabel: { color: c.faint, fontSize: 9 },

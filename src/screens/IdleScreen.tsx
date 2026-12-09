@@ -54,7 +54,7 @@ export default function IdleScreen() {
         <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
         <View style={styles.body}>
           {tab === "settings" ? (
-            <IdleSettingsPanel state={idle.state} onReset={idle.resetSave} />
+            <IdleSettingsPanel state={idle.state} onReset={idle.resetSave} onLoadDevSave={idle.loadDevSave} />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : (
