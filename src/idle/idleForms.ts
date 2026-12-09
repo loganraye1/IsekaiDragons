@@ -22,7 +22,9 @@ export const FORM_UNIT: Record<FormStat, number> = {
   // Attack-focused branches: a bigger bonus, to one attack only.
   claw: 0.1,
   tail: 0.15,
-  breath: 0.12
+  breath: 0.12,
+  // Defense branches: max HP.
+  hp: 0.25
 };
 export const FORM_TIER_WEIGHT = [1, 1, 1.5, 2];
 

@@ -16,7 +16,8 @@ const RELIC_ICON: Record<RelicId, IconName> = {
   umbralEye: "eye",
   voidHourglass: "hourglass",
   roaringHorn: "evolve",
-  stormSigil: "quickening"
+  stormSigil: "quickening",
+  dragonhide: "scales"
 };
 
 export const FLOOR_COLOR: Record<VaultFloor, string> = {
@@ -64,6 +65,8 @@ export function relicEffectText(id: RelicId, level: number) {
       return `Abilities last +${pct(amount)} longer`;
     case "abilityCooldown":
       return `Abilities recharge ${pct(Math.min(1 - IDLE_CONFIG.abilities.minCooldownShare, amount))} faster`;
+    case "hp":
+      return `+${pct(amount)} dragon HP`;
   }
 }
 

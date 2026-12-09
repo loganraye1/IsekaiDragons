@@ -37,7 +37,7 @@ import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
 import type { AttackKind } from "./idleCombat";
 
-export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
+export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean };
 // What the last fight step did, for the battle view: attacks landed (the last
 // one's kind picks the animation), kills and the gold they paid.
 export type KillBatch = { id: number; kills: number; gold: number; attacks: number; lastAttack: AttackKind | null; defeats: number };
@@ -99,7 +99,9 @@ export function useIdleLoop() {
         kills: result.kills,
         goldGained: result.goldGained,
         essenceGained: result.essenceGained,
-        capped: result.capped
+        capped: result.capped,
+        defeats: result.defeats ?? 0,
+        farming: result.state.retreated
       });
     }
   }, [commit]);

@@ -96,6 +96,18 @@ function bestBuy(state) {
         const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
         if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
       }
+      // Companions add damage too (with x2 milestones): weigh them the same way.
+      for (const el of S.clutchMates(state.element)) {
+        if (!S.companionUnlocked(state, el)) continue;
+        const level = S.companionLevel(state, el);
+        const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
+        for (const n of new Set([1, toMilestone])) {
+          const cost = S.companionBulkCost(state, el, n);
+          const next = danger({ ...state, companions: { ...state.companions, [el]: level + n } });
+          const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
+          if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "companion", id: el, n, cost, gain };
+        }
+      }
       if (pick) return pick;
     }
   }
@@ -291,7 +303,7 @@ function runLives() {
         const gain = S.starscaleGain(state);
         if (gain > lastGain) { lastGain = gain; sinceGain = 0; }
         if (S.canRebirth(state) && sinceGain > PUSH_LIMIT) break;
-        if (ancient > 12 * 3600) throw new Error(`life ${life + 1}: Ancient never reached Rebirth (stage ${state.stage}, ${state.stats.defeats} defeats)`);
+        if (ancient > 12 * 3600) { if (process.env.SIM_DEBUG) console.log(JSON.stringify({ hp: S.dragonMaxHp(state), hurt: S.waveHurtAt(state, state.stage + 1), up: state.upgrades, comp: state.companions, gold: state.gold, relics: state.equippedRelics, path: state.evolvePath, waveT: S.waveTime(state), retreated: state.retreated })); throw new Error(`life ${life + 1}: Ancient never reached Rebirth (stage ${state.stage}, ${state.stats.defeats} defeats)`); }
       }
       r.ancientMin += ancient / 60 / SEEDS;
       r.stage += state.stage / SEEDS;

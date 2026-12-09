@@ -17,7 +17,8 @@ const ICON: Record<HoardId, IconName> = {
   abilityMastery: "quickening",
   bountyHunter: "defeated",
   luckyRelics: "relics",
-  patientHoard: "hourglass"
+  patientHoard: "hourglass",
+  thickHide: "scales"
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -43,6 +44,8 @@ export function hoardEffectText(id: HoardId, level: number) {
       return `+${level * e} relic ${level * e === 1 ? "choice" : "choices"} at every Evolve and Rebirth`;
     case "patientHoard":
       return `Time away: +${pct(level * e)} speed, +${level}h counted`;
+    case "thickHide":
+      return `Dragon HP +${pct(level * e)}`;
   }
 }
 

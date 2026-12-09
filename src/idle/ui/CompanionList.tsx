@@ -44,6 +44,8 @@ export function perkText(stat: RelicStat | FormStat, amount: number) {
       return `Upgrades & companions ${pct(amount)} cheaper`;
     case "offline":
       return `Offline earns +${pct(amount)} more`;
+    case "hp":
+      return `+${pct(amount)} dragon HP`;
     case "claw":
       return `+${pct(amount)} Claw damage`;
     case "tail":

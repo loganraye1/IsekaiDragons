@@ -240,7 +240,9 @@ export function loadout(state: IdleState): Loadout {
 export function dragonMaxHp(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
   const floor = enemyHp(dragon.hpFloorStage, state.depth) * dragon.hpFloorMultiple;
-  return (dragon.hpPerDamage * damagePerHit(state) + floor) * (1 + (state.upgrades.scales ?? 0) * upgrades.scales.effectPerLevel);
+  const scales = 1 + (state.upgrades.scales ?? 0) * upgrades.scales.effectPerLevel;
+  const hide = 1 + statBonus(state, "hp") + hoardLevel(state, "thickHide") * IDLE_CONFIG.hoard.list.thickHide.effect;
+  return (dragon.hpPerDamage * damagePerHit(state) + floor) * scales * hide;
 }
 
 /** Damage per second one standing enemy deals to the dragon at a stage. */

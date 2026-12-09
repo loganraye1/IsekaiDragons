@@ -17,9 +17,10 @@ export type RelicId =
   | "umbralEye"
   | "voidHourglass"
   | "roaringHorn"
-  | "stormSigil";
+  | "stormSigil"
+  | "dragonhide";
 export type AbilityId = "frenzy" | "inferno" | "goldRush";
-export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard";
+export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
   | "damage"
@@ -32,7 +33,8 @@ export type RelicStat =
   | "depthGold"
   | "offlineCap"
   | "abilityDuration"
-  | "abilityCooldown";
+  | "abilityCooldown"
+  | "hp";
 
 type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
 
@@ -88,7 +90,7 @@ export const IDLE_CONFIG = {
   // earned); the pouch is starscale earned minus Hoard spending. Level n (from
   // 0) costs baseCost + costStep * n. Kept through Evolve and Rebirth.
   hoard: {
-    order: ["deepPockets", "dragonMight", "swiftEvolve", "starborn", "abilityMastery", "bountyHunter", "luckyRelics", "patientHoard"] as HoardId[],
+    order: ["deepPockets", "dragonMight", "thickHide", "swiftEvolve", "starborn", "abilityMastery", "bountyHunter", "luckyRelics", "patientHoard"] as HoardId[],
     list: {
       // gold per kill x(1 + effect) per level, compounding
       deepPockets: { name: "Deep Pockets", maxLevel: 10, baseCost: 3, costStep: 3, effect: 0.15 },
@@ -105,7 +107,9 @@ export const IDLE_CONFIG = {
       // +effect relic choice per level
       luckyRelics: { name: "Lucky Relics", maxLevel: 2, baseCost: 2, costStep: 2, effect: 1 },
       // offline rate +effect and +1 hour of time away counted, per level
-      patientHoard: { name: "Patient Hoard", maxLevel: 5, baseCost: 1, costStep: 1, effect: 0.1 }
+      patientHoard: { name: "Patient Hoard", maxLevel: 5, baseCost: 1, costStep: 1, effect: 0.1 },
+      // dragon max HP +effect per level (additive)
+      thickHide: { name: "Thick Hide", maxLevel: 10, baseCost: 1, costStep: 1, effect: 0.25 }
     } satisfies Record<HoardId, { name: string; maxLevel: number; baseCost: number; costStep: number; effect: number }>
   },
 
@@ -221,7 +225,9 @@ export const IDLE_CONFIG = {
       // Abilities last +15% longer per level
       roaringHorn: { name: "Roaring Horn", floor: "earth", stat: "abilityDuration", effectPerLevel: 0.15 },
       // Abilities recharge 10% faster per level (cooldown x0.5 at level 5)
-      stormSigil: { name: "Storm Sigil", floor: "fire", stat: "abilityCooldown", effectPerLevel: 0.1 }
+      stormSigil: { name: "Storm Sigil", floor: "fire", stat: "abilityCooldown", effectPerLevel: 0.1 },
+      // +30% dragon max HP per level
+      dragonhide: { name: "Dragonhide", floor: "earth", stat: "hp", effectPerLevel: 0.3 }
     } satisfies Record<RelicId, RelicDef>,
     order: [
       "sunstoneFang",
@@ -234,7 +240,8 @@ export const IDLE_CONFIG = {
       "umbralEye",
       "voidHourglass",
       "roaringHorn",
-      "stormSigil"
+      "stormSigil",
+      "dragonhide"
     ] as RelicId[]
   },
 
@@ -261,7 +268,7 @@ export const IDLE_CONFIG = {
       // look: which drake / young-dragon art they grow into.
       fire: { name: "Cinder", stat: "damage", amount: 0.15, look: { dragonClass: "raider", path: "physical" } },
       water: { name: "Ripple", stat: "speed", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
-      earth: { name: "Pebble", stat: "bossGold", amount: 1, look: { dragonClass: "guardian", path: "physical" } },
+      earth: { name: "Pebble", stat: "hp", amount: 0.3, look: { dragonClass: "guardian", path: "physical" } },
       light: { name: "Glimmer", stat: "gold", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
       dark: { name: "Murk", stat: "discount", amount: 0.1, look: { dragonClass: "raider", path: "elemental" } }
     } satisfies Record<

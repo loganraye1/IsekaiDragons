@@ -6,7 +6,7 @@
 
 import type { IdleElement } from "./idleConfig";
 
-export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount" | "claw" | "tail" | "breath";
+export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount" | "claw" | "tail" | "breath" | "hp";
 export type ArtClass = "guardian" | "raider" | "mystic";
 
 export type YoungForm = { name: string; mastery: "Sovereign" | "Warden"; forbidden: "Avatar" | "Ravager" };
@@ -135,7 +135,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Stone",
       idea: "defense / guard",
-      stat: "tail",
+      stat: "hp",
       artClass: "guardian",
       color: "#c4a46b",
       young: [
@@ -232,7 +232,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Sacred",
       idea: "barrier / blessing",
-      stat: "offline",
+      stat: "hp",
       artClass: "guardian",
       color: "#fffde7",
       young: [

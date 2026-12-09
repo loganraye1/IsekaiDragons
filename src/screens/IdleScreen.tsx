@@ -160,6 +160,15 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
           <GoldIcon size={26} />
           <Text style={styles.reportGold}>+{formatNumber(r.goldGained)} gold</Text>
         </View>
+        {r.defeats > 0 ? (
+          <View style={styles.reportGoldRow}>
+            <GameIcon name="scales" size={20} />
+            <Text style={styles.reportWarn}>
+              Knocked back {r.defeats === 1 ? "once" : `${formatNumber(r.defeats)} times`}
+              {r.farming ? ` · farming stage ${idle.state.stage}. Scales or damage will push it on.` : ""}
+            </Text>
+          </View>
+        ) : null}
         <Pressable onPress={idle.dismissOfflineReport} style={styles.reportButton}>
           <Text style={styles.reportButtonText}>Collect</Text>
         </Pressable>
@@ -196,6 +205,7 @@ const styles = StyleSheet.create({
   },
   reportTitle: { color: c.text, fontSize: 20, fontWeight: "900" },
   reportLine: { color: c.text, fontSize: 15, fontWeight: "700" },
+  reportWarn: { flexShrink: 1, color: "#ff9aa6", fontSize: 13, fontWeight: "700" },
   reportGoldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   reportGold: { color: c.gold, fontSize: 26, fontWeight: "900" },
   reportButton: { marginTop: 8, backgroundColor: c.gold, borderRadius: uiTheme.radius.sm, paddingVertical: 12, paddingHorizontal: 40 },
