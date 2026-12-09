@@ -30,20 +30,43 @@ npm run iphone
 
 Open Expo Go on a device and scan the QR code from the terminal or browser dev tools. Use the in-app Settings panel for save export/import, reduced motion, haptics, and number formatting checks.
 
-## Production Build Later
+## Releasing to TestFlight
 
-This project is Expo Go compatible today. For a closed TestFlight-style build later, set up EAS Build, confirm the `ios.bundleIdentifier` and `ios.buildNumber` in `app.json`, then create an iOS build:
+Everything in the repo is ready: app icon and splash (`assets/app/`), version in `app.json`, and build profiles in `eas.json`. Build numbers are managed by EAS and go up by one on every production build.
 
-```bash
-npx eas build --platform ios
-```
-
-Before submitting, run:
+One-time setup (needs an Apple Developer Program membership, $99/year):
 
 ```bash
-npm run typecheck
-npx expo-doctor
+npx eas-cli login        # your Expo account (same one as expo login)
+npx eas-cli init         # links this project to EAS; adds a projectId to app.json, commit it
 ```
+
+Each release:
+
+1. Bump `expo.version` in `app.json` (and `package.json`), add a section to `RELEASE_NOTES.md`, and run the checks:
+
+   ```bash
+   npm run typecheck
+   npx expo-doctor
+   ```
+
+2. Build in the cloud. The first time, it asks for your Apple ID and offers to create the signing certificate and provisioning profile: say yes.
+
+   ```bash
+   npx eas-cli build --platform ios --profile production
+   ```
+
+3. Upload the build to App Store Connect. The first time, it offers to create the app record for `com.logan.isekaidragons`.
+
+   ```bash
+   npx eas-cli submit --platform ios --latest
+   ```
+
+4. In App Store Connect, open the app, then TestFlight. After Apple finishes processing (usually 5-30 minutes), add testers:
+   - Internal testers (people on your App Store Connect team, up to 100) can install right away.
+   - External testers (anyone with an email or a public link) need a short Beta App Review for the first build.
+
+Testers install the TestFlight app, accept the invite, and get updates automatically.
 
 ## Balance Values
 

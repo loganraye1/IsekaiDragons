@@ -2,7 +2,7 @@
   "expo": {
     "name": "Isekai Dragons",
     "slug": "isekai-dragons",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
@@ -10,22 +10,36 @@
     ],
     "ios": {
       "bundleIdentifier": "com.logan.isekaidragons",
-      "buildNumber": "2",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
-    "android": {},
-    "web": {},
+    "android": {
+      "package": "com.logan.isekaidragons",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app/adaptive-icon.png",
+        "backgroundColor": "#160c2f"
+      }
+    },
+    "web": {
+      "favicon": "./assets/app/favicon.png"
+    },
     "plugins": [
       "expo-image",
       "expo-status-bar",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#160c2f"
+          "backgroundColor": "#160c2f",
+          "image": "./assets/app/splash-icon.png",
+          "imageWidth": 220
         }
       ],
       "expo-audio",
       "expo-asset"
-    ]
+    ],
+    "icon": "./assets/app/icon.png",
+    "backgroundColor": "#160c2f"
   }
 }

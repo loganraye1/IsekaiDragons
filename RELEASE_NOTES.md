@@ -1,5 +1,26 @@
 # Isekai Dragons Release Notes
 
+## v0.3.0
+
+The first build meant for other players: the idle prestige game, ready for TestFlight.
+
+### The game
+
+- Pick one of five dragon eggs, warm it, and hatch it. Your dragon fights through the Vault on its own; spend gold on Claws, Quickening and Plunder.
+- Evolve through Hatchling, Drake, Young Dragon, Dragon and Ancient. Each Evolve grants soulfire (more gold) and a relic choice.
+- Relics: nine of them across the Vault's floors, three equipped at once, duplicates level up.
+- Rebirth after Ancient: start over deeper in the Vault with Starscale, a permanent damage and gold boost. Floors cycle with depth.
+- Companions: your four clutch-mates join as you go deeper, add their damage to every attack, bond at Lv 25 for a perk, and grow into drakes and young dragons with Rebirth depth.
+- Achievements: 35 goals, each worth +2% gold forever.
+- Offline progress, first-time tips, a Stats tab, sound effects and haptics.
+- Save backup codes in Settings, to restore progress or move to another phone.
+
+### Release setup
+
+- App icon, splash screen and Android adaptive icon from the fire hatchling art.
+- EAS build profiles (`eas.json`); build numbers managed remotely.
+- Declares no non-exempt encryption, so TestFlight uploads skip the export-compliance question.
+
 ## v0.1.0-alpha
 
 Locked baseline for the first real-device playtest pass. This build is a vertical slice, not a content-complete game.
