@@ -1,4 +1,4 @@
-// Small "Achievement earned" toast near the bottom of the battle scene. Shows
+// Small "Achievement earned" toast over the battle scene (IdleScreen places it). Shows
 // each newly earned achievement for a few seconds, one after another; no tap
 // needed (tapping skips to the next). Never covers the enemy's health bar.
 

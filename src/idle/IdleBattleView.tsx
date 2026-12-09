@@ -16,6 +16,7 @@ import { IDLE_CONFIG, MAX_TIER, type VaultFloor } from "./idleConfig";
 import {
   attacksPerSecond,
   clutchMates,
+  companionGrowth,
   companionLevel,
   currentEnemyHp,
   currentFloor,
@@ -61,8 +62,10 @@ export default function IdleBattleView({
   const groundHeight = height * 0.08;
   const fightHeight = height * 0.62; // room below the HUD
   const dragonSize = Math.min(fightHeight * 0.95, width * 0.46) * art.scale;
-  // Companions: small hatchlings at the dragon's feet, only once they have a level.
-  const companionSize = Math.min(fightHeight * 0.95, width * 0.46) * 0.34;
+  // Companions: at the dragon's feet, only once they have a level. They grow
+  // (hatchling -> drake -> young dragon) with Rebirth depth.
+  const growth = companionGrowth(state.depth);
+  const companionSize = Math.min(fightHeight * 0.95, width * 0.46) * 0.34 * growth.scale;
   const fighters = clutchMates(state.element).filter((el) => companionLevel(state, el) > 0);
 
   // The enemy on screen lags the state by one death animation, so the
@@ -282,7 +285,7 @@ export default function IdleBattleView({
             style={[
               styles.sprite,
               {
-                left: sideMargin + i * companionSize * 0.62,
+                left: sideMargin + i * companionSize * (0.62 / growth.scale),
                 bottom: groundHeight * 0.2 + (i % 2 === 0 ? 0 : companionSize * 0.08),
                 width: companionSize,
                 height: companionSize,
@@ -293,9 +296,9 @@ export default function IdleBattleView({
           >
             <DragonImage
               element={el}
-              stage="hatchling"
-              dragonClass={IDLE_DRAGON_LOOK.dragonClass}
-              path={IDLE_DRAGON_LOOK.path}
+              stage={growth.stage}
+              dragonClass={IDLE_CONFIG.companions.roster[el].look.dragonClass}
+              path={IDLE_CONFIG.companions.roster[el].look.path}
               size={companionSize}
               style={styles.faceRight}
             />

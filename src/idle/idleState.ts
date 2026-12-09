@@ -419,10 +419,23 @@ export function nextCompanionMilestone(level: number) {
 }
 
 /** One companion's assist before global damage multipliers. */
+/** How grown-up the companions are at a depth (last growth stage reached). */
+export function companionGrowth(depth: number) {
+  const stages = IDLE_CONFIG.companions.growth;
+  let current: (typeof stages)[number] = stages[0];
+  for (const g of stages) if (depth >= g.minDepth) current = g;
+  return current;
+}
+
 function companionBase(state: IdleState, element: IdleElement, level = companionLevel(state, element)) {
   const slot = companionSlot(state, element);
   if (slot < 0 || level <= 0) return 0;
-  return IDLE_CONFIG.companions.slots[slot].damagePerLevel * level * companionMilestoneMultiplier(level);
+  return (
+    IDLE_CONFIG.companions.slots[slot].damagePerLevel *
+    level *
+    companionMilestoneMultiplier(level) *
+    companionGrowth(state.depth).damageMultiplier
+  );
 }
 
 function companionBaseDamage(state: IdleState) {

@@ -229,6 +229,7 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
   }, [confirm]);
   const gain = starscaleGain(state);
   const after = state.starscale + gain;
+  const growsNext = IDLE_CONFIG.companions.growth.find((g) => g.minDepth === state.depth + 1);
   return (
     <View style={[styles.row, styles.rebirthRow]}>
       <View style={[styles.iconFrame, styles.rebirthIconFrame]}>
@@ -244,7 +245,7 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
         <Text style={styles.rowName}>Rebirth → Depth {state.depth + 1}</Text>
         <Text style={styles.rowEffect}>
           +{gain} starscale: damage & gold ×{formatNumber(starscaleMultiplier(state.starscale))} → ×
-          {formatNumber(starscaleMultiplier(after))}. Choose a relic. Back to Hatchling; soulfire resets, egg and relics stay.
+          {formatNumber(starscaleMultiplier(after))}.{growsNext ? ` Companions grow into ${growsNext.name === "Drake" ? "drakes" : "young dragons"} (damage ×${growsNext.damageMultiplier}).` : ""} Choose a relic. Back to Hatchling; soulfire resets, egg and relics stay.
         </Text>
       </View>
       <Pressable

@@ -151,12 +151,28 @@ export const IDLE_CONFIG = {
     bondLevel: 25,
     // Name and bond perk per element. Perk stats add to the relic stats of the same name.
     roster: {
-      fire: { name: "Cinder", stat: "damage", amount: 0.15 },
-      water: { name: "Ripple", stat: "speed", amount: 0.1 },
-      earth: { name: "Pebble", stat: "bossGold", amount: 1 },
-      light: { name: "Glimmer", stat: "gold", amount: 0.1 },
-      dark: { name: "Murk", stat: "discount", amount: 0.1 }
-    } satisfies Record<IdleElement, { name: string; stat: RelicStat; amount: number }>
+      // look: which drake / young-dragon art they grow into.
+      fire: { name: "Cinder", stat: "damage", amount: 0.15, look: { dragonClass: "raider", path: "physical" } },
+      water: { name: "Ripple", stat: "speed", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
+      earth: { name: "Pebble", stat: "bossGold", amount: 1, look: { dragonClass: "guardian", path: "physical" } },
+      light: { name: "Glimmer", stat: "gold", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
+      dark: { name: "Murk", stat: "discount", amount: 0.1, look: { dragonClass: "raider", path: "elemental" } }
+    } satisfies Record<
+      IdleElement,
+      {
+        name: string;
+        stat: RelicStat;
+        amount: number;
+        look: { dragonClass: "guardian" | "raider" | "mystic"; path: "physical" | "elemental" };
+      }
+    >,
+    // Companions grow up with Rebirth depth (all four together). Each stage
+    // multiplies their assist damage and draws them bigger in battle.
+    growth: [
+      { stage: "hatchling", name: "Hatchling", minDepth: 0, damageMultiplier: 1, scale: 1 },
+      { stage: "drake", name: "Drake", minDepth: 1, damageMultiplier: 2, scale: 1.2 },
+      { stage: "young", name: "Young dragon", minDepth: 3, damageMultiplier: 4, scale: 1.38 }
+    ] as const
   },
 
   // Achievements (list in idleAchievements.ts): each one earned adds this to
@@ -183,7 +199,7 @@ export const IDLE_CONFIG = {
     hpGrowthPerDepth: 2.75,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
-    thresholdGrowthPerDepth: 3
+    thresholdGrowthPerDepth: 5
   },
 
   // Warden's Vault floor per tier, shifted one floor per depth and cycling

@@ -100,8 +100,8 @@ export default function IdleScreen() {
           )}
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />
-        {/* Toast sits at the bottom of the battle scene, clear of the HP bar and tips. */}
-        <AchievementToast batch={idle.lastAchievements} top={stageHeight - 64} />
+        {/* Toast sits under the stage line, clear of the HP bar and the companions; below a tip if one is up. */}
+        <AchievementToast batch={idle.lastAchievements} top={hint ? stageHeight - 64 : Math.round(stageHeight * 0.3)} />
         {hint ? (
           <HintBanner
             hint={hint}

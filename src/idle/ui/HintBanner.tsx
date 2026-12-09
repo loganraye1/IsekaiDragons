@@ -4,13 +4,11 @@
 
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
-import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG } from "../idleConfig";
 import type { HintId, HintTab } from "../idleHints";
 import { clutchMates, companionBonded, rebirthMinStage, type IdleState } from "../idleState";
-import { IDLE_DRAGON_LOOK } from "../idleVisuals";
-import { perkText } from "./CompanionList";
+import { CompanionArt, perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
 
 type HintText = { title: string; body: string; icon: IconName | { hatchling: ReturnType<typeof clutchMates>[number] } };
@@ -71,6 +69,15 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: `No more Evolves. Push as deep as you can: at stage ${rebirthMinStage(state.depth)} you can Rebirth.`,
         icon: "evolve"
       };
+    case "growDrake":
+    case "growYoung": {
+      const g = IDLE_CONFIG.companions.growth[id === "growDrake" ? 1 : 2];
+      return {
+        title: id === "growDrake" ? "Your clutch-mates grew up!" : "Your clutch-mates are young dragons!",
+        body: `Rebirth made them stronger: companion damage ×${g.damageMultiplier}.${id === "growDrake" ? ` They grow again at depth ${IDLE_CONFIG.companions.growth[2].minDepth}.` : ""}`,
+        icon: { hatchling: mates[0] }
+      };
+    }
     case "rebirthReady":
       return {
         title: "Rebirth is ready",
@@ -110,7 +117,7 @@ export default function HintBanner({
           {typeof text.icon === "string" ? (
             <GameIcon name={text.icon} size={30} />
           ) : (
-            <DragonImage element={text.icon.hatchling} stage="hatchling" dragonClass={IDLE_DRAGON_LOOK.dragonClass} path={IDLE_DRAGON_LOOK.path} size={40} />
+            <CompanionArt element={text.icon.hatchling} depth={state.depth} size={40} />
           )}
         </View>
         <View style={styles.body}>

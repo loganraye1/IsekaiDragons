@@ -9,6 +9,7 @@ import { IDLE_CONFIG, type IdleElement, type RelicStat } from "../idleConfig";
 import {
   clutchMates,
   companionBonded,
+  companionGrowth,
   companionBulkCost,
   companionDamage,
   companionLevel,
@@ -20,7 +21,6 @@ import {
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
-import { IDLE_DRAGON_LOOK } from "../idleVisuals";
 import type { BuyMode } from "./DragonTab";
 import { rowStyles } from "./DragonTab";
 import GameIcon from "./GameIcon";
@@ -53,6 +53,7 @@ export default function CompanionList({ idle, mode }: { idle: IdleLoop; mode: Bu
       <Text style={styles.intro}>
         Your clutch-mates fight beside you, adding their damage to every attack. Levels reset when you Evolve.
       </Text>
+      <GrowthLine depth={state.depth} />
       {clutchMates(state.element).map((el) =>
         companionUnlocked(state, el) ? (
           <CompanionRow key={el} element={el} state={state} mode={mode} onBuy={() => idle.buyCompanion(el, mode)} />
@@ -77,7 +78,7 @@ function CompanionRow({ element, state, mode, onBuy }: { element: IdleElement; s
   return (
     <View style={[rowStyles.row, bonded && { borderColor: color }]}>
       <View style={[rowStyles.iconFrame, { borderColor: color }]}>
-        <DragonImage element={element} stage="hatchling" dragonClass={IDLE_DRAGON_LOOK.dragonClass} path={IDLE_DRAGON_LOOK.path} size={44} />
+        <CompanionArt element={element} depth={state.depth} size={44} />
       </View>
       <View style={rowStyles.rowBody}>
         <Text style={rowStyles.rowName}>
@@ -110,7 +111,7 @@ function LockedRow({ element, state }: { element: IdleElement; state: IdleState 
     <View style={[rowStyles.row, styles.locked]}>
       <View style={rowStyles.iconFrame}>
         <View style={styles.silhouette}>
-          <DragonImage element={element} stage="hatchling" dragonClass={IDLE_DRAGON_LOOK.dragonClass} path={IDLE_DRAGON_LOOK.path} size={44} />
+          <CompanionArt element={element} depth={state.depth} size={44} />
         </View>
         <View style={styles.lock}>
           <GameIcon name="lock" size={16} />
@@ -127,7 +128,27 @@ function LockedRow({ element, state }: { element: IdleElement; state: IdleState 
   );
 }
 
+/** A companion at its current growth stage. */
+export function CompanionArt({ element, depth, size }: { element: IdleElement; depth: number; size: number }) {
+  const look = IDLE_CONFIG.companions.roster[element].look;
+  return <DragonImage element={element} stage={companionGrowth(depth).stage} dragonClass={look.dragonClass} path={look.path} size={size} />;
+}
+
+/** "Drake · damage x2. Grows into a Young dragon at depth 3." */
+function GrowthLine({ depth }: { depth: number }) {
+  const growth = companionGrowth(depth);
+  const next = IDLE_CONFIG.companions.growth.find((g) => g.minDepth > depth);
+  return (
+    <Text style={styles.growth}>
+      {growth.name}
+      {growth.damageMultiplier > 1 ? ` · damage ×${growth.damageMultiplier}` : ""}
+      {next ? `. They grow into ${next.name === "Drake" ? "drakes" : "young dragons"} at depth ${next.minDepth} (Rebirth).` : ". Fully grown."}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  growth: { color: "#9fdcff", fontSize: 12, fontWeight: "700", paddingHorizontal: 2 },
   intro: { color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 2 },
   perk: { color: "rgba(255,255,255,0.45)", fontSize: 11, fontWeight: "700" },
   inline: { flexDirection: "row", alignItems: "center", gap: 5 },

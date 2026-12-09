@@ -4,6 +4,7 @@
 // dismissed, or skipped by an old save, never comes back on its own.
 
 import { MAX_TIER } from "./idleConfig";
+import { IDLE_CONFIG as CFG } from "./idleConfig";
 import { canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, type IdleState } from "./idleState";
 
 export type HintId =
@@ -16,7 +17,9 @@ export type HintId =
   | "firstRelic"
   | "firstBond"
   | "ancient"
-  | "rebirthReady";
+  | "rebirthReady"
+  | "growDrake"
+  | "growYoung";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
 export type HintTab = "dragon" | "companions" | "relics" | null;
@@ -34,7 +37,9 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "firstRelic", tab: "relics", when: (s) => s.stats.relicsFound > 0 },
   { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },
   { id: "ancient", tab: "dragon", when: (s) => s.tier >= MAX_TIER || s.depth > 0 },
-  { id: "rebirthReady", tab: "dragon", when: (s) => canRebirth(s) || s.stats.rebirths > 0 }
+  { id: "rebirthReady", tab: "dragon", when: (s) => canRebirth(s) || s.stats.rebirths > 0 },
+  { id: "growDrake", tab: "companions", when: (s) => s.depth >= CFG.companions.growth[1].minDepth },
+  { id: "growYoung", tab: "companions", when: (s) => s.depth >= CFG.companions.growth[2].minDepth }
 ];
 
 /** The tip to show now: the first one that is due and not yet seen. */
