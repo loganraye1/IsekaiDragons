@@ -42,6 +42,7 @@ Every push to `drake-production-integration` builds the web version and publishe
 - **Abilities:** tap buttons on the battle scene for a short burst, then they recharge (also while you're away). Frenzy (attack speed x2 for 15 s, unlocks at Drake), Inferno (every attack is a Breath for 10 s, Young Dragon) and Gold Rush (gold x3 for 20 s, Dragon). They stay unlocked once reached. Two relics and matching evolution forms make them last longer or recharge faster. The balance sim never uses them, so its pacing is for a player who only idles.
 - **Relics:** eleven of them, from the Vault's five floors. Three can be equipped; finding one again levels it up (max 5).
 - **Rebirth** (prestige layer 2): at Ancient, push to the Rebirth stage, then start over as a Hatchling one depth deeper. Rebirth pays Starscale, a permanent boost to damage and gold. Egg, relics and achievements are kept.
+- **Dragon Hoard** (Relics tab, after the first Rebirth): eight permanent upgrades paid from the starscale pouch: Deep Pockets (gold), Dragon Might (damage), Swift Evolve (lower Evolve targets), Starborn (+starscale per Rebirth), Ability Mastery, Bounty Hunter, Lucky Relics (extra relic choice) and Patient Hoard (better time away). Spending never lowers the starscale boost, which counts every starscale earned; the pouch is starscale earned minus Hoard spending. Without the Hoard, lives slow down sharply past life 10 (about 40 min for life 11, 2 h for life 12); with it, lives settle at about 5 to 6 minutes.
 - **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
 - **Bounties:** three short goals at a time in the Stats tab (defeat enemies, clear stages, earn gold, use abilities, buy levels). Claiming one pays about two minutes of your current idle gold, which counts toward Evolve; a new bounty arrives 10 minutes later, also while you're away. Rules in `src/idle/idleBounties.ts`.
 - **Achievements:** 35 goals, each worth +2% gold forever.
@@ -75,6 +76,7 @@ node scripts/sim-idle-balance.js --lives 10        # whole lives with Rebirth
 node scripts/sim-idle-balance.js --egg max         # egg boosts maxed
 node scripts/sim-idle-balance.js --no-achievements # leave the achievement bonus out
 SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
+node scripts/sim-idle-balance.js --lives 16 --hoard  # spend the starscale pouch after each Rebirth
 ```
 
 Current targets: about 9 to 15 minutes per Evolve in the first life (about 46 minutes to Ancient). Later lives get shorter, settling around 8 to 11 minutes. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.

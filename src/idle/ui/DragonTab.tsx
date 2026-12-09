@@ -14,7 +14,7 @@ import {
   canRebirth,
   costDiscount,
   damagePerHit,
-  evolveThreshold,
+  evolveTarget,
   killReward,
   maxAffordable,
   nextStarscaleStage,
@@ -180,7 +180,7 @@ function EvolveProgress({ state }: { state: IdleState }) {
       </View>
     );
   }
-  const threshold = evolveThreshold(state.tier, state.depth);
+  const threshold = evolveTarget(state);
   const ratio = Math.min(1, state.goldEarnedThisRun / threshold);
   return (
     <View style={styles.evolveProgress}>

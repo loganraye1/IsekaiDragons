@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstHoard":
+      return {
+        title: "The Dragon Hoard",
+        body: "Rebirth filled your starscale pouch. Spend it on permanent upgrades in Relics → Hoard. Spending never lowers your starscale boost.",
+        icon: "starscale"
+      };
     case "firstBounty":
       return {
         title: "Bounty complete",

@@ -6,7 +6,7 @@
 // the words live in ui/BountyList.
 
 import { IDLE_CONFIG } from "./idleConfig";
-import { abilityUnlocked, killReward, killTime, type IdleState } from "./idleState";
+import { abilityUnlocked, hoardLevel, killReward, killTime, type IdleState } from "./idleState";
 
 export type BountyKind = keyof typeof IDLE_CONFIG.bounties.kinds;
 export type BountySlot = { kind: BountyKind; target: number; base: number } | { kind: null; readyAt: number };
@@ -94,7 +94,8 @@ export function claimableBounties(state: IdleState) {
 /** Gold a bounty pays if claimed now. */
 export function bountyReward(state: IdleState, slot: BountySlot) {
   if (slot.kind === null) return 0;
-  return idleGoldRate(state) * IDLE_CONFIG.bounties.kinds[slot.kind].rewardSeconds;
+  const hunter = 1 + hoardLevel(state, "bountyHunter") * IDLE_CONFIG.hoard.list.bountyHunter.effect;
+  return idleGoldRate(state) * IDLE_CONFIG.bounties.kinds[slot.kind].rewardSeconds * hunter;
 }
 
 /** Seconds of fight time until a waiting slot refills (0 when not waiting). */

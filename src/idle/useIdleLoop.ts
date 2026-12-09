@@ -5,8 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { IDLE_CONFIG, type AbilityId, type EggBoostId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
+import { IDLE_CONFIG, type AbilityId, type EggBoostId, type HoardId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
 import {
+  buyHoard,
   advance,
   buyEggBoost,
   buyUpgrade,
@@ -219,6 +220,15 @@ export function useIdleLoop() {
     cue(id);
   }, [commit, persistNow]);
 
+  const buyHoardLevel = useCallback((id: HoardId) => {
+    const current = stateRef.current;
+    const next = buyHoard(current, id);
+    if (next === current) return;
+    commit(next);
+    persistNow();
+    cue("buy");
+  }, [commit, persistNow]);
+
   const claimBountyAt = useCallback((index: number) => {
     const current = stateRef.current;
     const next = claimBounty(current, index);
@@ -341,6 +351,7 @@ export function useIdleLoop() {
     buyCompanion: buyCompanionLevels,
     triggerAbility: activateAbility,
     claimBounty: claimBountyAt,
+    buyHoard: buyHoardLevel,
     pickEgg,
     tapEgg: tap,
     buyEggBoost: buyBoost,

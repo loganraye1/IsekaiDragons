@@ -11,7 +11,8 @@ import {
   type RelicId,
   type RelicStat,
   type UpgradeId,
-  type VaultFloor
+  type VaultFloor,
+  type HoardId
 } from "./idleConfig";
 import type { BountySlot } from "./idleBounties";
 import { attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
@@ -80,7 +81,8 @@ export type IdleState = {
   gold: number;
   goldEarnedThisRun: number;
   soulfire: number;
-  // Rebirths so far (0 in the first life) and Starscale banked from them.
+  // Rebirths so far (0 in the first life) and every Starscale earned from them
+  // (the Hoard spends from a pouch beside it: see starscalePouch).
   depth: number;
   starscale: number;
   tier: number; // 0..MAX_TIER
@@ -101,6 +103,8 @@ export type IdleState = {
   // Bounty slots (idleBounties) and the counter that seeds the next roll. Kept through every reset.
   bounties: BountySlot[];
   bountySeed: number;
+  // Dragon Hoard levels (bought with starscale; kept through every reset but a full one).
+  hoard: Partial<Record<HoardId, number>>;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -153,6 +157,7 @@ export function createIdleState(now = Date.now()): IdleState {
     abilities: {},
     bounties: [],
     bountySeed: 0,
+    hoard: {},
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -168,7 +173,7 @@ export function createIdleState(now = Date.now()): IdleState {
 
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
 function damageMultiplier(state: IdleState) {
-  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale);
+  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight");
 }
 
 /** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
@@ -247,7 +252,8 @@ export function goldMultiplier(state: IdleState) {
     (1 + relicBonus(state, "depthGold") * state.depth);
   const starscale = starscaleMultiplier(state.starscale);
   const rush = abilityActive(state, "goldRush") ? IDLE_CONFIG.abilities.list.goldRush.power : 1;
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * achievementMultiplier(state) * rush;
+  const hoard = hoardPower(state, "deepPockets");
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush;
 }
 
 /** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
@@ -433,12 +439,12 @@ export type OfflineResult = AdvanceResult & { elapsedMs: number; capped: boolean
 
 /** Fraction of live speed the dragon fights at while away (Tidecaller Pearl raises it). */
 export function offlineRate(state: IdleState) {
-  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + statBonus(state, "offline"));
+  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + statBonus(state, "offline") + hoardLevel(state, "patientHoard") * IDLE_CONFIG.hoard.list.patientHoard.effect);
 }
 
 /** Longest absence that counts (Void Hourglass adds hours). */
 export function offlineCapMs(state: IdleState) {
-  return IDLE_CONFIG.offline.maxMs + relicBonus(state, "offlineCap") * 3_600_000;
+  return IDLE_CONFIG.offline.maxMs + (relicBonus(state, "offlineCap") + hoardLevel(state, "patientHoard")) * 3_600_000;
 }
 
 export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResult {
@@ -625,8 +631,14 @@ export function evolveThreshold(tier: number, depth = 0) {
   return baseThreshold * Math.pow(thresholdGrowthPerTier, tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
 }
 
+/** Gold to earn this run to Evolve: the threshold, lowered by Swift Evolve. */
+export function evolveTarget(state: IdleState) {
+  const swift = Math.pow(1 - IDLE_CONFIG.hoard.list.swiftEvolve.effect, hoardLevel(state, "swiftEvolve"));
+  return evolveThreshold(state.tier, state.depth) * swift;
+}
+
 export function canEvolve(state: IdleState) {
-  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveThreshold(state.tier, state.depth);
+  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveTarget(state);
 }
 
 /**
@@ -657,6 +669,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     abilities: unlockAbilities(state.abilities, state.tier + 1),
     bounties: state.bounties ?? [],
     bountySeed: state.bountySeed ?? 0,
+    hoard: state.hoard ?? {},
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -689,7 +702,8 @@ export function canRebirth(state: IdleState) {
 export function starscaleGain(state: IdleState) {
   if (!canRebirth(state)) return 0;
   const { baseStarscale, stagesPerStarscale } = IDLE_CONFIG.rebirth;
-  return baseStarscale + Math.floor((state.stage - rebirthMinStage(state.depth)) / stagesPerStarscale);
+  const starborn = hoardLevel(state, "starborn") * IDLE_CONFIG.hoard.list.starborn.effect;
+  return baseStarscale + starborn + Math.floor((state.stage - rebirthMinStage(state.depth)) / stagesPerStarscale);
 }
 
 /** Stage at which the Rebirth payout next goes up by one. */
@@ -717,6 +731,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     abilities: state.abilities ?? {},
     bounties: state.bounties ?? [],
     bountySeed: state.bountySeed ?? 0,
+    hoard: state.hoard ?? {},
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,
@@ -770,7 +785,8 @@ export function abilityReadyIn(state: IdleState, id: AbilityId) {
 export function abilityDuration(state: IdleState, id: AbilityId) {
   const def = IDLE_CONFIG.abilities.list[id];
   const matching = formStatBonus(state.element, state.evolvePath, def.formStat) > 0 ? countFormChoices(state, def.formStat) : 0;
-  return def.duration * (1 + relicBonus(state, "abilityDuration") + matching * IDLE_CONFIG.abilities.formDurationBonus);
+  const mastery = hoardLevel(state, "abilityMastery") * IDLE_CONFIG.hoard.list.abilityMastery.effect;
+  return def.duration * (1 + relicBonus(state, "abilityDuration") + matching * IDLE_CONFIG.abilities.formDurationBonus + mastery);
 }
 
 function countFormChoices(state: IdleState, stat: string) {
@@ -786,7 +802,8 @@ function countFormChoices(state: IdleState, stat: string) {
 /** Recharge time, after relics (never below minCooldownShare of the base). */
 export function abilityCooldown(state: IdleState, id: AbilityId) {
   const { minCooldownShare } = IDLE_CONFIG.abilities;
-  return IDLE_CONFIG.abilities.list[id].cooldown * Math.max(minCooldownShare, 1 - relicBonus(state, "abilityCooldown"));
+  const mastery = Math.pow(1 - IDLE_CONFIG.hoard.list.abilityMastery.effect / 2, hoardLevel(state, "abilityMastery"));
+  return IDLE_CONFIG.abilities.list[id].cooldown * Math.max(minCooldownShare, 1 - relicBonus(state, "abilityCooldown")) * mastery;
 }
 
 /** Use an ability: it runs for its duration and recharges from now. */
@@ -807,6 +824,47 @@ export function starscaleMultiplier(starscale: number) {
 
 export function starscaleDamageMultiplier(starscale: number) {
   return Math.pow(1 + IDLE_CONFIG.rebirth.damagePerStarscale, starscale);
+}
+
+// ---------- Dragon Hoard ----------
+
+export function hoardLevel(state: IdleState, id: HoardId) {
+  return state.hoard?.[id] ?? 0;
+}
+
+/** Multiplier from a compounding Hoard upgrade (Deep Pockets, Dragon Might). */
+export function hoardPower(state: IdleState, id: "deepPockets" | "dragonMight") {
+  return Math.pow(1 + IDLE_CONFIG.hoard.list[id].effect, hoardLevel(state, id));
+}
+
+/** Starscale for the next level (Infinity at max level). */
+export function hoardCost(state: IdleState, id: HoardId) {
+  const def = IDLE_CONFIG.hoard.list[id];
+  const level = hoardLevel(state, id);
+  return level >= def.maxLevel ? Infinity : def.baseCost + def.costStep * level;
+}
+
+/** Starscale spent in the Hoard so far (the sum of every bought level's cost). */
+export function hoardSpent(state: IdleState) {
+  let total = 0;
+  for (const id of IDLE_CONFIG.hoard.order) {
+    const { baseCost, costStep } = IDLE_CONFIG.hoard.list[id];
+    const n = hoardLevel(state, id);
+    total += n * baseCost + (costStep * n * (n - 1)) / 2;
+  }
+  return total;
+}
+
+/** Starscale left to spend in the Hoard. */
+export function starscalePouch(state: IdleState) {
+  return Math.max(0, state.starscale - hoardSpent(state));
+}
+
+/** Buy one level from the pouch. starscale itself (and its boost) is unchanged. */
+export function buyHoard(state: IdleState, id: HoardId): IdleState {
+  const cost = hoardCost(state, id);
+  if (!Number.isFinite(cost) || starscalePouch(state) < cost) return state;
+  return { ...state, hoard: { ...state.hoard, [id]: hoardLevel(state, id) + 1 } };
 }
 
 // ---------- Relics ----------
@@ -844,7 +902,7 @@ export function rollRelicOffer(state: IdleState, maxFloorIndex: number, rng: () 
     const j = Math.floor(rng() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, IDLE_CONFIG.relics.offerSize);
+  return pool.slice(0, IDLE_CONFIG.relics.offerSize + hoardLevel(state, "luckyRelics") * IDLE_CONFIG.hoard.list.luckyRelics.effect);
 }
 
 /** Keep one relic from the pending offer: new relics start at level 1, owned ones level up. */

@@ -4,7 +4,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { createIdleState, createStats, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
+import { createIdleState, createStats, hoardSpent, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -114,6 +114,9 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.abilities = unlockAbilities(cleanAbilities(parsed.abilities), loaded.depth > 0 ? MAX_TIER : loaded.tier);
     // Bounties: keep well-formed slots (refreshBounties fills the rest on load).
     loaded.bounties = cleanBounties(parsed.bounties);
+    loaded.hoard = cleanHoard(parsed.hoard);
+    // Never more spent than earned (a hand-edited save): drop the Hoard if so.
+    if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
     loaded.bountySeed = Number.isInteger(parsed.bountySeed) && (parsed.bountySeed as number) >= 0 ? (parsed.bountySeed as number) : 0;
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.
@@ -143,6 +146,16 @@ export function parseSave(raw: unknown): IdleState | null {
   } catch {
     return null;
   }
+}
+
+function cleanHoard(raw: unknown): IdleState["hoard"] {
+  const out: IdleState["hoard"] = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of IDLE_CONFIG.hoard.order) {
+    const lv = (raw as Record<string, unknown>)[id];
+    if (typeof lv === "number" && Number.isInteger(lv) && lv > 0) out[id] = Math.min(lv, IDLE_CONFIG.hoard.list[id].maxLevel);
+  }
+  return out;
 }
 
 function cleanBounties(raw: unknown): BountySlot[] {

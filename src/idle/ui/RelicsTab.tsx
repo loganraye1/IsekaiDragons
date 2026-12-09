@@ -1,11 +1,13 @@
-// Relics tab: the three equipped slots, then every relic in the game. Owned
+// Relics tab: a Relics | Hoard switch. Hoard is in HoardList. Relics: the three equipped slots, then every relic in the game. Owned
 // relics can be equipped or removed at any time; undiscovered ones show
 // which floor they drop from.
 
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG, type RelicId } from "../idleConfig";
-import { relicLevel, type IdleState } from "../idleState";
+import { relicLevel, starscalePouch, type IdleState } from "../idleState";
+import HoardList from "./HoardList";
 import type { IdleLoop } from "../useIdleLoop";
 import GameIcon from "./GameIcon";
 import { FLOOR_COLOR, FLOOR_NAME, RelicIcon, relicEffectText } from "./relicUi";
@@ -16,9 +18,26 @@ export default function RelicsTab({ idle }: { idle: IdleLoop }) {
   const { state } = idle;
   const equipped = state.equippedRelics;
   const full = equipped.length >= slots;
+  // The Hoard opens once there's starscale (after the first Rebirth).
+  const hoardOpen = state.starscale > 0;
+  const [view, setView] = useState<"relics" | "hoard">("relics");
+  const shown = hoardOpen ? view : "relics";
 
   return (
+    <View style={styles.root}>
+      {hoardOpen ? (
+        <View style={styles.switch}>
+          {(["relics", "hoard"] as const).map((v) => (
+            <Pressable key={v} onPress={() => setView(v)} style={[styles.switchButton, shown === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: shown === v }}>
+              <Text style={[styles.switchText, shown === v && styles.switchTextActive]}>
+                {v === "relics" ? "Relics" : `Hoard${starscalePouch(state) > 0 ? ` · ${Math.floor(starscalePouch(state))}` : ""}`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     <ScrollView contentContainerStyle={styles.content}>
+      {shown === "hoard" ? <HoardList state={state} onBuy={idle.buyHoard} /> : <>
       <View style={styles.slotsCard}>
         <Text style={styles.heading}>
           Equipped <Text style={styles.count}>{equipped.length}/{slots}</Text>
@@ -49,7 +68,9 @@ export default function RelicsTab({ idle }: { idle: IdleLoop }) {
       {IDLE_CONFIG.relics.order.map((id) => (
         <RelicRow key={id} id={id} state={state} full={full} onToggle={() => idle.toggleRelic(id)} />
       ))}
+      </>}
     </ScrollView>
+    </View>
   );
 }
 
@@ -100,7 +121,13 @@ function RelicRow({ id, state, full, onToggle }: { id: RelicId; state: IdleState
 
 const c = uiTheme.colors;
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { padding: 12, gap: 8 },
+  switch: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingTop: 10 },
+  switchButton: { flex: 1, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: c.border, alignItems: "center" },
+  switchActive: { backgroundColor: c.gold, borderColor: c.gold },
+  switchText: { color: c.muted, fontSize: 13, fontWeight: "800" },
+  switchTextActive: { color: c.goldDark },
   slotsCard: {
     padding: 12,
     gap: 10,

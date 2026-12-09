@@ -9,6 +9,8 @@
 //   node scripts/sim-idle-balance.js --lives 4  (whole lives with Rebirth; implies --relics.
 //                                                At Ancient, pushes until the next Starscale
 //                                                is over 2 min away, then Rebirths)
+//   node scripts/sim-idle-balance.js --lives 10 --hoard  (after each Rebirth, spend starscale
+//                                                in the Dragon Hoard; see buyHoard below)
 //
 // Loads the TypeScript sources by transpiling them in memory, so the sim can
 // never drift from the game's math.
@@ -213,6 +215,25 @@ function buyAll(state) {
   return state;
 }
 
+// Dragon Hoard plan for an idle player: spend the whole pouch after each
+// Rebirth. Starborn first while it will pay back before the sim ends, then
+// the cheapest of Deep Pockets / Dragon Might / Swift Evolve.
+function useHoard() { return process.argv.includes("--hoard"); }
+
+function buyHoard(state, livesLeft) {
+  for (;;) {
+    const sb = S.hoardCost(state, "starborn");
+    if (sb <= S.starscalePouch(state) && sb < livesLeft) { state = S.buyHoard(state, "starborn"); continue; }
+    let best = null;
+    for (const id of ["deepPockets", "dragonMight", "swiftEvolve"]) {
+      const cost = S.hoardCost(state, id);
+      if (cost <= S.starscalePouch(state) && (!best || cost < best.cost)) best = { id, cost };
+    }
+    if (!best) return state;
+    state = S.buyHoard(state, best.id);
+  }
+}
+
 function runLives() {
   const PUSH_LIMIT = 120; // seconds without a Starscale gain before Rebirthing
   const results = [];
@@ -253,10 +274,13 @@ function runLives() {
       const midRun = state;
       state = S.rebirth(state, rng);
       if (state.relicOffer) state = pickRelic(state, midRun);
+      if (useHoard()) state = buyHoard(state, lives - life - 1);
       r.starscale += state.starscale / SEEDS;
+      r.hoard = state.hoard;
     }
   }
   console.log("life  depth  to Ancient  at Ancient  life total  rebirth stage  +starscale  starscale after");
+  if (useHoard()) console.log("hoard at the end:", JSON.stringify(results[results.length - 1].hoard));
   results.forEach((r, i) => {
     console.log(
       `${String(i + 1).padStart(4)}  ${String(i).padStart(5)}  ${r.evolveMin.toFixed(1).padStart(10)}  ${r.ancientMin.toFixed(1).padStart(10)}  ${(r.evolveMin + r.ancientMin).toFixed(1).padStart(10)}  ${r.stage.toFixed(0).padStart(13)}  ${r.gain.toFixed(1).padStart(10)}  ${r.starscale.toFixed(1).padStart(15)}`

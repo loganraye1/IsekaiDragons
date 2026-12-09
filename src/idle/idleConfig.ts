@@ -19,6 +19,7 @@ export type RelicId =
   | "roaringHorn"
   | "stormSigil";
 export type AbilityId = "frenzy" | "inferno" | "goldRush";
+export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
   | "damage"
@@ -71,6 +72,32 @@ export const IDLE_CONFIG = {
       abilities: { target: 2, rewardSeconds: 120 },
       levels: { target: 20, rewardSeconds: 90 }
     }
+  },
+
+  // Dragon Hoard: permanent upgrades paid from the starscale pouch. Spending
+  // never lowers starscale's damage & gold boost (that counts every starscale
+  // earned); the pouch is starscale earned minus Hoard spending. Level n (from
+  // 0) costs baseCost + costStep * n. Kept through Evolve and Rebirth.
+  hoard: {
+    order: ["deepPockets", "dragonMight", "swiftEvolve", "starborn", "abilityMastery", "bountyHunter", "luckyRelics", "patientHoard"] as HoardId[],
+    list: {
+      // gold per kill x(1 + effect) per level, compounding
+      deepPockets: { name: "Deep Pockets", maxLevel: 10, baseCost: 3, costStep: 3, effect: 0.15 },
+      // all damage x(1 + effect) per level, compounding
+      dragonMight: { name: "Dragon Might", maxLevel: 10, baseCost: 3, costStep: 3, effect: 0.15 },
+      // Evolve gold targets x(1 - effect) per level, compounding
+      swiftEvolve: { name: "Swift Evolve", maxLevel: 5, baseCost: 3, costStep: 3, effect: 0.1 },
+      // +effect starscale from every Rebirth, per level
+      starborn: { name: "Starborn", maxLevel: 3, baseCost: 8, costStep: 4, effect: 1 },
+      // abilities last +effect longer and recharge effect/2 faster, per level
+      abilityMastery: { name: "Ability Mastery", maxLevel: 5, baseCost: 1, costStep: 1, effect: 0.2 },
+      // bounty rewards +effect per level
+      bountyHunter: { name: "Bounty Hunter", maxLevel: 5, baseCost: 1, costStep: 1, effect: 0.5 },
+      // +effect relic choice per level
+      luckyRelics: { name: "Lucky Relics", maxLevel: 2, baseCost: 2, costStep: 2, effect: 1 },
+      // offline rate +effect and +1 hour of time away counted, per level
+      patientHoard: { name: "Patient Hoard", maxLevel: 5, baseCost: 1, costStep: 1, effect: 0.1 }
+    } satisfies Record<HoardId, { name: string; maxLevel: number; baseCost: number; costStep: number; effect: number }>
   },
 
   // Active abilities: tap for a short burst, then they recharge. Timers run on
