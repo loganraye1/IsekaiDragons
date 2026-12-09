@@ -119,6 +119,11 @@ export function gearStat(state: Pick<IdleState, "gear">, stat: GearStat) {
   return cap === undefined ? total : Math.min(cap, total);
 }
 
+/** A piece's score once leveled to its rarity's max: what it can become. */
+export function gearPotential(piece: GearPiece) {
+  return gearScore({ ...piece, level: maxGearLevel(piece) });
+}
+
 /** Rough strength of a piece, to sort and compare: its rolls weighted by how rare each stat is. */
 export function gearScore(piece: GearPiece) {
   const w = (s: GearStat) => G().scoreWeight[s] ?? 1;
@@ -236,5 +241,6 @@ export function cleanForge(raw: unknown, gear: Partial<Record<GearSlot, GearPiec
   const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const offer = cleanPiece(f.offer);
   const ids = [...Object.values(gear).map((p) => p?.id ?? 0), offer?.id ?? 0];
-  return { ore: count(f.ore), shards: count(f.shards), xp: count(f.xp), offer, nextId: Math.max(count(f.nextId), ...ids.map((i) => i + 1), 1) };
+  const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  return { ore: amount(f.ore), shards: count(f.shards), xp: count(f.xp), offer, nextId: Math.max(count(f.nextId), ...ids.map((i) => i + 1), 1) };
 }

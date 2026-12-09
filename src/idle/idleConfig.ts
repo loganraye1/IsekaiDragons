@@ -104,7 +104,8 @@ export const IDLE_CONFIG = {
   // levelGrowth of that. Rarity scales every roll by statMultiplier.
   gear: {
     // Ore income: per stage-end boss killed, per elite wave cleared, per bounty claimed
-    ore: { boss: 1, elite: 4, bounty: 3 },
+    // (fractions add up: the Forge counts whole Ore)
+    ore: { boss: 0.05, elite: 1, bounty: 2 },
     forge: { oreCost: 5, maxLevel: 20, levelXpBase: 25, levelXpGrowth: 1.3 },
     rarities: [
       { name: "Common", color: "#c9c3dc", weight: 80, perLevel: -3.5, fromLevel: 1, statMultiplier: 1, extras: 0, maxLevel: 10, salvage: 1, upgradeCostMultiplier: 1 },
@@ -260,7 +261,12 @@ export const IDLE_CONFIG = {
   },
 
   evolve: {
-    // Gold EARNED this run needed to Evolve.
+    // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
+    // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
+    // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
+    thresholds: [1.8e8, 3.3e11, 1.15e15, 1.5e19],
+    // Companion prices scale with this (x per tier from baseThreshold), so a
+    // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,
     thresholdGrowthPerTier: 3,
     // Evolve also needs this many seconds of fighting in the run: early on gold
@@ -405,6 +411,8 @@ export const IDLE_CONFIG = {
     // (deeper lives Evolve faster, so their Ancient push goes further).
     minStage: 70,
     minStagePerDepth: 3,
+    // Rebirth also needs this much gold earned in the Ancient run (x thresholdGrowthPerDepth per depth).
+    minGold: 3e24,
     // Starscale for reaching minStage, then +1 per this many stages beyond it.
     baseStarscale: 3,
     stagesPerStarscale: 15,
@@ -424,11 +432,11 @@ export const IDLE_CONFIG = {
 
   offline: {
     // Real time away that counts at all.
-    maxMs: 8 * 60 * 60 * 1000,
+    maxMs: 12 * 60 * 60 * 1000,
     // Offline progress runs at this fraction of the live rate: time away counts as
     // rate x elapsed of fighting (kills, gold and stages alike), and the egg's
     // essence trickle too. 0.5 = 2h away plays like 1h live.
-    rateMultiplier: 0.5,
+    rateMultiplier: 1,
     // Gaps shorter than this still pay out, but don't show a "while you were away" note.
     minReportMs: 60 * 1000
   },

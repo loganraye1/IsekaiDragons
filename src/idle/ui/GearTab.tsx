@@ -107,7 +107,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
         </View>
         <View style={styles.row}>
           <Text style={styles.wallet}>
-            <Text style={styles.ore}>{formatNumber(f.ore)}</Text> Ore · <Text style={styles.shards}>{formatNumber(f.shards)}</Text> Shards
+            <Text style={styles.ore}>{formatNumber(Math.floor(f.ore))}</Text> Ore · <Text style={styles.shards}>{formatNumber(f.shards)}</Text> Shards
           </Text>
           <Pressable
             onPress={idle.forgeGear}

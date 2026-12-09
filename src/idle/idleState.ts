@@ -472,7 +472,8 @@ function applyKills(state: IdleState, n: number): IdleState {
   }
   const st = state.stats;
   const oreCfg = IDLE_CONFIG.gear.ore;
-  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone ? oreCfg.elite : 0);
+  // Elites pay Ore when pushing on, not when farming one after a knock-back.
+  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0);
   const forge = state.forge ?? createForge();
   return {
     ...state,
@@ -650,7 +651,8 @@ export type OfflineResult = AdvanceResult & { elapsedMs: number; capped: boolean
 
 /** Fraction of live speed the dragon fights at while away (Tidecaller Pearl raises it). */
 export function offlineRate(state: IdleState) {
-  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + statBonus(state, "offline") + hoardLevel(state, "patientHoard") * IDLE_CONFIG.hoard.list.patientHoard.effect);
+  // Not capped at 1: Tidecaller Pearl and Patient Hoard make time away count extra.
+  return IDLE_CONFIG.offline.rateMultiplier + statBonus(state, "offline") + hoardLevel(state, "patientHoard") * IDLE_CONFIG.hoard.list.patientHoard.effect;
 }
 
 /** Longest absence that counts (Void Hourglass adds hours). */
@@ -795,7 +797,8 @@ export function companionCost(state: IdleState, element: IdleElement, level: num
   const def = IDLE_CONFIG.companions.slots[slot];
   // Prices scale with this run's Evolve target, so a companion costs the same share
   // of a run's gold at every tier and depth (otherwise each Evolve makes them cheaper).
-  const runScale = evolveThreshold(state.tier, state.depth) / IDLE_CONFIG.evolve.baseThreshold;
+  const { thresholdGrowthPerTier } = IDLE_CONFIG.evolve;
+  const runScale = Math.pow(thresholdGrowthPerTier, state.tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, state.depth);
   return def.baseCost * Math.pow(IDLE_CONFIG.companions.costGrowth, level) * runScale * (1 - costDiscount(state));
 }
 
@@ -846,8 +849,8 @@ export function critMultiplier(state: IdleState) {
 // ---------- Evolve (prestige layer 1) ----------
 
 export function evolveThreshold(tier: number, depth = 0) {
-  const { baseThreshold, thresholdGrowthPerTier } = IDLE_CONFIG.evolve;
-  return baseThreshold * Math.pow(thresholdGrowthPerTier, tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
+  const list = IDLE_CONFIG.evolve.thresholds;
+  return list[Math.min(Math.max(0, tier), list.length - 1)] * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
 }
 
 /** Gold to earn this run to Evolve: the threshold, lowered by Swift Evolve. */
@@ -927,8 +930,18 @@ export function rebirthMinStage(depth: number) {
   return IDLE_CONFIG.rebirth.minStage + depth * IDLE_CONFIG.rebirth.minStagePerDepth;
 }
 
+/** Gold to earn in the Ancient run before Rebirth unlocks. */
+export function rebirthMinGold(depth: number) {
+  return IDLE_CONFIG.rebirth.minGold * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
+}
+
 export function canRebirth(state: IdleState) {
-  return state.phase === "fight" && state.tier >= MAX_TIER && state.stage >= rebirthMinStage(state.depth);
+  return (
+    state.phase === "fight" &&
+    state.tier >= MAX_TIER &&
+    state.stage >= rebirthMinStage(state.depth) &&
+    state.goldEarnedThisRun + EPSILON >= rebirthMinGold(state.depth)
+  );
 }
 
 /** Starscale a Rebirth would pay now: more the further the Ancient run has pushed. */

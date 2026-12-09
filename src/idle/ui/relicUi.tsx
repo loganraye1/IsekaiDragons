@@ -50,7 +50,7 @@ export function relicEffectText(id: RelicId, level: number) {
     case "gold":
       return `+${pct(amount)} gold per kill`;
     case "offline":
-      return `Offline speed ${pct(IDLE_CONFIG.offline.rateMultiplier)} → ${pct(Math.min(1, IDLE_CONFIG.offline.rateMultiplier + amount))}`;
+      return `Time away counts ${pct(IDLE_CONFIG.offline.rateMultiplier + amount)}`;
     case "discount":
       return `Upgrades cost ${pct(Math.min(0.9, amount))} less`;
     case "bossGold":

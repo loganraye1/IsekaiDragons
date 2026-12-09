@@ -1,5 +1,8 @@
-// Idle-core balance sim: a perfect-buying player, run through the real
-// src/idle/idleState.ts rules. Prints minutes to each Evolve.
+// Idle-core balance sim: a perfect-buying player with the game open, run
+// through the real src/idle/idleState.ts rules. Prints minutes to each Evolve.
+// The game is now tuned for months (see scripts/sim-idle-timeline.js); this
+// sim covers a few hours of open play, so it shows how a run plays minute to
+// minute but stops before the later milestones.
 //
 //   node scripts/sim-idle-balance.js            (all tiers)
 //   node scripts/sim-idle-balance.js --tiers 1  (first Evolve only)

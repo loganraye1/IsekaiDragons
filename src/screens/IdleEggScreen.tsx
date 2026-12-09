@@ -26,8 +26,8 @@ const BOOST_TEXT: Record<EggBoostId, (level: number) => string> = {
 };
 
 function offlineRateLabel() {
-  const r = IDLE_CONFIG.offline.rateMultiplier;
-  return r === 0.5 ? "half speed" : `${Math.round(r * 100)}% speed`;
+  const r: number = IDLE_CONFIG.offline.rateMultiplier;
+  return r >= 1 ? "full speed" : r === 0.5 ? "half speed" : `${Math.round(r * 100)}% speed`;
 }
 
 export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {

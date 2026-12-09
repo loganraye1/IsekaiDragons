@@ -15,6 +15,7 @@ import {
   costDiscount,
   damagePerHit,
   evolveTarget,
+  rebirthMinGold,
   evolveWait,
   killReward,
   maxAffordable,
@@ -167,9 +168,13 @@ function EvolveProgress({ state }: { state: IdleState }) {
   if (state.tier >= MAX_TIER) {
     // Ancient: the bar now tracks the stage that unlocks Rebirth, then the next Starscale.
     const minStage = rebirthMinStage(state.depth);
-    const ready = state.stage >= minStage;
+    const minGold = rebirthMinGold(state.depth);
+    const stageOk = state.stage >= minStage;
+    const goldOk = state.goldEarnedThisRun >= minGold;
+    const ready = stageOk && goldOk;
     const target = nextStarscaleStage(state);
-    const ratio = ready ? 1 : Math.min(1, state.stage / minStage);
+    // Two requirements: the bar shows the one further from done.
+    const ratio = ready ? 1 : Math.min(stageOk ? 1 : state.stage / minStage, goldOk || minGold <= 0 ? 1 : state.goldEarnedThisRun / minGold);
     return (
       <View style={styles.evolveProgress}>
         <View style={styles.evolveTrack}>
@@ -178,7 +183,13 @@ function EvolveProgress({ state }: { state: IdleState }) {
         <Text style={styles.evolveNote}>
           {ready
             ? `Rebirth ready: +${starscaleGain(state)} starscale. Push to stage ${target} for +${starscaleGain(state) + 1}.`
-            : `Rebirth unlocks at stage ${minStage}: stage ${state.stage} / ${minStage}`}
+            : [
+                stageOk ? null : `stage ${state.stage} / ${minStage}`,
+                goldOk ? null : `${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(minGold)} gold earned this run`
+              ]
+                .filter(Boolean)
+                .join(" · ")
+                .replace(/^/, "Rebirth unlocks at ")}
         </Text>
       </View>
     );

@@ -1,0 +1,297 @@
+// Long-timeline sim: one player over months of game time, on the routine the
+// game is tuned for. Runs the real src/idle rules (transpiled in memory).
+//
+//   node scripts/sim-idle-timeline.js              (until the first Rebirth or --days)
+//   node scripts/sim-idle-timeline.js --days 30    (stop after 30 days)
+//   SIM_SEEDS=3 node scripts/sim-idle-timeline.js  (average over seeds; default 1)
+//
+// The routine:
+//   - First session: plays 1 hour straight from hatching (buys as gold comes in).
+//   - Then 4 check-ins a day (8:00, 12:30, 18:00, 22:00), 8 minutes each:
+//     claim the daily gift and bounties, buy upgrades and companions, forge
+//     and equip gear, spend Shards, Evolve or Rebirth when ready.
+//   - Between check-ins the game is closed: offline time at offlineRate, up to
+//     the offline cap.
+// Prints when each milestone came (days) and a daily log of stage, Forge and gear.
+
+const fs = require("fs");
+const path = require("path");
+const Module = require("module");
+const ts = require("typescript");
+
+const idleDir = path.join(__dirname, "..", "src", "idle");
+const cache = {};
+function loadTs(name) {
+  if (cache[name]) return cache[name].exports;
+  const file = path.join(idleDir, `${name}.ts`);
+  const { outputText } = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  });
+  const mod = new Module(file);
+  cache[name] = mod;
+  mod.require = (request) => (request.startsWith("./") ? loadTs(request.slice(2)) : require(request));
+  mod._compile(outputText, file);
+  return mod.exports;
+}
+
+const S = loadTs("idleState");
+const { IDLE_CONFIG, MAX_TIER } = loadTs("idleConfig");
+const A = loadTs("idleAchievements");
+const B = loadTs("idleBounties");
+const D = loadTs("idleDaily");
+const Gr = loadTs("idleGear");
+const F = loadTs("idleForms");
+
+// SIM_SET='{"evolve.thresholds":[9000,1e6,1e8,1e10],"gear.ore.boss":0.05}' overrides
+// config values for a run (dotted paths into IDLE_CONFIG), to try numbers fast.
+if (process.env.SIM_SET) {
+  for (const [key, value] of Object.entries(JSON.parse(process.env.SIM_SET))) {
+    const parts = key.split(".");
+    let o = IDLE_CONFIG;
+    for (const k of parts.slice(0, -1)) o = o[k];
+    o[parts[parts.length - 1]] = value;
+  }
+}
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? Number(process.argv[i + 1]) : dflt;
+};
+const MAX_DAYS = arg("--days", 200);
+const STOP_AFTER = arg("--stop", Infinity); // stop after this many milestones
+const SEEDS = Number(process.env.SIM_SEEDS ?? 1);
+const QUIET = process.argv.includes("--quiet");
+const DAY = 86400;
+const CHECKINS = [8 * 3600, 12.5 * 3600, 18 * 3600, 22 * 3600];
+const CHECKIN_SECONDS = 8 * 60;
+const FIRST_SESSION = 3600;
+const START = 18 * 3600; // the first session starts at 18:00 on day 0
+
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Player choices (the same as the balance sim) ----------
+
+function goldRate(state) {
+  return S.killReward(state) / S.killTime(state);
+}
+
+function bestBuy(state) {
+  const danger = (st) => S.waveHurtAt(st, st.stage + 2) / S.dragonMaxHp(st);
+  const now = danger(state);
+  if (now >= 1) {
+    let pick = null;
+    for (const id of IDLE_CONFIG.upgradeOrder) {
+      const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+      const next = danger({ ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
+      const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
+      if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
+    }
+    for (const el of S.clutchMates(state.element)) {
+      if (!S.companionUnlocked(state, el)) continue;
+      const level = S.companionLevel(state, el);
+      const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
+      for (const n of new Set([1, toMilestone])) {
+        const cost = S.companionBulkCost(state, el, n);
+        const next = danger({ ...state, companions: { ...state.companions, [el]: level + n } });
+        const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
+        if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "companion", id: el, n, cost, gain };
+      }
+    }
+    if (pick) return pick;
+  }
+  const base = goldRate(state);
+  let best = null;
+  const consider = (opt, next) => {
+    const value = (goldRate(next) - base) / opt.cost;
+    if (!best || value > best.value) best = { ...opt, value };
+  };
+  for (const id of IDLE_CONFIG.upgradeOrder) {
+    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+    consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
+  }
+  for (const el of S.clutchMates(state.element)) {
+    if (!S.companionUnlocked(state, el)) continue;
+    const level = S.companionLevel(state, el);
+    const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
+    for (const n of new Set([1, toMilestone])) {
+      const cost = S.companionBulkCost(state, el, n);
+      consider({ kind: "companion", id: el, n, cost }, { ...state, companions: { ...state.companions, [el]: level + n } });
+    }
+  }
+  return best;
+}
+
+function buyAll(state) {
+  for (let b = bestBuy(state), guard = 0; b && state.gold >= b.cost && guard < 20000; b = bestBuy(state), guard += 1) {
+    state = b.kind === "companion" ? S.buyCompanion(state, b.id, b.n) : S.buyUpgrade(state, b.id, b.n);
+  }
+  return state;
+}
+
+function pickForm(state) {
+  let best = 0, bestRate = -1;
+  for (const o of F.formOptions(state.element, state.evolvePath)) {
+    const rate = goldRate({ ...state, evolvePath: [...state.evolvePath, o.index] });
+    if (rate > bestRate) { bestRate = rate; best = o.index; }
+  }
+  return best;
+}
+
+function paceValue(state) {
+  return goldRate(state) / (1 - S.costDiscount(state));
+}
+
+function pickRelic(state, midRun) {
+  const value = (s) => paceValue({ ...midRun, relics: s.relics, equippedRelics: s.equippedRelics });
+  let best = null;
+  for (const id of state.relicOffer) {
+    let next = S.chooseRelic(state, id);
+    if (!next.equippedRelics.includes(id)) {
+      for (const out of next.equippedRelics) {
+        const swapped = S.equipRelic(S.unequipRelic(next, out), id);
+        if (value(swapped) > value(next)) next = swapped;
+      }
+    }
+    if (!best || value(next) > value(best)) best = next;
+  }
+  return best;
+}
+
+// Gear: forge everything, keep a piece when it can become better than the one
+// in its slot (score at max level), then spend Shards on the cheapest level-up.
+function useForge(state, rng) {
+  while (Gr.canForge(state)) {
+    state = Gr.forgeGear(state, rng);
+    const offer = state.forge.offer;
+    const current = state.gear[offer.slot];
+    state = !current || Gr.gearPotential(offer) > Gr.gearPotential(current) ? Gr.equipOffer(state) : Gr.salvageOffer(state);
+  }
+  for (;;) {
+    let best = null;
+    for (const [slot, p] of Object.entries(state.gear)) {
+      const cost = Gr.upgradeCost(p);
+      if (Number.isFinite(cost) && cost <= state.forge.shards && (!best || cost < best.cost)) best = { slot, cost };
+    }
+    if (!best) return state;
+    state = Gr.upgradeGear(state, best.slot);
+  }
+}
+
+// ---------- The routine ----------
+
+function settle(state) {
+  return A.claimAchievements(B.refreshBounties(state)).state;
+}
+
+function run(seed) {
+  const rng = seeded(seed);
+  let state = S.hatch({ ...S.createIdleState(0), element: "fire", essenceEarned: IDLE_CONFIG.egg.hatchEssence });
+  let clock = START; // seconds since day 0, 00:00
+  const milestones = [];
+  const daily = [];
+  let lastDay = -1;
+
+  const doCheckIn = () => {
+    const today = `d${Math.floor(clock / DAY)}`;
+    if (D.dailyReady(state, today)) state = D.claimDaily(state, today);
+    for (let i = 0; i < (state.bounties ?? []).length; i += 1) state = B.claimBounty(state, i);
+    state = useForge(state, rng);
+    for (let guard = 0; guard < 6; guard += 1) {
+      if (S.canEvolve(state)) {
+        const midRun = state;
+        state = S.evolve(state, rng, pickForm(state));
+        if (state.relicOffer) state = pickRelic(state, midRun);
+        milestones.push({ what: `Evolve to ${S.tierName(state.tier)}`, day: clock / DAY, stage: midRun.stage });
+        if (milestones.length >= STOP_AFTER) return true;
+        continue;
+      }
+      if (state.tier >= MAX_TIER && S.canRebirth(state)) {
+        milestones.push({ what: "First Rebirth possible", day: clock / DAY, stage: state.stage });
+        return true;
+      }
+      break;
+    }
+    state = buyAll(state);
+    return false;
+  };
+
+  // Plays `seconds` with the game open, buying as gold comes in.
+  const playOpen = (seconds, every) => {
+    for (let t = 0; t < seconds; t += every) {
+      state = settle(S.advance(buyAll(state), every).state);
+      clock += every;
+      // An Evolve that comes up while playing is taken right away.
+      if (S.canEvolve(state) && doCheckIn()) return true;
+    }
+    return false;
+  };
+
+  // First session
+  if (doCheckIn()) return { milestones, daily };
+  if (playOpen(FIRST_SESSION, 2)) return { milestones, daily };
+  if (doCheckIn()) return { milestones, daily };
+
+  for (let guard = 0; guard < MAX_DAYS * 5 + 10; guard += 1) {
+    // Closed until the next check-in.
+    const dayStart = Math.floor(clock / DAY) * DAY;
+    let next = CHECKINS.map((c) => dayStart + c).find((c) => c > clock + 1);
+    if (next === undefined) next = dayStart + DAY + CHECKINS[0];
+    const away = next - clock;
+    const counted = Math.min(away, S.offlineCapMs(state) / 1000) * S.offlineRate(state);
+    state = settle(S.advance(state, counted).state);
+    clock = next;
+    if (clock / DAY > MAX_DAYS) break;
+    // Check in.
+    if (doCheckIn()) break;
+    if (playOpen(CHECKIN_SECONDS, 10)) break;
+    if (doCheckIn()) break;
+    const day = Math.floor(clock / DAY);
+    if (day !== lastDay && clock - dayStart >= CHECKINS[3]) {
+      lastDay = day;
+      daily.push({
+        day,
+        tier: state.tier,
+        stage: state.stage,
+        best: state.stats.bestStage,
+        forge: Gr.forgeLevel(state),
+        forged: state.stats.gearForged,
+        gear: Object.values(state.gear).map((p) => `${"CURELx"[p.rarity]}${p.level}`).join(" "),
+        defeats: state.stats.defeats,
+        ore: state.stats.oreEarned
+      });
+    }
+  }
+  return { milestones, daily };
+}
+
+const t0 = Date.now();
+const all = [];
+for (let seed = 1; seed <= SEEDS; seed += 1) all.push(run(seed));
+const fmt = (d) => (d < 1 ? `${(d * 24).toFixed(1)}h` : `${d.toFixed(1)}d`);
+console.log(`routine: 1h first session, then 4 check-ins a day; offline ${Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% up to ${IDLE_CONFIG.offline.maxMs / 3600000}h; ${SEEDS} seed(s)`);
+console.log("milestone                      when (from hatching)   stage");
+const names = [...new Set(all.flatMap((r) => r.milestones.map((m) => m.what)))];
+for (const name of names) {
+  const hits = all.map((r) => r.milestones.find((m) => m.what === name)).filter(Boolean);
+  const day = hits.reduce((a, m) => a + m.day, 0) / hits.length - START / DAY;
+  const stage = hits.reduce((a, m) => a + m.stage, 0) / hits.length;
+  console.log(`${name.padEnd(30)} ${fmt(day).padStart(8)}${hits.length < all.length ? ` (${hits.length}/${all.length} runs)` : ""}           ${stage.toFixed(0).padStart(5)}`);
+}
+if (!QUIET) {
+  console.log("\nday  tier  stage  best  forge  forged  ore/day  defeats  gear (rarity C/U/R/E/L + level)");
+  const log = all[0].daily;
+  const show = log.filter((d, i) => d.day <= 7 || d.day % 7 === 0 || i === log.length - 1);
+  for (const d of show) {
+    const i = log.indexOf(d);
+    const perDay = i > 0 ? (d.ore - log[i - 1].ore) / Math.max(1, d.day - log[i - 1].day) : d.ore;
+    console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}`);
+  }
+}
+console.log(`(${((Date.now() - t0) / 1000).toFixed(0)}s)`);

@@ -51,7 +51,7 @@ Every push to `drake-production-integration` builds the web version and publishe
 - **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
 - **Bounties:** three short goals at a time in the Stats tab (defeat enemies, clear stages, earn gold, use abilities, buy levels). Claiming one pays about two minutes of your current idle gold, which counts toward Evolve; a new bounty arrives 10 minutes later, also while you're away. Rules in `src/idle/idleBounties.ts`.
 - **Achievements:** 35 goals, each worth +2% gold forever.
-- **Also:** offline progress (half speed, up to 8 hours; relics can raise both), first-time tips, a Stats tab, synthesized sound effects, haptics, and save backup codes.
+- **Also:** offline progress (full speed, up to 12 hours; Tidecaller Pearl and Patient Hoard make time away count extra, Void Hourglass and Patient Hoard add hours), first-time tips, a Stats tab, synthesized sound effects, haptics, and save backup codes.
 
 ## Project layout
 
@@ -70,21 +70,20 @@ The app starts at `index.ts`, which mounts `src/screens/IdleScreen.tsx`.
 
 `App.tsx` and most of `src/` outside `src/idle/` are the earlier roguelite adventure prototype. It's kept in the repo but not mounted. The idle game only borrows its art (dragons, eggs, enemies, floors) and the theme colors.
 
-## Tuning and the balance sim
+## Tuning and the timeline sim
 
-Change numbers in `src/idle/idleConfig.ts`, then check pacing with the sim. It plays a perfect-buying player through the real rules:
+Change numbers in `src/idle/idleConfig.ts`, then check pacing with the timeline sim. It plays one player through the real rules for months of game time, on the routine the game is tuned for: a 1-hour first session, then 4 check-ins a day (8:00, 12:30, 18:00, 22:00) of 8 minutes each, closed in between (offline at full speed, up to 12 hours). At each check-in it claims the daily gift and bounties, forges and equips gear (keeping a piece when it can become better than the one in its slot), spends Shards, buys upgrades and companions, and Evolves or Rebirths when ready.
 
 ```bash
-npm run sim:idle                                   # minutes to each Evolve, first life
-node scripts/sim-idle-balance.js --relics          # with relic picks, averaged over 40 seeded runs
-node scripts/sim-idle-balance.js --lives 10        # whole lives with Rebirth
-node scripts/sim-idle-balance.js --egg max         # egg boosts maxed
-node scripts/sim-idle-balance.js --no-achievements # leave the achievement bonus out
-SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
-node scripts/sim-idle-balance.js --lives 16 --hoard  # spend the starscale pouch after each Rebirth
+node scripts/sim-idle-timeline.js                 # milestones + a daily log of stage, Forge and gear
+SIM_SEEDS=3 node scripts/sim-idle-timeline.js --quiet   # milestones only, averaged over 3 seeds
+node scripts/sim-idle-timeline.js --days 30       # stop after 30 days
+SIM_SET='{"evolve.thresholds":[1.8e8,3e11,1e15,1.5e19]}' node scripts/sim-idle-timeline.js --quiet   # try numbers without editing
 ```
 
-Current targets: about 30 minutes to Ancient in the first life (about 39 minutes to the first Rebirth). Later lives settle around 9 minutes, with or without the Hoard: each Evolve needs at least 60 seconds of fighting in the run (`evolve.minRunSeconds`; the Evolve bar counts it down), so late Evolves never take only seconds, and the Evolve gold target grows ×3.8 per depth (Rebirth stage +3 per depth), so players who skip the Hoard don't hit a wall. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
+Current targets (the sim's averages): first Evolve about 1 hour in (inside the first session), the second about 3 days, the third about 30 days, Ancient about 90 days and the first Rebirth about 180 days. The levers are the gold targets: `evolve.thresholds` (one per tier) and `rebirth.minGold` (Rebirth needs that much gold earned in the Ancient run as well as `rebirth.minStage`). Ore is about 100 a day (bosses 0.05 each, elites 1 when pushing, bounties 2, the daily gift 10 to 30), so about 20 forges a day; the Forge reaches Lv 20 around day 110, Legendaries come in around the first month and gear keeps leveling to the end.
+
+`scripts/sim-idle-balance.js` is the older sim: a player with the game open, buying every tick, for a few hours. It's still useful for how a run plays minute to minute, but it can't reach the month-long milestones.
 
 ## Sound effects
 
