@@ -35,6 +35,14 @@ function loadTs(name) {
 
 const S = loadTs("idleState");
 const { IDLE_CONFIG, MAX_TIER } = loadTs("idleConfig");
+const A = loadTs("idleAchievements");
+// Achievements are claimed after every step, as the live loop does after each commit.
+// --no-achievements leaves them out (to compare pacing with and without).
+const useAchievements = !process.argv.includes("--no-achievements");
+function step(state) {
+  const next = S.advance(state, STEP).state;
+  return useAchievements ? A.claimAchievements(next).state : next;
+}
 
 const tiersArg = process.argv.indexOf("--tiers");
 const tiersToRun = tiersArg > 0 ? Number(process.argv[tiersArg + 1]) : MAX_TIER;
@@ -150,7 +158,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
     for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) {
       state = applyBuy(state, b);
     }
-    state = S.advance(state, STEP).state;
+    state = step(state);
     runTime += STEP;
     if (runTime > 6 * 3600) {
       console.log(`tier ${t}: no Evolve within 6h (stage ${state.stage})`);
@@ -200,7 +208,7 @@ function runLives() {
       // Evolves up to Ancient.
       while (state.tier < MAX_TIER) {
         while (!S.canEvolve(state)) {
-          state = S.advance(buyAll(state), STEP).state;
+          state = step(buyAll(state));
           time += STEP;
           if (time > 12 * 3600) throw new Error(`life ${life + 1}: stuck at tier ${state.tier} stage ${state.stage}`);
         }
@@ -214,7 +222,7 @@ function runLives() {
       let sinceGain = 0;
       let lastGain = 0;
       while (true) {
-        state = S.advance(buyAll(state), STEP).state;
+        state = step(buyAll(state));
         ancient += STEP;
         sinceGain += STEP;
         const gain = S.starscaleGain(state);

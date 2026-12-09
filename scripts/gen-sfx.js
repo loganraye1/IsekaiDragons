@@ -197,6 +197,16 @@ const SOUNDS = {
     [E6, G6, B6, E6 * 2, B6].forEach((f, i) => bell(o, { start: i * 0.055, f: f * (1 + ((i % 2) - 0.5) * 0.01), amp: 0.3, decay: 0.3, bright: 0.6 }));
     soften(o, 0.55);
     return finish(o, 0.6);
+  },
+
+  // Achievement: a soft rising mallet pair under a gentle, low bell.
+  achievement() {
+    const o = buf(1.1);
+    mallet(o, { f: C5, amp: 0.45, decay: 0.18 });
+    mallet(o, { start: 0.11, f: G5, amp: 0.45, decay: 0.22 });
+    bell(o, { start: 0.11, f: C6, amp: 0.18, decay: 0.55, bright: 0.25 });
+    soften(o, 0.65);
+    return finish(o, 0.5);
   }
 };
 

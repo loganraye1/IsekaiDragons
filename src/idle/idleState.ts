@@ -79,6 +79,8 @@ export type IdleState = {
   companions: Partial<Record<IdleElement, number>>;
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
+  // Achievement ids earned (idleAchievements; kept through every reset).
+  achievements: string[];
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -119,6 +121,7 @@ export function createIdleState(now = Date.now()): IdleState {
     upgrades: { claws: 0, quickening: 0, plunder: 0 },
     companions: {},
     seenHints: [],
+    achievements: [],
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -174,7 +177,12 @@ export function goldMultiplier(state: IdleState) {
     (1 + relicBonus(state, "soulfireGold") * state.soulfire) *
     (1 + relicBonus(state, "depthGold") * state.depth);
   const starscale = starscaleMultiplier(state.starscale);
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale;
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * achievementMultiplier(state);
+}
+
+/** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
+export function achievementMultiplier(state: IdleState) {
+  return 1 + (state.achievements?.length ?? 0) * IDLE_CONFIG.achievements.goldPerAchievement;
 }
 
 // ---------- Enemies ----------
@@ -502,6 +510,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     // Relics and seen tips are kept for the whole game too.
     relics: state.relics,
     seenHints: state.seenHints,
+    achievements: state.achievements,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -552,6 +561,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     eggBoosts: state.eggBoosts,
     relics: state.relics,
     seenHints: state.seenHints,
+    achievements: state.achievements,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

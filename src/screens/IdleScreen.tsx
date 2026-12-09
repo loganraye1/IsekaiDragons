@@ -22,7 +22,8 @@ import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
 import RelicOffer from "../idle/ui/RelicOffer";
 import RelicsTab from "../idle/ui/RelicsTab";
-import StatsTab from "../idle/ui/StatsTab";
+import StatsTab, { type StatsView } from "../idle/ui/StatsTab";
+import AchievementToast from "../idle/ui/AchievementToast";
 import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
@@ -41,6 +42,14 @@ export default function IdleScreen() {
     setTabState(t);
     setDots((d) => d.filter((x) => x !== t));
   };
+  const [statsView, setStatsView] = useState<StatsView>("stats");
+  // New achievement while elsewhere: dot the Stats tab and open it on Achievements next time.
+  useEffect(() => {
+    if (!idle.lastAchievements || tab === "stats") return;
+    setDots((d) => (d.includes("stats") ? d : [...d, "stats"]));
+    setStatsView("achievements");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idle.lastAchievements?.id]);
   // One tip at a time, and never on top of the away report or a relic choice.
   const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueHint(idle.state) : null;
   useEffect(() => {
@@ -85,12 +94,14 @@ export default function IdleScreen() {
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : tab === "stats" ? (
-            <StatsTab state={idle.state} />
+            <StatsTab state={idle.state} view={statsView} onView={setStatsView} />
           ) : (
             <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
           )}
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />
+        {/* Toast sits at the bottom of the battle scene, clear of the HP bar and tips. */}
+        <AchievementToast batch={idle.lastAchievements} top={stageHeight - 64} />
         {hint ? (
           <HintBanner
             hint={hint}

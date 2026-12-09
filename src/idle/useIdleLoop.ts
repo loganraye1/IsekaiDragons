@@ -31,15 +31,19 @@ import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
 import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
+import { claimAchievements } from "./idleAchievements";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 export type KillBatch = { id: number; kills: number; gold: number };
+export type AchievementBatch = { id: number; ids: string[] };
 
 export function useIdleLoop() {
   const [state, setState] = useState<IdleState>(() => createIdleState());
   const [ready, setReady] = useState(false);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
   const [lastKills, setLastKills] = useState<KillBatch | null>(null);
+  const [lastAchievements, setLastAchievements] = useState<AchievementBatch | null>(null);
+  const achievementBatchRef = useRef(0);
 
   const stateRef = useRef(state);
   const pendingSecondsRef = useRef(0);
@@ -61,7 +65,14 @@ export function useIdleLoop() {
     void saveIdleState(toSave);
   }, []);
 
-  const commit = useCallback((next: IdleState) => {
+  const commit = useCallback((incoming: IdleState) => {
+    // Every committed state is checked for newly met achievements (cheap: ~40 checks).
+    const { state: next, earned } = claimAchievements(incoming);
+    if (earned.length > 0 && loadedRef.current) {
+      achievementBatchRef.current += 1;
+      setLastAchievements({ id: achievementBatchRef.current, ids: earned });
+      cue("achievement");
+    }
     stateRef.current = next;
     setState(next);
     if (!saveTimerRef.current) {
@@ -289,6 +300,7 @@ export function useIdleLoop() {
       cue("collect");
     },
     lastKills,
+    lastAchievements,
     buy,
     buyCompanion: buyCompanionLevels,
     pickEgg,

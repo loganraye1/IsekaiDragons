@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
+import { claimAchievements } from "./idleAchievements";
 import { markReachedHints } from "./idleHints";
 import { createIdleState, createStats, type IdleState, type IdleStats } from "./idleState";
 
@@ -90,10 +91,13 @@ export async function loadIdleState(): Promise<IdleState | null> {
       companions: cleanCompanions(parsed),
       ...cleanRelics(parsed),
       seenHints: Array.isArray(parsed.seenHints) ? parsed.seenHints.filter((h) => typeof h === "string") : [],
+      achievements: Array.isArray(parsed.achievements) ? parsed.achievements.filter((a) => typeof a === "string") : [],
       stats: loadStats(parsed, Date.now())
     } as IdleState;
     // Saves from before tips existed skip the tips for what they've already reached.
-    return Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
+    const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
+    // Saves from before achievements existed get what they've already earned, quietly.
+    return Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
   } catch {
     return null;
   }

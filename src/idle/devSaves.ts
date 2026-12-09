@@ -3,6 +3,7 @@
 // soulfire and relics, upgrades bought to fit the stage. Keeps the player's egg.
 
 import { MAX_TIER } from "./idleConfig";
+import { claimAchievements } from "./idleAchievements";
 import { markReachedHints } from "./idleHints";
 import { createIdleState, type IdleState } from "./idleState";
 
@@ -16,7 +17,7 @@ export const DEV_SAVES: Array<{ id: DevSaveId; label: string; note: string }> = 
 export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
   const now = Date.now();
   // Tips for everything this save skips past are marked seen, so they don't all queue up.
-  return markReachedHints({
+  return claimAchievements(markReachedHints({
     ...createIdleState(now),
     phase: "fight",
     element: current.element ?? "fire",
@@ -37,6 +38,7 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     lastSeenAt: now,
     // Keep the real record; a test save shouldn't rewrite history.
     stats: current.stats,
-    seenHints: current.seenHints
-  });
+    seenHints: current.seenHints,
+    achievements: current.achievements
+  })).state;
 }

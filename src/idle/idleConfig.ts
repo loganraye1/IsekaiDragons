@@ -159,6 +159,12 @@ export const IDLE_CONFIG = {
     } satisfies Record<IdleElement, { name: string; stat: RelicStat; amount: number }>
   },
 
+  // Achievements (list in idleAchievements.ts): each one earned adds this to
+  // gold per kill, forever (additive: 30 earned = +60%).
+  achievements: {
+    goldPerAchievement: 0.02
+  },
+
   // Rebirth (prestige layer 2): from Ancient, start a new life as a Hatchling one
   // depth deeper. Keeps the egg and relics; soulfire, tier and the run reset.
   // Pays Starscale, a permanent boost to damage and gold.

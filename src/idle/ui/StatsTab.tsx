@@ -1,13 +1,17 @@
-// Stats tab: the current life, all-time totals, records and time. Reads
-// state.stats (kept through Evolve and Rebirth; only a full reset clears it).
+// Stats tab: a Stats | Achievements switch. Stats shows the current life,
+// all-time totals, records and time from state.stats (kept through Evolve and
+// Rebirth; only a full reset clears it). Achievements is in AchievementList.
 
 import type React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { formatNumber } from "../formatNumber";
 import { lifeSeconds, tierName, type IdleState } from "../idleState";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
+import AchievementList from "./AchievementList";
+
+export type StatsView = "stats" | "achievements";
 
 /** 1h 05m / 12m 30s / 45s */
 export function formatSeconds(totalSeconds: number) {
@@ -23,7 +27,22 @@ function formatDate(ms: number) {
   return new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-export default function StatsTab({ state }: { state: IdleState }) {
+export default function StatsTab({ state, view, onView }: { state: IdleState; view: StatsView; onView: (v: StatsView) => void }) {
+  return (
+    <View style={styles.root}>
+      <View style={styles.switch}>
+        {(["stats", "achievements"] as const).map((v) => (
+          <Pressable key={v} onPress={() => onView(v)} style={[styles.switchButton, view === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: view === v }}>
+            <Text style={[styles.switchText, view === v && styles.switchTextActive]}>{v === "stats" ? "Stats" : "Achievements"}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {view === "achievements" ? <AchievementList state={state} /> : <StatsView state={state} />}
+    </View>
+  );
+}
+
+function StatsView({ state }: { state: IdleState }) {
   const s = state.stats;
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -83,6 +102,12 @@ function Stat({ icon, iconNode, label, value }: { icon?: IconName; iconNode?: Re
 
 const c = uiTheme.colors;
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  switch: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingTop: 10 },
+  switchButton: { flex: 1, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: c.border, alignItems: "center" },
+  switchActive: { backgroundColor: c.gold, borderColor: c.gold },
+  switchText: { color: c.muted, fontSize: 13, fontWeight: "800" },
+  switchTextActive: { color: c.goldDark },
   content: { padding: 12, gap: 10, paddingBottom: 24 },
   card: { backgroundColor: c.panelRaised, borderColor: c.border, borderWidth: 1, borderRadius: uiTheme.radius.sm, padding: 12, gap: 7 },
   cardTitle: { color: c.gold, fontSize: 13, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", marginBottom: 2 },
