@@ -60,6 +60,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     [7, "Faithful Keeper", "Claim 7 daily gifts"],
     [30, "Devoted Keeper", "Claim 30 daily gifts"]
   ]),
+  ...tiered("forged", "anvil", st("gearForged"), [
+    [1, "Smith's Apprentice", "Forge your first piece of gear"],
+    [100, "Master Smith", "Forge 100 pieces of gear"]
+  ]),
+  ...tiered("rarity", "anvil", (s) => (s.stats.bestRarity ?? -1) + 1, [
+    [4, "Epic Find", "Forge an Epic piece"],
+    [5, "Legend Forged", "Forge a Legendary piece"]
+  ]),
   ...tiered("gold", "coin", st("goldEarned"), [
     [1e6, "Hoard Starter", "Earn 1M gold in total"],
     [1e9, "Dragon's Hoard", "Earn 1B gold in total"],

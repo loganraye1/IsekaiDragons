@@ -2,7 +2,7 @@
 // egg phase until the egg hatches, then the game:
 //   1. battle stage (~45% of the screen)
 //   2-4. Dragon tab: stat strip + buy selector, currency row, upgrade list
-//   5. bottom tab bar (Dragon, Companions, Relics, Stats, Settings)
+//   5. bottom tab bar (Dragon, Companions, Gear, Relics, Stats, Settings)
 // plus the overlays: "while you were away" and the relic choice after an Evolve.
 // All game math lives in src/idle/; screens only read state and call actions.
 
@@ -25,6 +25,7 @@ import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
 import RelicOffer from "../idle/ui/RelicOffer";
 import RelicsTab from "../idle/ui/RelicsTab";
+import GearTab from "../idle/ui/GearTab";
 import StatsTab, { type StatsView } from "../idle/ui/StatsTab";
 import AchievementToast from "../idle/ui/AchievementToast";
 import GameIcon from "../idle/ui/GameIcon";
@@ -106,6 +107,8 @@ export default function IdleScreen() {
               onImport={idle.importSave}
               onLoadDevSave={idle.loadDevSave}
             />
+          ) : tab === "gear" ? (
+            <GearTab idle={idle} />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : tab === "stats" ? (

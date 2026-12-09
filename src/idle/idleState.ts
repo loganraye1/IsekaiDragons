@@ -13,10 +13,13 @@ import {
   type UpgradeId,
   type VaultFloor,
   type HoardId,
-  type EliteTrait
+  type EliteTrait,
+  type GearSlot,
+  type GearStat
 } from "./idleConfig";
+import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGear";
 import type { BountySlot } from "./idleBounties";
-import { shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { attackDealt, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
 export type IdlePhase = "egg" | "fight";
@@ -50,6 +53,9 @@ export type IdleStats = {
   floorsSeen: string[]; // Vault floors fought on, for the codex: "water", or "cute-water" for Floor 1's critters
   elitesSeen: EliteTrait[]; // elite traits beaten at least once
   dailiesClaimed: number; // daily gifts claimed
+  gearForged: number;
+  bestRarity: number; // best gear rarity ever forged (-1: none)
+  oreEarned: number;
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -79,7 +85,10 @@ export function createStats(now = Date.now()): IdleStats {
     elitesBeaten: 0,
     floorsSeen: [],
     elitesSeen: [],
-    dailiesClaimed: 0
+    dailiesClaimed: 0,
+    gearForged: 0,
+    bestRarity: -1,
+    oreEarned: 0
   };
 }
 
@@ -120,6 +129,9 @@ export type IdleState = {
   daily: { claimed: number; lastDay: string | null };
   // Dragon Hoard levels (bought with starscale; kept through every reset but a full one).
   hoard: Partial<Record<HoardId, number>>;
+  // Gear (idleGear): equipped pieces and the Forge (Ore, Shards, XP, the piece waiting). Kept through every reset.
+  gear: Partial<Record<GearSlot, GearPiece>>;
+  forge: ForgeState;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -180,6 +192,8 @@ export function createIdleState(now = Date.now()): IdleState {
     bountySeed: 0,
     daily: { claimed: 0, lastDay: null },
     hoard: {},
+    gear: {},
+    forge: createForge(),
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -197,12 +211,12 @@ export function createIdleState(now = Date.now()): IdleState {
 
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
 function damageMultiplier(state: IdleState) {
-  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight");
+  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
 }
 
 /** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
 function attackBonus(state: IdleState, kind: AttackKind) {
-  return formStatBonus(state.element, state.evolvePath, kind);
+  return formStatBonus(state.element, state.evolvePath, kind) + (kind === "claw" ? 0 : gearStat(state, kind));
 }
 
 /** Claw damage to the front enemy (the dragon's own share), after multipliers. */
@@ -238,18 +252,22 @@ export function damagePerHit(state: IdleState) {
 
 /** The numbers the wave fight runs on: the current wave of the current stage (elite traits included). */
 export function loadout(state: IdleState): Loadout {
-  const trait = currentWave(state).trait;
+  const wave = currentWave(state);
+  const trait = wave.trait;
   const { armoredClaw, swiftBite } = IDLE_CONFIG.elites;
+  // Gear: boss damage on the stage's last wave (the boss's), dodge lowers bites, lifesteal heals.
+  const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + gearStat(state, "bossDamage") : 1;
   return {
-    claw: clawDamage(state) * (trait === "armored" ? armoredClaw : 1),
-    tail: tailDamage(state),
-    breath: breathDamage(state),
+    claw: clawDamage(state) * (trait === "armored" ? armoredClaw : 1) * boss,
+    tail: tailDamage(state) * boss,
+    breath: breathDamage(state) * boss,
     assist: assistDamage(state),
     hp: enemyHp(state.stage, state.depth),
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
-    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1),
-    shielded: trait === "shielded"
+    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * (1 - gearStat(state, "dodge")),
+    shielded: trait === "shielded",
+    lifesteal: gearStat(state, "lifesteal")
   };
 }
 
@@ -359,6 +377,8 @@ export function attacksPerSecond(state: IdleState) {
     dragon.baseAttacksPerSecond *
     (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
     (1 + statBonus(state, "speed")) *
+    // Double strike: that share of attacks hit twice; the fight counts it as more attacks.
+    (1 + gearStat(state, "doubleStrike")) *
     (abilityActive(state, "frenzy") ? IDLE_CONFIG.abilities.list.frenzy.power : 1)
   );
 }
@@ -451,6 +471,9 @@ function applyKills(state: IdleState, n: number): IdleState {
     }
   }
   const st = state.stats;
+  const oreCfg = IDLE_CONFIG.gear.ore;
+  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone ? oreCfg.elite : 0);
+  const forge = state.forge ?? createForge();
   return {
     ...state,
     gold: state.gold + reward,
@@ -458,12 +481,14 @@ function applyKills(state: IdleState, n: number): IdleState {
     stage,
     killsInStage,
     retreated,
+    forge: ore > 0 ? { ...forge, ore: forge.ore + ore } : forge,
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
       kills: st.kills + n,
       stagesCleared: st.stagesCleared + (stageEnd ? 1 : 0),
       elitesBeaten: (st.elitesBeaten ?? 0) + (eliteDone ? 1 : 0),
+      oreEarned: (st.oreEarned ?? 0) + ore,
       floorsSeen: withItem(st.floorsSeen, floorKey(state)),
       elitesSeen: eliteDone && wave.trait ? withItem(st.elitesSeen, wave.trait) : st.elitesSeen ?? [],
       bestStage: Math.max(st.bestStage, stage),
@@ -585,6 +610,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
       a += 1;
       attacks += 1;
       lastAttack = attackKind(l, a);
+      if (l.lifesteal) hurt = Math.max(0, hurt - l.lifesteal * attackDealt(l, a, W, front));
       front = strike(l, a, damage, front);
     }
     const killed = front - front0;
@@ -805,8 +831,16 @@ function companionPerkBonus(state: IdleState, stat: RelicStat) {
 }
 
 /** Relics plus companion bond perks: the total bonus for a stat. */
+const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = { damage: "damage", hp: "hp", gold: "gold", speed: "speed" };
+
 export function statBonus(state: IdleState, stat: RelicStat) {
-  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat);
+  const gear = GEAR_SHARED[stat];
+  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0);
+}
+
+/** Average damage multiplier from crits: 1 + crit chance x crit bonus. */
+export function critMultiplier(state: IdleState) {
+  return 1 + gearStat(state, "critChance") * (IDLE_CONFIG.gear.baseCritDamage + gearStat(state, "critDamage"));
 }
 
 // ---------- Evolve (prestige layer 1) ----------
@@ -866,6 +900,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     bountySeed: state.bountySeed ?? 0,
     daily: state.daily ?? { claimed: 0, lastDay: null },
     hoard: state.hoard ?? {},
+    gear: state.gear ?? {},
+    forge: state.forge ?? createForge(),
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -930,6 +966,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     bountySeed: state.bountySeed ?? 0,
     daily: state.daily ?? { claimed: 0, lastDay: null },
     hoard: state.hoard ?? {},
+    gear: state.gear ?? {},
+    forge: state.forge ?? createForge(),
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

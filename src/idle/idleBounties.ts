@@ -119,6 +119,12 @@ export function claimBounty(state: IdleState, index: number): IdleState {
     gold: state.gold + reward,
     goldEarnedThisRun: state.goldEarnedThisRun + reward,
     bounties,
-    stats: { ...state.stats, goldEarned: state.stats.goldEarned + reward, bountiesClaimed: (state.stats.bountiesClaimed ?? 0) + 1 }
+    forge: { ...state.forge, ore: (state.forge?.ore ?? 0) + IDLE_CONFIG.gear.ore.bounty },
+    stats: {
+      ...state.stats,
+      goldEarned: state.stats.goldEarned + reward,
+      bountiesClaimed: (state.stats.bountiesClaimed ?? 0) + 1,
+      oreEarned: (state.stats.oreEarned ?? 0) + IDLE_CONFIG.gear.ore.bounty
+    }
   };
 }

@@ -4,6 +4,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
+import { cleanForge, cleanGear } from "./idleGear";
 import { createIdleState, createStats, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
@@ -115,6 +116,8 @@ export function parseSave(raw: unknown): IdleState | null {
     // Bounties: keep well-formed slots (refreshBounties fills the rest on load).
     loaded.bounties = cleanBounties(parsed.bounties);
     loaded.hoard = cleanHoard(parsed.hoard);
+    loaded.gear = cleanGear(parsed.gear);
+    loaded.forge = cleanForge(parsed.forge, loaded.gear);
     // Never more spent than earned (a hand-edited save): drop the Hoard if so.
     if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
     const daily = (parsed.daily ?? {}) as { claimed?: unknown; lastDay?: unknown };

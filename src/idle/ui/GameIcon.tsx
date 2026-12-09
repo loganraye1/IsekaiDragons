@@ -29,7 +29,8 @@ export type IconName =
   | "starscale"
   | "eye"
   | "scales"
-  | "heart";
+  | "heart"
+  | "anvil";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -101,6 +102,15 @@ function renderIcon(name: IconName) {
           <Path d="M3 9 C3 4.5 8.5 3 10 7.5 C11.5 3 17 4.5 17 9 C17 13 10 16 10 16 C10 16 3 13 3 9 Z" fill="#4fc3a1" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
           <Path d="M7 14.5 C7 10.5 12.2 9.4 13.5 13 C14.8 9.4 20 10.5 20 14.5 C20 18 13.5 21.5 13.5 21.5 C13.5 21.5 7 18 7 14.5 Z" fill="#7be0c0" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
           <Path d="M10.5 14.2 C11.5 13 12.6 13.4 13.5 14.6" fill="none" stroke="#f3fff9" strokeWidth={1} strokeLinecap="round" opacity={0.8} />
+        </>
+      );
+    case "anvil":
+      // An anvil with a spark (the Forge).
+      return (
+        <>
+          <Path d="M3 7.5 H17.5 C17.5 10 19.5 11 21.5 11 L20.5 12.8 C17.5 12.8 16 12 15.5 11.5 L15.5 13.5 C15.5 15 16.5 16 18 16.5 L18 19.5 H6 V16.5 C7.5 16 8.5 15 8.5 13.5 V11.5 C6 11.5 4 10 3 7.5 Z" fill="#8f86b3" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M4.5 8.6 H16.5" stroke="#d6d0ee" strokeWidth={1.1} strokeLinecap="round" />
+          <Path d="M12 2 L12.9 4.2 L15 4.6 L13.3 5.6 L12 7 L10.7 5.6 L9 4.6 L11.1 4.2 Z" fill="#ffd25e" stroke={INK} strokeWidth={0.9} strokeLinejoin="round" />
         </>
       );
     case "heart":

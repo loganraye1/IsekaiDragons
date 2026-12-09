@@ -15,6 +15,7 @@ import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, V
 import DragonImage from "../components/DragonImage";
 import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
+import { gearStat } from "./idleGear";
 import type { AttackKind } from "./idleCombat";
 import {
   abilityActive,
@@ -27,6 +28,7 @@ import {
   companionLevel,
   currentEnemyHp,
   currentFloor,
+  critMultiplier,
   currentWave,
   shieldUp,
   stageKills,
@@ -61,7 +63,7 @@ export const ELITE_LOOK: Record<EliteTrait, { name: string; note: string; color:
 
 const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
 
-type DamageFloat = { id: number; text: string; x: number; kind: AttackKind };
+type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit?: boolean };
 type Ghost = { key: string; look: IdleEnemyLook; x: number; bottom: number; size: number };
 type Slot = { key: string; i: number; rank: number; look: IdleEnemyLook; x: number; bottom: number; size: number; hpRatio: number; elite: EliteTrait | null };
 
@@ -160,9 +162,9 @@ export default function IdleBattleView({
   const attackIntervalMs = 1000 / attacksPerSecond(state);
   const swingMs = clampMs(attackIntervalMs * 0.8, 160, 420);
 
-  function addDamageFloat(text: string, kind: AttackKind) {
+  function addDamageFloat(text: string, kind: AttackKind, crit = false) {
     floatId.current += 1;
-    const f = { id: floatId.current, text, kind, x: (Math.random() - 0.5) * 40 };
+    const f = { id: floatId.current, text: crit ? `${text}!` : text, kind, crit, x: (Math.random() - 0.5) * 40 };
     setDamageFloats((list) => [...list.slice(-(MAX_DAMAGE_FLOATS - 1)), f]);
   }
 
@@ -172,9 +174,15 @@ export default function IdleBattleView({
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? swingMs * 1.2 : swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    if (kind === "breath") addDamageFloat(formatNumber(abilityActive(s, "inferno") ? Math.max(breathDamage(s), clawDamage(s)) : breathDamage(s)), kind);
-    else if (kind === "tail") addDamageFloat(`${formatNumber(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind);
-    else addDamageFloat(shieldUp(s) ? "Blocked" : formatNumber(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind);
+    // Crits are shown, not simulated: the fight uses the average (critMultiplier),
+    // so a shown hit is the average / that, or a crit's share of it.
+    const avg = critMultiplier(s);
+    const crit = Math.random() < gearStat(s, "critChance");
+    const shown = (x: number) => formatNumber(crit ? (x / avg) * (1 + IDLE_CONFIG.gear.baseCritDamage + gearStat(s, "critDamage")) : x / avg);
+    if (kind === "breath") addDamageFloat(shown(abilityActive(s, "inferno") ? Math.max(breathDamage(s), clawDamage(s)) : breathDamage(s)), kind, crit);
+    else if (kind === "tail") addDamageFloat(`${shown(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind, crit);
+    else if (shieldUp(s)) addDamageFloat("Blocked", kind);
+    else addDamageFloat(shown(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind, crit);
   }
 
   // ---- React to attacks, kills and Evolve ----
@@ -445,8 +453,8 @@ export default function IdleBattleView({
         <FloatingNumber
           key={f.id}
           text={f.text}
-          color={f.kind === "breath" ? "#ffc46b" : f.kind === "tail" ? "#d9c8ff" : "#fff"}
-          style={{ left: frontX + frontSize * 0.2 + f.x, bottom: groundHeight + frontSize * 0.85 }}
+          color={f.crit ? "#ffe14d" : f.kind === "breath" ? "#ffc46b" : f.kind === "tail" ? "#d9c8ff" : "#fff"}
+          style={[{ left: frontX + frontSize * 0.2 + f.x, bottom: groundHeight + frontSize * 0.85 }, f.crit && styles.critText]}
           onDone={() => setDamageFloats((list) => list.filter((g) => g.id !== f.id))}
         />
       ))}
@@ -610,7 +618,7 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
   );
 }
 
-function FloatingNumber({ text, color, style, onDone }: { text: string; color: string; style: object; onDone: () => void }) {
+function FloatingNumber({ text, color, style, onDone }: { text: string; color: string; style: object | Array<object | false>; onDone: () => void }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(t, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onDone());
@@ -751,6 +759,7 @@ const styles = StyleSheet.create({
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
+  critText: { fontSize: 24 },
   eliteText: { fontSize: 10, fontWeight: "800", marginTop: 1, ...shadow },
   eliteRing: { position: "absolute", bottom: "2%", alignSelf: "center", borderWidth: 2, opacity: 0.9 },
   shield: { position: "absolute", alignSelf: "center", top: "5%", borderWidth: 2, borderColor: "rgba(111,211,255,0.9)", backgroundColor: "rgba(111,211,255,0.18)" },

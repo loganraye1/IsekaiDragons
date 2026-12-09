@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstForge":
+      return {
+        title: "The Forge is ready",
+        body: "Stage bosses and elites drop Ore. Spend it in the Gear tab to forge a random piece for one of six slots. Keep the best and salvage the rest into Shards to level your gear. Gear is never lost.",
+        icon: "anvil"
+      };
     case "firstElite":
       return {
         title: "Elite wave ahead",

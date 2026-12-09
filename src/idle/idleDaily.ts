@@ -36,7 +36,7 @@ export function dailyReward(state: IdleState, gift: DailyGift = IDLE_CONFIG.dail
   // A recharge with nothing to recharge pays its stand-in gold instead.
   const recharge = !!gift.recharge && cooling(state) > 0;
   const seconds = gift.goldSeconds + (gift.recharge && !recharge ? IDLE_CONFIG.daily.rechargeGoldSeconds : 0);
-  return { gold: idleGoldRate(state) * seconds, recharge, starscale: gift.starscale };
+  return { gold: idleGoldRate(state) * seconds, recharge, starscale: gift.starscale, ore: gift.ore };
 }
 
 /** Claim today's gift. */
@@ -53,6 +53,7 @@ export function claimDaily(state: IdleState, today: string): IdleState {
     goldEarnedThisRun: state.goldEarnedThisRun + r.gold,
     starscale: state.starscale + r.starscale,
     abilities,
+    forge: { ...state.forge, ore: (state.forge?.ore ?? 0) + r.ore },
     // Gift gold isn't fight gold: keep it out of a gold bounty's progress.
     bounties: (state.bounties ?? []).map((s) => (s.kind === "gold" ? { ...s, base: s.base + r.gold } : s)),
     daily: { claimed: (state.daily?.claimed ?? 0) + 1, lastDay: today },
@@ -60,7 +61,8 @@ export function claimDaily(state: IdleState, today: string): IdleState {
       ...state.stats,
       goldEarned: state.stats.goldEarned + r.gold,
       starscaleEarned: state.stats.starscaleEarned + r.starscale,
-      dailiesClaimed: (state.stats.dailiesClaimed ?? 0) + 1
+      dailiesClaimed: (state.stats.dailiesClaimed ?? 0) + 1,
+      oreEarned: (state.stats.oreEarned ?? 0) + r.ore
     }
   };
 }

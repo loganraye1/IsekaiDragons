@@ -1,0 +1,283 @@
+// Gear tab: the Forge (spend Ore on a random piece; it levels up with Ore
+// spent, raising the odds of better rarities), the piece just forged next to
+// the one it would replace (Equip or Salvage), the six slots (tap one to see
+// its stats and level it with Shards) and the totals. Rules in idleGear.
+
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { uiTheme } from "../../constants/theme";
+import { formatNumber } from "../formatNumber";
+import { IDLE_CONFIG, type GearSlot, type GearStat } from "../idleConfig";
+import {
+  canForge,
+  forgeCost,
+  forgeLevel,
+  forgeXpFor,
+  gearStat,
+  maxGearLevel,
+  rarityOdds,
+  rollAt,
+  salvageValue,
+  upgradeCost,
+  type GearPiece
+} from "../idleGear";
+import type { IdleLoop } from "../useIdleLoop";
+import GameIcon, { type IconName } from "./GameIcon";
+
+const c = uiTheme.colors;
+const G = IDLE_CONFIG.gear;
+const SLOTS = Object.keys(G.slots) as GearSlot[];
+
+export const SLOT_ICON: Record<GearSlot, IconName> = {
+  claws: "claws",
+  fangs: "skull",
+  scales: "scales",
+  wings: "quickening",
+  crown: "coin",
+  heart: "heart"
+};
+
+export const STAT_LABEL: Record<GearStat, string> = {
+  damage: "Damage",
+  hp: "HP",
+  gold: "Gold",
+  speed: "Attack speed",
+  critChance: "Crit chance",
+  critDamage: "Crit damage",
+  dodge: "Dodge",
+  bossDamage: "Boss wave damage",
+  lifesteal: "Lifesteal",
+  doubleStrike: "Double strike",
+  breath: "Breath damage",
+  tail: "Tail Swipe damage"
+};
+
+const TIER_COLOR = { common: c.text, rare: "#6fb8ff", veryRare: "#ffb340" };
+
+function statColor(stat: GearStat) {
+  return TIER_COLOR[G.extras[stat].tier];
+}
+
+export function pctText(x: number) {
+  const p = x * 100;
+  return `+${p < 10 ? p.toFixed(1).replace(/\.0$/, "") : Math.round(p)}%`;
+}
+
+export function rarityName(r: number) {
+  return G.rarities[r].name;
+}
+
+export function rarityColor(r: number) {
+  return G.rarities[r].color;
+}
+
+export default function GearTab({ idle }: { idle: IdleLoop }) {
+  const state = idle.state;
+  const [open, setOpen] = useState<GearSlot | null>(null);
+  const f = state.forge;
+  const level = forgeLevel(state);
+  const atMax = level >= G.forge.maxLevel;
+  const from = forgeXpFor(level);
+  const to = forgeXpFor(level + 1);
+  const odds = rarityOdds(level);
+  const totals = (Object.keys(G.extras) as GearStat[]).map((s) => ({ stat: s, value: gearStat(state, s) })).filter((t) => t.value > 0);
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      {/* Forge */}
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <GameIcon name="anvil" size={28} />
+          <View style={styles.flex}>
+            <Text style={styles.title}>Forge · Lv {level}</Text>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${atMax ? 100 : Math.min(100, ((f.xp - from) / (to - from)) * 100)}%` }]} />
+            </View>
+            <Text style={styles.small}>{atMax ? "Max level" : `${f.xp - from} / ${to - from} Ore to Lv ${level + 1}`}</Text>
+          </View>
+        </View>
+        <View style={styles.oddsRow}>
+          {odds.map((o, r) =>
+            o > 0 ? (
+              <Text key={r} style={[styles.odds, { color: rarityColor(r) }]}>
+                {rarityName(r)} {o * 100 < 1 ? (o * 100).toFixed(1) : Math.round(o * 100)}%
+              </Text>
+            ) : null
+          )}
+          {odds[4] === 0 ? <Text style={[styles.odds, styles.faint]}>Legendary from Lv {G.rarities[4].fromLevel}</Text> : null}
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.wallet}>
+            <Text style={styles.ore}>{formatNumber(f.ore)}</Text> Ore · <Text style={styles.shards}>{formatNumber(f.shards)}</Text> Shards
+          </Text>
+          <Pressable
+            onPress={idle.forgeGear}
+            disabled={!canForge(state)}
+            style={({ pressed }) => [styles.button, !canForge(state) && styles.buttonOff, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.buttonText, !canForge(state) && styles.buttonTextOff]}>Forge · {forgeCost()} Ore</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.small}>Ore comes from stage bosses ({G.ore.boss}), elite waves ({G.ore.elite}), bounties ({G.ore.bounty}) and the daily gift, also while you're away.</Text>
+      </View>
+
+      {/* The piece just forged */}
+      {f.offer ? <OfferCard offer={f.offer} current={state.gear[f.offer.slot] ?? null} onEquip={idle.equipGear} onSalvage={idle.salvageGear} /> : null}
+
+      {/* Slots */}
+      <View style={styles.grid}>
+        {SLOTS.map((slot) => {
+          const p = state.gear[slot];
+          return (
+            <Pressable key={slot} onPress={() => setOpen(open === slot ? null : slot)} style={[styles.slot, p && { borderColor: rarityColor(p.rarity) }, open === slot && styles.slotOpen]} accessibilityRole="button">
+              <GameIcon name={SLOT_ICON[slot]} size={24} />
+              <Text style={styles.slotName}>{G.slots[slot].name}</Text>
+              {p ? (
+                <>
+                  <Text style={[styles.slotRarity, { color: rarityColor(p.rarity) }]}>{rarityName(p.rarity)} · Lv {p.level}</Text>
+                  <Text style={styles.slotStat}>
+                    {STAT_LABEL[p.main.stat]} {pctText(rollAt(p, p.main))}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.faint}>Empty</Text>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+      {open && state.gear[open] ? <PieceDetail piece={state.gear[open]!} shards={f.shards} onUpgrade={() => idle.upgradeGear(open)} /> : null}
+
+      {/* Totals */}
+      <View style={styles.card}>
+        <Text style={styles.title}>Gear bonuses</Text>
+        {totals.length === 0 ? <Text style={styles.small}>Forge a piece to start.</Text> : null}
+        {totals.map((t) => (
+          <View key={t.stat} style={styles.statRow}>
+            <Text style={[styles.statName, { color: statColor(t.stat) }]}>{STAT_LABEL[t.stat]}</Text>
+            <Text style={styles.statValue}>
+              {pctText(t.value)}
+              {G.caps[t.stat] !== undefined && t.value >= G.caps[t.stat]! ? " (max)" : ""}
+            </Text>
+          </View>
+        ))}
+        <Text style={styles.small}>
+          Stat colors: <Text style={{ color: TIER_COLOR.common }}>common</Text>, <Text style={{ color: TIER_COLOR.rare }}>rare</Text>, <Text style={{ color: TIER_COLOR.veryRare }}>very rare</Text>. Gear is kept through every Evolve and Rebirth.
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | null }) {
+  const value = (p: GearPiece | null | undefined, s: GearStat) => (p ? [p.main, ...p.extras].filter((r) => r.stat === s).reduce((a, r) => a + rollAt(p, r), 0) : 0);
+  const rolls = [piece.main, ...piece.extras];
+  // Stats the compared piece has that this one doesn't (shown as losses).
+  const lost = compare ? [compare.main, ...compare.extras].filter((r) => !rolls.some((o) => o.stat === r.stat)) : [];
+  return (
+    <View style={styles.rolls}>
+      {rolls.map((r, i) => {
+        const v = rollAt(piece, r);
+        const d = compare !== undefined ? v - value(compare, r.stat) : 0;
+        return (
+          <View key={r.stat} style={styles.statRow}>
+            <Text style={[styles.statName, { color: statColor(r.stat) }, i === 0 && styles.mainStat]}>{STAT_LABEL[r.stat]}</Text>
+            <Text style={styles.statValue}>
+              {pctText(v)}
+              {compare !== undefined && Math.abs(d) > 1e-9 ? <Text style={d > 0 ? styles.up : styles.down}> ({d > 0 ? "+" : "−"}{pctText(Math.abs(d)).slice(1)})</Text> : null}
+            </Text>
+          </View>
+        );
+      })}
+      {lost.map((r) => (
+        <View key={r.stat} style={styles.statRow}>
+          <Text style={[styles.statName, styles.faint]}>{STAT_LABEL[r.stat]}</Text>
+          <Text style={styles.down}>−{pctText(rollAt(compare!, r)).slice(1)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function OfferCard({ offer, current, onEquip, onSalvage }: { offer: GearPiece; current: GearPiece | null; onEquip: () => void; onSalvage: () => void }) {
+  return (
+    <View style={[styles.card, styles.offer, { borderColor: rarityColor(offer.rarity) }]}>
+      <View style={styles.row}>
+        <GameIcon name={SLOT_ICON[offer.slot]} size={26} />
+        <View style={styles.flex}>
+          <Text style={[styles.title, { color: rarityColor(offer.rarity) }]}>
+            New {rarityName(offer.rarity)} {G.slots[offer.slot].name}
+          </Text>
+          <Text style={styles.small}>
+            {current ? `Compared with your ${rarityName(current.rarity)} Lv ${current.level} ${G.slots[offer.slot].name}` : "Your slot is empty"}
+          </Text>
+        </View>
+      </View>
+      <Rolls piece={offer} compare={current} />
+      <View style={styles.row}>
+        <Pressable onPress={onSalvage} style={({ pressed }) => [styles.button, styles.buttonGhost, styles.flex, pressed && styles.pressed]} accessibilityRole="button">
+          <Text style={styles.ghostText}>Salvage · +{salvageValue(offer)} Shards</Text>
+        </Pressable>
+        <Pressable onPress={onEquip} style={({ pressed }) => [styles.button, styles.flex, pressed && styles.pressed]} accessibilityRole="button">
+          <Text style={styles.buttonText}>Equip{current ? ` (+${salvageValue(current)} Shards)` : ""}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function PieceDetail({ piece, shards, onUpgrade }: { piece: GearPiece; shards: number; onUpgrade: () => void }) {
+  const cost = upgradeCost(piece);
+  const can = Number.isFinite(cost) && shards >= cost;
+  return (
+    <View style={[styles.card, { borderColor: rarityColor(piece.rarity) }]}>
+      <Text style={[styles.title, { color: rarityColor(piece.rarity) }]}>
+        {rarityName(piece.rarity)} {G.slots[piece.slot].name} · Lv {piece.level} / {maxGearLevel(piece)}
+      </Text>
+      <Rolls piece={piece} />
+      <Pressable onPress={onUpgrade} disabled={!can} style={({ pressed }) => [styles.button, !can && styles.buttonOff, pressed && styles.pressed]} accessibilityRole="button">
+        <Text style={[styles.buttonText, !can && styles.buttonTextOff]}>
+          {Number.isFinite(cost) ? `Level up · ${cost} Shards (+${Math.round(G.levelGrowth * 100)}% of base)` : "Max level"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 12, gap: 10, paddingBottom: 24 },
+  card: { backgroundColor: c.panelRaised, borderColor: c.border, borderWidth: 1, borderRadius: uiTheme.radius.sm, padding: 12, gap: 8 },
+  offer: { borderWidth: 2, backgroundColor: "rgba(255,255,255,0.12)" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  flex: { flex: 1 },
+  title: { color: c.gold, fontSize: 14, fontWeight: "800" },
+  small: { color: c.muted, fontSize: 11 },
+  faint: { color: c.faint, fontSize: 11 },
+  track: { height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", overflow: "hidden", marginVertical: 3 },
+  fill: { height: "100%", backgroundColor: c.gold },
+  oddsRow: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 },
+  odds: { fontSize: 11, fontWeight: "800" },
+  wallet: { flex: 1, color: c.muted, fontSize: 13 },
+  ore: { color: c.gold, fontWeight: "900", fontSize: 16 },
+  shards: { color: c.info, fontWeight: "900", fontSize: 16 },
+  button: { backgroundColor: c.gold, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 14, alignItems: "center" },
+  buttonOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: c.border },
+  buttonGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: c.borderStrong },
+  pressed: { opacity: 0.8 },
+  buttonText: { color: c.goldDark, fontSize: 13, fontWeight: "900" },
+  buttonTextOff: { color: c.faint },
+  ghostText: { color: c.gold, fontSize: 13, fontWeight: "800" },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  slot: { width: "31.5%", minHeight: 96, alignItems: "center", gap: 2, padding: 8, borderRadius: 12, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.panelRaised },
+  slotOpen: { backgroundColor: "rgba(248,217,135,0.14)" },
+  slotName: { color: c.text, fontSize: 12, fontWeight: "800" },
+  slotRarity: { fontSize: 10, fontWeight: "800" },
+  slotStat: { color: c.muted, fontSize: 10, textAlign: "center" },
+  rolls: { gap: 3 },
+  statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  statName: { fontSize: 13 },
+  mainStat: { fontWeight: "900" },
+  statValue: { color: c.text, fontSize: 13, fontWeight: "800" },
+  up: { color: c.green, fontWeight: "800" },
+  down: { color: c.danger, fontWeight: "800" }
+});

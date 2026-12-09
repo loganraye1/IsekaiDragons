@@ -36,6 +36,8 @@ import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
 import { claimDaily, dayKey } from "./idleDaily";
+import { equipOffer, forgeGear, salvageOffer, upgradeGear } from "./idleGear";
+import type { GearSlot } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean };
@@ -252,6 +254,20 @@ export function useIdleLoop() {
     cue("collect");
   }, [commit, persistNow]);
 
+  // Gear: forge, then equip or salvage the piece; level gear with Shards.
+  const gearAction = useCallback((make: (s: IdleState) => IdleState, sound: Parameters<typeof cue>[0]) => {
+    const current = stateRef.current;
+    const next = make(current);
+    if (next === current) return;
+    commit(next);
+    persistNow();
+    cue(sound);
+  }, [commit, persistNow]);
+  const forge = useCallback(() => gearAction((s) => forgeGear(s), "collect"), [gearAction]);
+  const equipGear = useCallback(() => gearAction(equipOffer, "buy"), [gearAction]);
+  const salvageGear = useCallback(() => gearAction(salvageOffer, "buy"), [gearAction]);
+  const upgradeGearAt = useCallback((slot: GearSlot) => gearAction((s) => upgradeGear(s, slot), "buy"), [gearAction]);
+
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
@@ -366,6 +382,10 @@ export function useIdleLoop() {
     triggerAbility: activateAbility,
     claimBounty: claimBountyAt,
     claimDaily: claimDailyGift,
+    forgeGear: forge,
+    equipGear,
+    salvageGear,
+    upgradeGear: upgradeGearAt,
     buyHoard: buyHoardLevel,
     pickEgg,
     tapEgg: tap,

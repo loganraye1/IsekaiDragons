@@ -1,4 +1,4 @@
-// Bottom tab bar. Companions stays locked until the first clutch-mate joins
+// Bottom tab bar (Dragon, Companions, Gear, Relics, Stats, Settings). Companions stays locked until the first clutch-mate joins
 // (its unlock stage); the other tabs are always open. The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
@@ -9,11 +9,12 @@ import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
 import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
-export type IdleTab = "dragon" | "companions" | "relics" | "stats" | "settings";
+export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "settings";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
   { key: "companions", label: "Companions", icon: "companions", locked: false },
+  { key: "gear", label: "Gear", icon: "anvil", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },
   { key: "settings", label: "Settings", icon: "settings", locked: false }

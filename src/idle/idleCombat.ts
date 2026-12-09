@@ -19,6 +19,7 @@ export type Loadout = {
   inferno?: boolean; // Inferno ability: every attack is a Breath, at least as strong as a Claw
   bite?: number; // damage per second each standing enemy deals to the dragon (0/absent: none)
   shielded?: boolean; // Shielded elite: Claws and companions do nothing until the first Breath / Tail Swipe
+  lifesteal?: number; // the dragon heals this share of the damage each attack deals (gear)
 };
 
 const EPSILON = 1e-9;
@@ -46,6 +47,16 @@ export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno"
   return Infinity;
 }
 
+/** Damage attack `a` deals with `front` the first enemy standing (overkill included), for lifesteal. */
+export function attackDealt(l: Loadout, a: number, size: number, front: number): number {
+  if (front >= size) return 0;
+  const kind = attackKind(l, a);
+  const blocked = l.shielded && a < shieldBreakAttack(l);
+  if (kind === "breath") return (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * (size - front) + (blocked ? 0 : l.assist);
+  if (kind === "tail") return l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, size - front) + (blocked ? 0 : l.assist);
+  return blocked ? 0 : l.claw + l.assist;
+}
+
 export function strike(l: Loadout, a: number, damage: number[], front: number): number {
   const size = damage.length;
   const kind = attackKind(l, a);
@@ -71,22 +82,34 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
 // For each, the attacks it takes and the "enemy-seconds" endured: the sum over
 // the gaps before each attack of enemies standing x attacks (multiply by the
 // interval and the bite for the damage the dragon takes).
-const waveCache = new Map<string, { attacks: number; standing: number }>();
+// With lifesteal the dragon heals as it attacks, so its worst moment (peak)
+// is no longer the end of the wave: then the run also tracks the peak damage,
+// which needs the bite and interval in the key.
+const waveCache = new Map<string, { attacks: number; standing: number; peak: number }>();
 
 function freshWaveRun(l: Loadout, size: number) {
-  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}`;
+  const steal = l.lifesteal ?? 0;
+  const perGap = steal > 0 ? (l.bite ?? 0) * l.interval : 0;
+  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}`;
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
   let front = 0;
   let a = 0;
   let standing = 0;
+  let hurt = 0;
+  let peak = 0;
   while (front < size && a < MAX_WAVE_ATTACKS) {
     standing += size - front;
     a += 1;
+    if (steal > 0) {
+      hurt += (size - front) * perGap;
+      peak = Math.max(peak, hurt);
+      hurt = Math.max(0, hurt - steal * attackDealt(l, a, size, front));
+    }
     front = strike(l, a, damage, front);
   }
-  const result = front < size ? { attacks: Infinity, standing: Infinity } : { attacks: a, standing };
+  const result = front < size ? { attacks: Infinity, standing: Infinity, peak: Infinity } : { attacks: a, standing, peak };
   if (waveCache.size > 4000) waveCache.clear();
   waveCache.set(key, result);
   return result;
@@ -107,14 +130,21 @@ export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.wave
   if (bite <= 0) return 0;
   const best = Math.max(l.claw, l.tail, l.inferno ? Math.max(l.breath, l.claw) : l.breath) + l.assist;
   if (best <= 0 || (l.shielded && !Number.isFinite(shieldBreakAttack(l)))) return Infinity;
-  return size * bite * l.interval * Math.ceil(l.hp / best - EPSILON);
+  // Until the front enemy falls every enemy stands; each attack heals at most
+  // lifesteal x the most one attack can deal.
+  const breathAll = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * size;
+  const maxHeal = (l.lifesteal ?? 0) * (Math.max(l.claw, l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, size), breathAll) + l.assist);
+  const net = size * bite * l.interval - maxHeal;
+  return net <= 0 ? 0 : net * Math.ceil(l.hp / best - EPSILON);
 }
 
-/** Damage the dragon takes clearing a fresh wave (attack timer starting at 0). */
+/** The most damage the dragon has taken at any moment clearing a fresh wave (attack timer starting at 0). */
 export function waveHurt(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
   if (bite <= 0) return 0;
-  return freshWaveRun(l, size).standing * l.interval * bite;
+  // Without lifesteal damage only grows, so the peak is the total.
+  if (!(l.lifesteal ?? 0)) return freshWaveRun(l, size).standing * l.interval * bite;
+  return freshWaveRun(l, size).peak;
 }
 
 /** Seconds to clear a fresh wave. */

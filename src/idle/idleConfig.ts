@@ -20,6 +20,20 @@ export type RelicId =
   | "stormSigil"
   | "dragonhide";
 export type AbilityId = "frenzy" | "inferno" | "goldRush";
+export type GearSlot = "claws" | "fangs" | "scales" | "wings" | "crown" | "heart";
+export type GearStat =
+  | "damage"
+  | "hp"
+  | "gold"
+  | "speed"
+  | "critChance"
+  | "critDamage"
+  | "dodge"
+  | "bossDamage"
+  | "lifesteal"
+  | "doubleStrike"
+  | "breath"
+  | "tail";
 export type EliteTrait = "swarm" | "armored" | "swift" | "shielded";
 export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
@@ -85,6 +99,56 @@ export const IDLE_CONFIG = {
     // Shielded: Claws and companions do nothing until the wave's first Breath or Tail Swipe
   },
 
+  // Gear (idleGear): six slots of Forge-made equipment, kept through every reset.
+  // Values are fractions (0.05 = +5%) at a piece's level 1; each level adds
+  // levelGrowth of that. Rarity scales every roll by statMultiplier.
+  gear: {
+    // Ore income: per stage-end boss killed, per elite wave cleared, per bounty claimed
+    ore: { boss: 1, elite: 4, bounty: 3 },
+    forge: { oreCost: 5, maxLevel: 20, levelXpBase: 25, levelXpGrowth: 1.3 },
+    rarities: [
+      { name: "Common", color: "#c9c3dc", weight: 80, perLevel: -3.5, fromLevel: 1, statMultiplier: 1, extras: 0, maxLevel: 10, salvage: 1, upgradeCostMultiplier: 1 },
+      { name: "Uncommon", color: "#7fe08a", weight: 18, perLevel: 0.7, fromLevel: 1, statMultiplier: 1.4, extras: 1, maxLevel: 15, salvage: 3, upgradeCostMultiplier: 1.5 },
+      { name: "Rare", color: "#6fb8ff", weight: 2, perLevel: 1.3, fromLevel: 1, statMultiplier: 1.9, extras: 2, maxLevel: 20, salvage: 8, upgradeCostMultiplier: 2 },
+      { name: "Epic", color: "#c48bff", weight: 0.9, perLevel: 0.9, fromLevel: 5, statMultiplier: 2.6, extras: 3, maxLevel: 25, salvage: 20, upgradeCostMultiplier: 3 },
+      { name: "Legendary", color: "#ffb340", weight: 0.6, perLevel: 0.6, fromLevel: 10, statMultiplier: 3.5, extras: 4, maxLevel: 30, salvage: 50, upgradeCostMultiplier: 4 }
+    ],
+    levelGrowth: 0.1,
+    upgradeBase: 2,
+    upgradeGrowth: 1.18,
+    // Each slot's main stat and its range at Common
+    slots: {
+      claws: { name: "Claws", main: "damage", range: [0.04, 0.06] },
+      fangs: { name: "Fangs", main: "critDamage", range: [0.08, 0.12] },
+      scales: { name: "Scales", main: "hp", range: [0.04, 0.06] },
+      wings: { name: "Wings", main: "speed", range: [0.02, 0.03] },
+      crown: { name: "Crown", main: "gold", range: [0.04, 0.06] },
+      heart: { name: "Heart", main: "bossDamage", range: [0.06, 0.1] }
+    } as Record<GearSlot, { name: string; main: GearStat; range: [number, number] }>,
+    // Chance of each tier for an extra stat
+    extraTiers: { common: 70, rare: 25, veryRare: 5 },
+    extras: {
+      damage: { tier: "common", range: [0.02, 0.04] },
+      hp: { tier: "common", range: [0.02, 0.04] },
+      gold: { tier: "common", range: [0.02, 0.04] },
+      speed: { tier: "common", range: [0.01, 0.02] },
+      critChance: { tier: "rare", range: [0.01, 0.025] },
+      critDamage: { tier: "rare", range: [0.04, 0.08] },
+      dodge: { tier: "rare", range: [0.01, 0.02] },
+      bossDamage: { tier: "rare", range: [0.03, 0.06] },
+      lifesteal: { tier: "veryRare", range: [0.005, 0.015] },
+      doubleStrike: { tier: "veryRare", range: [0.01, 0.025] },
+      breath: { tier: "veryRare", range: [0.05, 0.1] },
+      tail: { tier: "veryRare", range: [0.05, 0.1] }
+    } as Record<GearStat, { tier: "common" | "rare" | "veryRare"; range: [number, number] }>,
+    caps: { critChance: 0.6, dodge: 0.5, doubleStrike: 0.5, lifesteal: 0.25 } as Partial<Record<GearStat, number>>,
+    // A crit deals (1 + baseCritDamage + critDamage) x. The fight uses the
+    // average (1 + critChance x that bonus); the battle view shows the crits.
+    baseCritDamage: 0.5,
+    // For gearScore: rarer stats count for more
+    scoreWeight: { speed: 2, critChance: 3, dodge: 3, lifesteal: 5, doubleStrike: 4 } as Partial<Record<GearStat, number>>
+  },
+
   // Daily gift: one claim per local calendar day, a 7-day calendar that repeats.
   // goldSeconds: that many seconds of the current idle gold rate; recharge:
   // every cooling ability is ready again (or rechargeGoldSeconds of gold if
@@ -92,13 +156,13 @@ export const IDLE_CONFIG = {
   daily: {
     rechargeGoldSeconds: 600,
     calendar: [
-      { goldSeconds: 600, recharge: false, starscale: 0 },
-      { goldSeconds: 0, recharge: true, starscale: 0 },
-      { goldSeconds: 1200, recharge: false, starscale: 0 },
-      { goldSeconds: 600, recharge: true, starscale: 0 },
-      { goldSeconds: 1800, recharge: false, starscale: 0 },
-      { goldSeconds: 900, recharge: true, starscale: 0 },
-      { goldSeconds: 1800, recharge: false, starscale: 2 }
+      { goldSeconds: 600, recharge: false, starscale: 0, ore: 10 },
+      { goldSeconds: 0, recharge: true, starscale: 0, ore: 10 },
+      { goldSeconds: 1200, recharge: false, starscale: 0, ore: 15 },
+      { goldSeconds: 600, recharge: true, starscale: 0, ore: 10 },
+      { goldSeconds: 1800, recharge: false, starscale: 0, ore: 20 },
+      { goldSeconds: 900, recharge: true, starscale: 0, ore: 15 },
+      { goldSeconds: 1800, recharge: false, starscale: 2, ore: 30 }
     ]
   },
 
