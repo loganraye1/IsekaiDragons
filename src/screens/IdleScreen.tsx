@@ -80,6 +80,7 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
           {formatDuration(r.elapsedMs)}
           {r.capped ? ` (capped at ${IDLE_CONFIG.offline.maxMs / 3_600_000}h)` : ""}
         </Text>
+        <Text style={styles.muted}>Your dragon fights at {Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% speed while you're away.</Text>
         <Text style={styles.reportLine}>⚔️ {formatNumber(r.kills)} enemies defeated</Text>
         <View style={styles.reportGoldRow}>
           <GoldIcon size={26} />

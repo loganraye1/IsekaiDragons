@@ -201,7 +201,8 @@ export type OfflineResult = AdvanceResult & { elapsedMs: number; capped: boolean
 export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResult {
   const rawElapsed = Math.max(0, now - state.lastSeenAt);
   const elapsedMs = Math.min(rawElapsed, IDLE_CONFIG.offline.maxMs);
-  const result = advance(state, elapsedMs / 1000);
+  // Same rules as live play, over a shortened stretch of time.
+  const result = advance(state, (elapsedMs / 1000) * IDLE_CONFIG.offline.rateMultiplier);
   return {
     ...result,
     state: { ...result.state, lastSeenAt: now },

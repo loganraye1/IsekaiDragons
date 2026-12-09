@@ -70,7 +70,12 @@ export const IDLE_CONFIG = {
   floors: ["light", "water", "earth", "fire", "dark"] as VaultFloor[],
 
   offline: {
+    // Real time away that counts at all.
     maxMs: 8 * 60 * 60 * 1000,
+    // Offline progress runs at this fraction of the live rate: time away counts as
+    // rate x elapsed of fighting (kills, gold and stages alike), and the egg's
+    // essence trickle too. 0.5 = 2h away plays like 1h live.
+    rateMultiplier: 0.5,
     // Gaps shorter than this still pay out, but don't show a "while you were away" note.
     minReportMs: 60 * 1000
   },

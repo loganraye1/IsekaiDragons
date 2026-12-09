@@ -25,6 +25,11 @@ const BOOST_TEXT: Record<EggBoostId, (level: number) => string> = {
   gilding: (l) => `+${Math.round(l * IDLE_CONFIG.egg.boosts.gilding.effectPerLevel * 100)}% gold per kill`
 };
 
+function offlineRateLabel() {
+  const r = IDLE_CONFIG.offline.rateMultiplier;
+  return r === 0.5 ? "half speed" : `${Math.round(r * 100)}% speed`;
+}
+
 function tapHaptic() {
   if (Platform.OS === "web") return;
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -175,7 +180,7 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
           <View style={[styles.barFill, { width: `${progress * 100}%`, backgroundColor: theme.primary }]} />
         </View>
         <Text style={styles.muted}>
-          Essence {formatNumber(Math.floor(state.essence))} · +{IDLE_CONFIG.egg.essencePerSecond}/s on its own (also while away)
+          Essence {formatNumber(Math.floor(state.essence))} · +{IDLE_CONFIG.egg.essencePerSecond}/s on its own ({offlineRateLabel()} while away)
         </Text>
       </View>
 
