@@ -126,6 +126,7 @@ export default function IdleBattleView({
   const evolveFlash = useRef(new Animated.Value(0)).current;
   const dragonPop = useRef(new Animated.Value(1)).current;
   const idleBob = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
   // Animation callbacks read the newest state, not the one from when they started.
@@ -144,6 +145,7 @@ export default function IdleBattleView({
 
   function playAttack(kind: AttackKind) {
     const s = latest.current;
+    cue(kind);
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? swingMs * 1.2 : swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
@@ -181,7 +183,12 @@ export default function IdleBattleView({
         }
         if (lastKills.kills > 0) {
           // A stage-end enemy fell (the stage moved on): coin chime. Otherwise a soft thump.
-          cue(state.stage !== p.stage ? "stageClear" : "kill");
+          const bossFell = state.stage !== p.stage;
+          cue(bossFell ? "stageClear" : "kill");
+          if (bossFell) {
+            shake.setValue(0);
+            Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
+          }
           setGoldText(`+${formatNumber(lastKills.gold)}${lastKills.kills > 1 ? `  ×${lastKills.kills}` : ""}`);
           goldFloat.setValue(0);
           Animated.timing(goldFloat, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
@@ -215,6 +222,8 @@ export default function IdleBattleView({
   const twistDeg = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: ["0deg", "-24deg", "0deg"] });
   const twistX = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.04, 0] });
   const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
+  const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -7, 6, -4, 2, 0] });
+  const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
   const lastSlot = slots[slots.length - 1];
   const breathLeft = sideMargin + dragonSize * 0.7;
   const breathWidth = Math.max(60, (lastSlot ? lastSlot.x + lastSlot.size * 0.8 : laneRight) - breathLeft);
@@ -231,7 +240,7 @@ export default function IdleBattleView({
   const frontX = frontSlot?.x ?? laneLeft;
 
   return (
-    <View style={[styles.scene, { width, height }]}>
+    <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
       <ImageBackground source={floorBackground(floor)} resizeMode="cover" style={StyleSheet.absoluteFill}>
         <View style={styles.shade} />
       </ImageBackground>
@@ -289,7 +298,7 @@ export default function IdleBattleView({
           enterDelay={(s.rank + 1) * 70}
           moveMs={clampMs(attackIntervalMs * 0.9, 220, 520)}
           hit={hit && (hit.kind === "breath" || (hit.kind === "tail" && s.rank < IDLE_CONFIG.combat.tailTargets) || s.rank === 0) ? hit.id : 0}
-          hitColor={hit?.kind === "breath" ? "rgba(255,140,66,0.45)" : "rgba(255,255,255,0.35)"}
+          hitKind={hit?.kind ?? "claw"}
         />
       ))}
       {ghosts.map((g) => (
@@ -407,7 +416,7 @@ export default function IdleBattleView({
       {/* Evolve flash */}
       <Animated.View pointerEvents="none" style={[styles.flash, { opacity: evolveFlash }]} />
       <Text style={styles.tier}>{currentFormName(state)}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -418,14 +427,14 @@ function WaveEnemy({
   enterDelay,
   moveMs,
   hit,
-  hitColor
+  hitKind
 }: {
   slot: Slot;
   enterFrom: number;
   enterDelay: number;
   moveMs: number;
   hit: number;
-  hitColor: string;
+  hitKind: AttackKind;
 }) {
   const x = useRef(new Animated.Value(enterFrom)).current;
   const flinch = useRef(new Animated.Value(0)).current;
@@ -447,16 +456,26 @@ function WaveEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot.x]);
 
+  // The kind of the hit being played (kept until the next hit, so a re-render doesn't swap it).
+  const [shownKind, setShownKind] = useState<AttackKind>(hitKind);
   useEffect(() => {
     if (!hit) return;
+    setShownKind(hitKind);
     flinch.setValue(0);
-    Animated.timing(flinch, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+    Animated.timing(flinch, { toValue: 1, duration: hitKind === "breath" ? 420 : hitKind === "tail" ? 360 : 280, useNativeDriver: true }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hit]);
 
-  const recoil = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [0, 12, -4, 0] });
+  // Claw: a small knock-back and three slash marks. Tail Swipe: a big shove
+  // with a tilt. Breath: an orange glow over the whole enemy.
+  const push = shownKind === "tail" ? 26 : shownKind === "breath" ? 6 : 12;
+  const recoil = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [0, push, -push / 3, 0] });
+  const tilt = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: ["0deg", shownKind === "tail" ? "12deg" : "0deg", "-3deg", "0deg"] });
   const flash = flinch.interpolate({ inputRange: [0, 0.1, 0.5, 1], outputRange: [0, 0.9, 0.3, 0] });
   const flashScale = flinch.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.3] });
+  const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
+  const slashOpacity = flinch.interpolate({ inputRange: [0, 0.08, 0.5, 1], outputRange: [0, 1, 0.6, 0] });
+  const slashScale = flinch.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.2, 1, 1.05] });
   const hopY = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -slot.size * (slot.look.cute ? 0.18 : 0.08)] });
 
   return (
@@ -465,17 +484,30 @@ function WaveEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: slot.bottom, width: slot.size, height: slot.size, zIndex: 2 },
-        { transform: [{ translateX: x }, { translateX: recoil }, { translateY: hopY }] }
+        { transform: [{ translateX: x }, { translateX: recoil }, { translateY: hopY }, { rotate: tilt }] }
       ]}
     >
       <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />
-      <Animated.View
-        style={[
-          styles.impact,
-          { width: slot.size * 0.5, height: slot.size * 0.5, borderRadius: slot.size * 0.25, backgroundColor: hitColor },
-          { opacity: flash, transform: [{ scale: flashScale }] }
-        ]}
-      />
+      {shownKind === "breath" ? (
+        <Animated.View
+          style={[styles.impact, styles.burn, { width: slot.size * 0.9, height: slot.size * 0.8, borderRadius: slot.size * 0.4 }, { opacity: glow }]}
+        />
+      ) : (
+        <Animated.View
+          style={[
+            styles.impact,
+            { width: slot.size * 0.5, height: slot.size * 0.5, borderRadius: slot.size * 0.25, backgroundColor: "rgba(255,255,255,0.35)" },
+            { opacity: flash, transform: [{ scale: flashScale }] }
+          ]}
+        />
+      )}
+      {shownKind === "claw" ? (
+        <Animated.View style={[styles.impact, styles.slashBox, { width: slot.size * 0.5, height: slot.size * 0.5 }, { opacity: slashOpacity, transform: [{ scale: slashScale }] }]}>
+          {[-1, 0, 1].map((k) => (
+            <View key={k} style={[styles.slash, { height: slot.size * 0.5, marginHorizontal: slot.size * 0.025, transform: [{ translateY: k * slot.size * 0.03 }, { rotate: "28deg" }] }]} />
+          ))}
+        </Animated.View>
+      ) : null}
       <View style={[styles.miniTrack, { width: slot.size * 0.55 }]}>
         <View style={[styles.miniFill, { width: `${slot.hpRatio * 100}%` }, slot.look.stageEnd && styles.miniFillBoss]} />
       </View>
@@ -609,6 +641,9 @@ const styles = StyleSheet.create({
   stageText: { color: c.muted, fontSize: 11, fontWeight: "700", ...shadow },
   sprite: { position: "absolute" },
   faceRight: { transform: [{ scaleX: -1 }] },
+  burn: { top: "12%", backgroundColor: "rgba(255,120,40,0.75)", shadowColor: "#ff7a2a", shadowOpacity: 0.9, shadowRadius: 16 },
+  slashBox: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  slash: { width: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.95)", shadowColor: "#fff", shadowOpacity: 0.8, shadowRadius: 4 },
   impact: { position: "absolute", alignSelf: "center", top: "28%" },
   miniTrack: {
     position: "absolute",

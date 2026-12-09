@@ -83,6 +83,8 @@ Current targets: about 9 to 15 minutes per Evolve in the first life (about 46 mi
 
 All sounds are synthesized by `scripts/gen-sfx.js` into `assets/sfx/`. Edit a recipe and rerun it; unchanged sounds come out byte-identical.
 
+Each attack has its own sound (Claw is a quiet scratch, limited to about 4 a second; Tail Swipe a whoosh and thud; Breath a roar), and each ability a start sound. Volumes and spam limits live in `CUES` in `src/idle/feedback.ts`.
+
 ```bash
 node scripts/gen-sfx.js
 ```

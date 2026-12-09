@@ -216,7 +216,7 @@ export function useIdleLoop() {
     if (next === current) return;
     commit(next);
     persistNow();
-    cue("relic");
+    cue(id);
   }, [commit, persistNow]);
 
   const claimBountyAt = useCallback((index: number) => {

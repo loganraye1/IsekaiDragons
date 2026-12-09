@@ -199,6 +199,75 @@ const SOUNDS = {
     return finish(o, 0.6);
   },
 
+  // Claw: a quick, airy scratch. Plays often (throttled), so it is tiny and quiet.
+  claw() {
+    const o = buf(0.12);
+    noise(o, { amp: 0.7, attack: 0.002, decay: 0.025, length: 0.1, lowpass: 0.6, highpass: 0.85 });
+    tone(o, { f0: 900, f1: 420, glide: 0.05, amp: 0.25, attack: 0.001, decay: 0.03, length: 0.08 });
+    soften(o, 0.55);
+    return finish(o, 0.45);
+  },
+  // A second claw, pitched a little differently, so fast swipes don't repeat exactly.
+  claw2() {
+    const o = buf(0.12);
+    noise(o, { start: 0.004, amp: 0.7, attack: 0.002, decay: 0.022, length: 0.1, lowpass: 0.55, highpass: 0.88 });
+    tone(o, { f0: 760, f1: 360, glide: 0.05, amp: 0.25, attack: 0.001, decay: 0.03, length: 0.08 });
+    soften(o, 0.55);
+    return finish(o, 0.45);
+  },
+
+  // Tail Swipe: a soft whoosh that lands with a low thud.
+  tail() {
+    const o = buf(0.36);
+    noise(o, { amp: 0.6, attack: 0.07, decay: 0.07, length: 0.26, lowpass: 0.12 });
+    noise(o, { start: 0.03, amp: 0.25, attack: 0.05, decay: 0.05, length: 0.18, lowpass: 0.35, highpass: 0.7 });
+    tone(o, { start: 0.12, f0: 140, f1: 60, glide: 0.08, amp: 0.8, attack: 0.003, decay: 0.06, length: 0.2 });
+    soften(o, 0.4);
+    return finish(o, 0.55);
+  },
+
+  // Breath: a warm rushing roar with a little crackle.
+  breath() {
+    const o = buf(0.75);
+    noise(o, { amp: 0.8, attack: 0.06, decay: 0.28, length: 0.7, lowpass: 0.07 });
+    tone(o, { f0: 95, f1: 75, glide: 0.4, amp: 0.35, attack: 0.05, decay: 0.3, length: 0.7 });
+    tone(o, { f0: 190, f1: 150, glide: 0.4, amp: 0.12, attack: 0.05, decay: 0.25, length: 0.6 });
+    for (let i = 0; i < 6; i += 1) noise(o, { start: 0.08 + i * 0.07, amp: 0.18, decay: 0.006, length: 0.02, lowpass: 0.7, highpass: 0.9 });
+    soften(o, 0.35);
+    return finish(o, 0.6);
+  },
+
+  // Frenzy: two quick rising zips.
+  frenzy() {
+    const o = buf(0.5);
+    tone(o, { f0: 420, f1: 1250, glide: 0.12, amp: 0.45, attack: 0.004, decay: 0.09, length: 0.25 });
+    tone(o, { start: 0.12, f0: 560, f1: 1680, glide: 0.12, amp: 0.45, attack: 0.004, decay: 0.12, length: 0.3 });
+    noise(o, { amp: 0.12, attack: 0.02, decay: 0.08, length: 0.3, lowpass: 0.4, highpass: 0.8 });
+    soften(o, 0.5);
+    return finish(o, 0.7);
+  },
+
+  // Inferno: a deep whoomp swelling into a roar.
+  inferno() {
+    const o = buf(1.0);
+    tone(o, { f0: 70, f1: 140, glide: 0.35, amp: 0.6, attack: 0.02, decay: 0.35, length: 0.9 });
+    noise(o, { amp: 0.9, attack: 0.12, decay: 0.35, length: 0.95, lowpass: 0.06 });
+    noise(o, { start: 0.1, amp: 0.25, attack: 0.1, decay: 0.2, length: 0.6, lowpass: 0.3, highpass: 0.8 });
+    soften(o, 0.35);
+    return finish(o, 0.75);
+  },
+
+  // Gold Rush: a bright shower of coins over a warm chord.
+  goldRush() {
+    const o = buf(1.1);
+    [E6, G6, B6, E6 * 2, G6 * 2, B6, E6 * 2].forEach((f, i) =>
+      bell(o, { start: i * 0.045, f: f * (1 + ((i % 3) - 1) * 0.008), amp: 0.26, decay: 0.32, bright: 0.65 })
+    );
+    for (const f of [E5, G5 * 1.0, B5]) tone(o, { f0: f, amp: 0.1, attack: 0.08, decay: 0.4, length: 1 });
+    soften(o, 0.55);
+    return finish(o, 0.65);
+  },
+
   // Achievement: a soft rising mallet pair under a gentle, low bell.
   achievement() {
     const o = buf(1.1);

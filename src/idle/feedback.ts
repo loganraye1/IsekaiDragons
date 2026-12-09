@@ -10,7 +10,8 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
-type SfxName = "kill" | "stageClear" | "stageClear2" | "stageClear3" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect" | "achievement";
+type SfxName = "kill" | "stageClear" | "stageClear2" | "stageClear3" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect" | "achievement"
+  | "claw" | "claw2" | "tail" | "breath" | "frenzy" | "inferno" | "goldRush";
 type HapticKind = "light" | "select" | "medium" | "success" | "rebirth";
 
 const SOURCES: Record<SfxName, number> = {
@@ -25,7 +26,14 @@ const SOURCES: Record<SfxName, number> = {
   achievement: require("../../assets/sfx/achievement.wav"),
   eggTap: require("../../assets/sfx/eggTap.wav"),
   hatch: require("../../assets/sfx/hatch.wav"),
-  collect: require("../../assets/sfx/collect.wav")
+  collect: require("../../assets/sfx/collect.wav"),
+  claw: require("../../assets/sfx/claw.wav"),
+  claw2: require("../../assets/sfx/claw2.wav"),
+  tail: require("../../assets/sfx/tail.wav"),
+  breath: require("../../assets/sfx/breath.wav"),
+  frenzy: require("../../assets/sfx/frenzy.wav"),
+  inferno: require("../../assets/sfx/inferno.wav"),
+  goldRush: require("../../assets/sfx/goldRush.wav")
 };
 
 // volume: 0..1 on top of the file's own level. minGapMs: a cue fired again
@@ -33,7 +41,16 @@ const SOURCES: Record<SfxName, number> = {
 // sfx may list variants: they play in rotation so frequent cues don't repeat exactly.
 const CUES = {
   kill: { sfx: "kill", volume: 0.35, minGapMs: 140 },
-  stageClear: { sfx: ["stageClear", "stageClear2", "stageClear3"], volume: 0.35, minGapMs: 250 },
+  stageClear: { sfx: ["stageClear", "stageClear2", "stageClear3"], volume: 0.35, haptic: "light", minGapMs: 250 },
+  // Attacks. Claw lands up to several times a second, so it is a quiet tick at
+  // most ~4 a second; Tail Swipe and Breath are rarer and always play.
+  claw: { sfx: ["claw", "claw2"], volume: 0.22, minGapMs: 240 },
+  tail: { sfx: "tail", volume: 0.45, minGapMs: 120 },
+  breath: { sfx: "breath", volume: 0.5, minGapMs: 200 },
+  // Ability starts.
+  frenzy: { sfx: "frenzy", volume: 0.8, haptic: "medium", minGapMs: 0 },
+  inferno: { sfx: "inferno", volume: 0.85, haptic: "medium", minGapMs: 0 },
+  goldRush: { sfx: "goldRush", volume: 0.8, haptic: "medium", minGapMs: 0 },
   buy: { sfx: "buy", volume: 0.6, haptic: "select", minGapMs: 60 },
   evolve: { sfx: "evolve", volume: 0.85, haptic: "success", minGapMs: 0 },
   rebirth: { sfx: "rebirth", volume: 0.9, haptic: "rebirth", minGapMs: 0 },
