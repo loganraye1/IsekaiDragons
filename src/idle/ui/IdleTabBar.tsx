@@ -1,21 +1,22 @@
 // Bottom tab bar. Dragon and Settings work; Companions, Relics and Stats are
 // locked placeholders until those systems exist. The Dragon tab's icon is the
-// player's own dragon sprite (existing art); the rest are emoji placeholders.
+// player's own dragon sprite (existing art); the rest come from the game icon set.
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import type { IdleState } from "../idleState";
+import GameIcon, { type IconName } from "./GameIcon";
 import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
 
 export type IdleTab = "dragon" | "companions" | "relics" | "stats" | "settings";
 
-const TABS: Array<{ key: IdleTab; label: string; icon: string; locked: boolean }> = [
-  { key: "dragon", label: "Dragon", icon: "", locked: false },
-  { key: "companions", label: "Companions", icon: "🤝", locked: true },
-  { key: "relics", label: "Relics", icon: "💎", locked: true },
-  { key: "stats", label: "Stats", icon: "📊", locked: true },
-  { key: "settings", label: "Settings", icon: "⚙️", locked: false }
+const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
+  { key: "dragon", label: "Dragon", icon: null, locked: false },
+  { key: "companions", label: "Companions", icon: "companions", locked: true },
+  { key: "relics", label: "Relics", icon: "relics", locked: true },
+  { key: "stats", label: "Stats", icon: "stats", locked: true },
+  { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];
 
 export default function IdleTabBar({ tab, onTab, state }: { tab: IdleTab; onTab: (tab: IdleTab) => void; state: IdleState }) {
@@ -42,10 +43,14 @@ export default function IdleTabBar({ tab, onTab, state }: { tab: IdleTab; onTab:
                   path={IDLE_DRAGON_LOOK.path}
                   size={30}
                 />
-              ) : (
-                <Text style={styles.icon}>{t.icon}</Text>
-              )}
-              {t.locked ? <Text style={styles.lock}>🔒</Text> : null}
+              ) : t.icon ? (
+                <GameIcon name={t.icon} size={26} />
+              ) : null}
+              {t.locked ? (
+                <View style={styles.lock}>
+                  <GameIcon name="lock" size={13} />
+                </View>
+              ) : null}
             </View>
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {t.label}
@@ -72,8 +77,8 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: "rgba(248,217,135,0.14)" },
   tabLocked: { opacity: 0.4 },
   iconBox: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  icon: { fontSize: 22 },
-  lock: { position: "absolute", right: -6, bottom: -4, fontSize: 11 },
+
+  lock: { position: "absolute", right: -5, bottom: -3 },
   label: { color: c.muted, fontSize: 10, fontWeight: "700" },
   labelActive: { color: c.gold }
 });

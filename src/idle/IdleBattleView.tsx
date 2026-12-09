@@ -25,6 +25,7 @@ import {
 } from "./idleState";
 import { formatNumber } from "./formatNumber";
 import type { KillBatch } from "./useIdleLoop";
+import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
 import { IDLE_DRAGON_LOOK, dragonBreathArt, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
 
@@ -211,10 +212,12 @@ export default function IdleBattleView({
             <Text style={styles.badgeText}>{FLOOR_LABEL[floor]}</Text>
           </View>
           <View style={styles.enemyBlock}>
-            <Text style={styles.enemyName} numberOfLines={1}>
-              {shownEnemy.stageEnd ? "☠ " : ""}
-              {shownEnemy.name}
-            </Text>
+            <View style={styles.enemyNameRow}>
+              {shownEnemy.stageEnd ? <GameIcon name="skull" size={16} /> : null}
+              <Text style={styles.enemyName} numberOfLines={1}>
+                {shownEnemy.name}
+              </Text>
+            </View>
             <View style={styles.hpTrack}>
               <View style={[styles.hpFill, { width: `${hpRatio * 100}%` }]} />
             </View>
@@ -224,7 +227,10 @@ export default function IdleBattleView({
           </View>
           {nextFloor ? (
             <View style={[styles.badge, styles.badgeLocked]}>
-              <Text style={styles.badgeKicker}>🔒 FLOOR {floorIndex + 2}</Text>
+              <View style={styles.badgeKickerRow}>
+                <GameIcon name="lock" size={10} />
+                <Text style={styles.badgeKicker}>FLOOR {floorIndex + 2}</Text>
+              </View>
               <Text style={[styles.badgeText, styles.badgeTextLocked]}>{FLOOR_LABEL[nextFloor]}</Text>
             </View>
           ) : (
@@ -345,7 +351,7 @@ function KillRow({ state }: { state: IdleState }) {
               isLast && current && styles.killDotBossCurrent
             ]}
           >
-            {isLast ? <Text style={styles.killBossIcon}>☠</Text> : null}
+            {isLast ? <GameIcon name="skull" size={15} /> : null}
           </View>
         );
       })}
@@ -403,7 +409,8 @@ const styles = StyleSheet.create({
   killDotCurrent: { borderColor: c.info, backgroundColor: "rgba(143,247,255,0.35)" },
   killDotBoss: { width: 22, height: 22, borderRadius: 11, borderColor: "#ff5f7a", backgroundColor: "rgba(60,0,10,0.7)" },
   killDotBossCurrent: { borderColor: "#ffb3c0", backgroundColor: "rgba(255,95,122,0.55)" },
-  killBossIcon: { color: "#fff", fontSize: 11, lineHeight: 13 },
+  enemyNameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
+  badgeKickerRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   stageText: { color: c.muted, fontSize: 11, fontWeight: "700", ...shadow },
   sprite: { position: "absolute" },
   faceRight: { transform: [{ scaleX: -1 }] },

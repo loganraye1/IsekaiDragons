@@ -22,13 +22,13 @@ import {
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
 import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
+import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
 
-// Emoji placeholders until icon art exists.
-const UPGRADE_ICON: Record<UpgradeId, string> = { claws: "⚔️", quickening: "⚡", plunder: "💰" };
+const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", quickening: "quickening", plunder: "plunder" };
 
 function upgradeEffect(id: UpgradeId, level: number) {
   const u = IDLE_CONFIG.upgrades[id];
@@ -51,9 +51,9 @@ export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode
       {/* 2. Stat strip + buy selector */}
       <View style={styles.statStrip}>
         <View style={styles.stats}>
-          <Stat icon={<Text style={styles.statIcon}>⚔️</Text>} value={formatNumber(damagePerHit(state))} label="dmg/hit" />
-          <Stat icon={<Text style={styles.statIcon}>⚡</Text>} value={attacksPerSecond(state).toFixed(2)} label="atk/s" />
-          <Stat icon={<GoldIcon size={13} />} value={formatNumber(killReward(state))} label="gold/kill" />
+          <Stat icon={<GameIcon name="claws" size={15} />} value={formatNumber(damagePerHit(state))} label="dmg/hit" />
+          <Stat icon={<GameIcon name="quickening" size={15} />} value={attacksPerSecond(state).toFixed(2)} label="atk/s" />
+          <Stat icon={<GoldIcon size={15} />} value={formatNumber(killReward(state))} label="gold/kill" />
         </View>
         <View style={styles.modes}>
           {BUY_MODES.map((m) => (
@@ -72,9 +72,12 @@ export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode
             {formatNumber(state.gold)}
           </Text>
         </View>
-        <Text style={styles.soulfire} numberOfLines={1}>
-          🔥 {state.soulfire} soulfire · gold ×{formatNumber(soulfireMultiplier(state.soulfire))}
-        </Text>
+        <View style={styles.inline}>
+          <GameIcon name="soulfire" size={18} />
+          <Text style={styles.soulfire} numberOfLines={1}>
+            {state.soulfire} soulfire · gold ×{formatNumber(soulfireMultiplier(state.soulfire))}
+          </Text>
+        </View>
       </View>
       <EvolveProgress state={state} />
 
@@ -162,7 +165,7 @@ function EvolveRow({ state, onEvolve }: { state: IdleState; onEvolve: () => void
         style={[styles.costButton, styles.evolveButton]}
       >
         <Text style={styles.costCount}>{confirm ? "Sure?" : "Evolve"}</Text>
-        <Text style={styles.costValue}>{confirm ? "Tap again" : "✨"}</Text>
+        {confirm ? <Text style={styles.costValue}>Tap again</Text> : <GameIcon name="evolve" size={20} />}
       </Pressable>
     </View>
   );
@@ -178,7 +181,7 @@ function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleStat
   return (
     <View style={styles.row}>
       <View style={styles.iconFrame}>
-        <Text style={styles.iconGlyph}>{UPGRADE_ICON[id]}</Text>
+        <GameIcon name={UPGRADE_ICON[id]} size={32} />
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowName}>
@@ -213,7 +216,7 @@ const styles = StyleSheet.create({
   stats: { flex: 1, flexDirection: "row", justifyContent: "space-between", gap: 4 },
   stat: { alignItems: "center", minWidth: 54 },
   inline: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
-  statIcon: { fontSize: 13 },
+
   statValue: { color: c.text, fontSize: 14, fontWeight: "800" },
   statLabel: { color: c.faint, fontSize: 10, fontWeight: "700" },
   modes: { flexDirection: "row", gap: 4 },
@@ -252,7 +255,7 @@ const styles = StyleSheet.create({
     justifyContent: "center"
   },
   evolveIconFrame: { borderColor: c.green },
-  iconGlyph: { fontSize: 24 },
+
   rowBody: { flex: 1, gap: 2 },
   rowName: { color: c.text, fontSize: 15, fontWeight: "800" },
   rowLevel: { color: c.muted, fontSize: 12, fontWeight: "700" },

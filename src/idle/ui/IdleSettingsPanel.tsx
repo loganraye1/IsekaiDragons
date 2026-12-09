@@ -18,6 +18,12 @@ import {
   type IdleState
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
+import GameIcon, { type IconName } from "./GameIcon";
+
+const ICON_NAMES: IconName[] = [
+  "claws", "quickening", "plunder", "coin", "soulfire", "evolve", "skull",
+  "lock", "companions", "relics", "stats", "settings", "defeated"
+];
 
 export default function IdleSettingsPanel({ state, onReset }: { state: IdleState; onReset: () => void }) {
   const [confirm, setConfirm] = useState(false);
@@ -69,6 +75,15 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
           <Row label="Gold / kill" value={`${killReward(state).toFixed(2)} (×${goldMultiplier(state).toFixed(2)})`} />
           <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveThreshold(state.tier))}`} />
           <Row label="Stage / kills" value={`${state.stage} / ${state.killsInStage}`} />
+          <Text style={styles.muted}>Icon set</Text>
+          <View style={styles.iconGrid}>
+            {ICON_NAMES.map((n) => (
+              <View key={n} style={styles.iconCell}>
+                <GameIcon name={n} size={40} />
+                <Text style={styles.iconLabel}>{n}</Text>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -99,5 +114,8 @@ const styles = StyleSheet.create({
   resetButtonConfirm: { backgroundColor: c.danger },
   resetText: { color: c.text, fontWeight: "800" },
   cancel: { alignItems: "center", paddingVertical: 4 },
+  iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  iconCell: { width: 64, alignItems: "center", gap: 2 },
+  iconLabel: { color: c.faint, fontSize: 9 },
   footer: { color: c.faint, fontSize: 11, textAlign: "center" }
 });

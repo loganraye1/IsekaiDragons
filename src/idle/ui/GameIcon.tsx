@@ -1,0 +1,238 @@
+// Isekai Dragons icon set: original vector icons drawn for the game, in its
+// palette (gold / ember / violet on dark ink outlines). One 24x24 grid, so
+// every icon lines up at any size.
+//
+//   <GameIcon name="claws" size={24} />
+//
+// Add an icon: add its name to IconName and a case in renderIcon.
+
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+
+export type IconName =
+  | "claws"
+  | "quickening"
+  | "plunder"
+  | "coin"
+  | "soulfire"
+  | "evolve"
+  | "skull"
+  | "lock"
+  | "companions"
+  | "relics"
+  | "stats"
+  | "settings"
+  | "defeated";
+
+const INK = "#1e1235";
+const STROKE = 1.3;
+
+export default function GameIcon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+      {renderIcon(name)}
+    </Svg>
+  );
+}
+
+// Gear outline with `teeth` square-ish teeth, centred on 12,12.
+function gearPath(teeth: number, outer: number, inner: number) {
+  const pts: string[] = [];
+  const step = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i += 1) {
+    const a = i * step;
+    const corners: Array<[number, number]> = [
+      [a - step * 0.5, inner],
+      [a - step * 0.22, inner],
+      [a - step * 0.16, outer],
+      [a + step * 0.16, outer],
+      [a + step * 0.22, inner]
+    ];
+    for (const [ang, r] of corners) {
+      pts.push(`${(12 + Math.cos(ang) * r).toFixed(2)} ${(12 + Math.sin(ang) * r).toFixed(2)}`);
+    }
+  }
+  return `M${pts.join(" L")} Z`;
+}
+const GEAR = gearPath(8, 10.2, 7.6);
+
+function renderIcon(name: IconName) {
+  switch (name) {
+    // Three curved dragon-claw slashes.
+    case "claws":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-claw" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#ffffff" />
+              <Stop offset="0.6" stopColor="#e4def7" />
+              <Stop offset="1" stopColor="#f8c24a" />
+            </LinearGradient>
+          </Defs>
+          {/* Fill set per path: a gradient fill inherited from a <G> doesn't render on web. */}
+          {/* Crescents ~3.5 units wide so the outline doesn't swallow them at small sizes. */}
+          {[
+            "M3 3 C7.5 6.5 9.5 12.5 7.6 21 C13.4 14.6 13 7.2 3 3 Z",
+            "M8.6 1.8 C13 5.8 15 12.4 12.8 21.6 C19 14.4 18.6 6.6 8.6 1.8 Z",
+            "M14.4 3.2 C18.4 6.8 20 12 18.2 19.8 C23 13.8 22.8 7.4 14.4 3.2 Z"
+          ].map((d) => (
+            <Path key={d} d={d} fill="url(#gi-claw)" stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+          ))}
+        </>
+      );
+
+    // Lightning bolt with a swept wing edge.
+    case "quickening":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-bolt" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#e9feff" />
+              <Stop offset="1" stopColor="#4fd6ff" />
+            </LinearGradient>
+          </Defs>
+          <Path d="M13.6 1.8 L3.6 13.6 H10.6 L8.8 22.2 L20.6 9.4 H13.4 L15.6 1.8 Z" fill="url(#gi-bolt)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M12.4 4.6 L7.4 11.4" stroke="#ffffff" strokeWidth={1.1} strokeLinecap="round" opacity={0.8} />
+        </>
+      );
+
+    // Loot sack tied with a gold band, a coin on the front.
+    case "plunder":
+      return (
+        <>
+          <Path d="M8.2 7.2 C4.2 10.2 3.2 15 5 18.2 C6.9 21.4 17.1 21.4 19 18.2 C20.8 15 19.8 10.2 15.8 7.2 Z" fill="#b97b3e" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M9 7.2 L7.4 3.6 C9.4 4.6 10.5 3 12 3.8 C13.5 3 14.6 4.6 16.6 3.6 L15 7.2 Z" fill="#d89a55" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Rect x="8.2" y="6.4" width="7.6" height="1.9" rx="0.9" fill="#f8c24a" stroke={INK} strokeWidth={1} />
+          <Circle cx="12" cy="14.6" r="3.1" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.1} />
+          <Path d="M12 12.8 L13.3 14.6 L12 16.4 L10.7 14.6 Z" fill="#d9962f" />
+          <Path d="M6.6 11.6 C6.1 13 6.1 14.4 6.6 15.6" stroke="#e0a868" strokeWidth={1.1} strokeLinecap="round" fill="none" />
+        </>
+      );
+
+    // Gold coin with a dragon-scale diamond and a shine.
+    case "coin":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-coin" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#ffe38a" />
+              <Stop offset="1" stopColor="#e9a72f" />
+            </LinearGradient>
+          </Defs>
+          <Circle cx="12" cy="12" r="10" fill="url(#gi-coin)" stroke="#8a5a12" strokeWidth={1.6} />
+          <Circle cx="12" cy="12" r="6.9" fill="none" stroke="#c98a22" strokeWidth={1.3} />
+          <Path d="M12 8.2 L14.6 12 L12 15.8 L9.4 12 Z" fill="#c98a22" />
+          <Path d="M6.9 9.6 A5.6 5.6 0 0 1 10 6.4" stroke="#fff3c4" strokeWidth={1.7} strokeLinecap="round" fill="none" />
+        </>
+      );
+
+    // Soul flame: ember outer, violet core, pale heart.
+    case "soulfire":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-soul" x1="0" y1="1" x2="0" y2="0">
+              <Stop offset="0" stopColor="#ff6b3d" />
+              <Stop offset="1" stopColor="#c04dff" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M12 1.8 C13 5.8 17.4 8 17.4 13.2 C17.4 17.8 15 21.4 12 21.4 C9 21.4 6.6 17.8 6.6 13.6 C6.6 10.6 8.5 9 9.3 6.4 C10.3 8.4 10.7 9.6 11.4 10 C12.3 7.4 12.5 4.8 12 1.8 Z"
+            fill="url(#gi-soul)"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Path d="M12 11 C13.6 13 14.7 14.6 14.7 16.6 C14.7 18.5 13.5 19.7 12 19.7 C10.5 19.7 9.3 18.5 9.3 16.7 C9.3 15 10.4 14.2 11 13 C11.5 13.9 12 12.6 12 11 Z" fill="#ffe6a8" />
+        </>
+      );
+
+    // Four-point sparkle with a small companion star.
+    case "evolve":
+      return (
+        <>
+          <Path d="M10.5 2 L12.4 9.1 L19.5 11 L12.4 12.9 L10.5 20 L8.6 12.9 L1.5 11 L8.6 9.1 Z" fill="#8fffd2" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M18.5 14.5 L19.4 17.1 L22 18 L19.4 18.9 L18.5 21.5 L17.6 18.9 L15 18 L17.6 17.1 Z" fill="#fff8ef" stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+        </>
+      );
+
+    // Horned skull: the stage-end enemy marker.
+    case "skull":
+      return (
+        <>
+          <Path d="M6.2 6.4 L3 2.6 L8 4.6 Z M17.8 6.4 L21 2.6 L16 4.6 Z" fill="#ff8fa3" stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+          <Path
+            d="M12 3.4 C7.7 3.4 4.6 6.5 4.6 10.5 C4.6 13 5.9 14.7 7.6 15.7 V18.6 C7.6 19.4 8.3 20.1 9.1 20.1 H14.9 C15.7 20.1 16.4 19.4 16.4 18.6 V15.7 C18.1 14.7 19.4 13 19.4 10.5 C19.4 6.5 16.3 3.4 12 3.4 Z"
+            fill="#f4efe6"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Circle cx="9" cy="11" r="2.1" fill={INK} />
+          <Circle cx="15" cy="11" r="2.1" fill={INK} />
+          <Path d="M12 13.4 L10.9 15.4 H13.1 Z" fill={INK} />
+          <Path d="M10.2 17.2 V20 M12 17.2 V20 M13.8 17.2 V20" stroke={INK} strokeWidth={1} />
+        </>
+      );
+
+    case "lock":
+      return (
+        <>
+          <Path d="M8 11 V8 A4 4 0 0 1 16 8 V11" stroke="#c9c2e6" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+          <Rect x="4.8" y="10.6" width="14.4" height="10.6" rx="2.2" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.3} />
+          <Circle cx="12" cy="15" r="1.5" fill="#6b4512" />
+          <Rect x="11.35" y="15.2" width="1.3" height="3.2" rx="0.6" fill="#6b4512" />
+        </>
+      );
+
+    // Two horned figures: a small party.
+    case "companions":
+      return (
+        <G stroke={INK} strokeWidth={STROKE} strokeLinejoin="round">
+          <Circle cx="15.6" cy="8" r="3.2" fill="#8f86b8" />
+          <Path d="M10 20.4 C10 15.9 12.6 13.2 15.6 13.2 C18.6 13.2 21.2 15.9 21.2 20.4 Z" fill="#8f86b8" />
+          <Path d="M6.8 6.6 L6 4 L8.2 5.6 Z M11.4 6.6 L12.2 4 L10 5.6 Z" fill="#f8c24a" strokeWidth={0.9} />
+          <Circle cx="9.1" cy="9.4" r="3.7" fill="#d9d2f5" />
+          <Path d="M2.6 21 C2.6 16.2 5.6 14 9.1 14 C12.6 14 15.6 16.2 15.6 21 Z" fill="#d9d2f5" />
+        </G>
+      );
+
+    // Faceted relic gem.
+    case "relics":
+      return (
+        <>
+          <Path d="M7 3.2 H17 L21.2 9 L12 21.2 L2.8 9 Z" fill="#a46cff" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M7 3.2 L9.6 9 H14.4 L17 3.2 Z" fill="#d4b4ff" />
+          <Path d="M2.8 9 H21.2 M9.6 9 L12 21.2 L14.4 9" stroke="#e8d6ff" strokeWidth={0.9} fill="none" />
+          <Path d="M7 3.2 H17 L21.2 9 L12 21.2 L2.8 9 Z" fill="none" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+        </>
+      );
+
+    // Rising bars.
+    case "stats":
+      return (
+        <>
+          <Rect x="3.4" y="13" width="4.6" height="8" rx="1.2" fill="#8fffd2" stroke={INK} strokeWidth={1.1} />
+          <Rect x="9.7" y="8.4" width="4.6" height="12.6" rx="1.2" fill="#8ff7ff" stroke={INK} strokeWidth={1.1} />
+          <Rect x="16" y="3.8" width="4.6" height="17.2" rx="1.2" fill="#f8d987" stroke={INK} strokeWidth={1.1} />
+        </>
+      );
+
+    case "settings":
+      return (
+        <>
+          <Path d={GEAR} fill="#b9aee3" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Circle cx="12" cy="12" r="3.2" fill={INK} />
+          <Circle cx="12" cy="12" r="1.4" fill="#7f73ad" />
+        </>
+      );
+
+    // Impact burst: "enemies defeated".
+    case "defeated":
+      return (
+        <>
+          <Path d="M12 3 L13.6 8.4 L19 6.6 L15.6 11 L20.6 13.6 L14.8 14.2 L15.6 19.6 L12 15.6 L8.4 19.6 L9.2 14.2 L3.4 13.6 L8.4 11 L5 6.6 L10.4 8.4 Z" fill="#ff784f" stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />
+          <Path d="M12 7.4 L12.9 10.4 L16 11.6 L12.9 12.8 L12 15.8 L11.1 12.8 L8 11.6 L11.1 10.4 Z" fill="#ffe6a8" />
+        </>
+      );
+  }
+}

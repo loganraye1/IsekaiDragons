@@ -15,6 +15,7 @@ import { formatNumber } from "../idle/formatNumber";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
+import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
@@ -81,7 +82,10 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
           {r.capped ? ` (capped at ${IDLE_CONFIG.offline.maxMs / 3_600_000}h)` : ""}
         </Text>
         <Text style={styles.muted}>Your dragon fights at {Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% speed while you're away.</Text>
-        <Text style={styles.reportLine}>⚔️ {formatNumber(r.kills)} enemies defeated</Text>
+        <View style={styles.reportGoldRow}>
+          <GameIcon name="defeated" size={20} />
+          <Text style={styles.reportLine}>{formatNumber(r.kills)} enemies defeated</Text>
+        </View>
         <View style={styles.reportGoldRow}>
           <GoldIcon size={26} />
           <Text style={styles.reportGold}>+{formatNumber(r.goldGained)} gold</Text>
