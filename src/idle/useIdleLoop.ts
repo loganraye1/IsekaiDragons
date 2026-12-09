@@ -284,6 +284,15 @@ export function useIdleLoop() {
     commit({ ...stateRef.current, seenHints: [] });
   }, [commit]);
 
+  // Replace progress with an imported save (already checked by decodeSave).
+  // Time since the code was made counts as time away, like reopening the app.
+  const importSave = useCallback((imported: IdleState) => {
+    pendingSecondsRef.current = 0;
+    applyOffline(imported);
+    persistNow();
+    cue("collect");
+  }, [applyOffline, persistNow]);
+
   const resetSave = useCallback(() => {
     void clearIdleState();
     pendingSecondsRef.current = 0;
@@ -314,6 +323,7 @@ export function useIdleLoop() {
     loadDevSave,
     dismissHint,
     replayHints,
+    importSave,
     resetSave
   };
 }

@@ -22,6 +22,7 @@ import { formatNumber } from "../formatNumber";
 import { DEV_SAVES, type DevSaveId } from "../devSaves";
 import type { IdlePrefs } from "../idlePrefs";
 import GameIcon, { type IconName } from "./GameIcon";
+import SaveBackupCard from "./SaveBackupCard";
 
 const ICON_NAMES: IconName[] = [
   "claws", "quickening", "plunder", "coin", "soulfire", "evolve", "skull",
@@ -34,6 +35,7 @@ export default function IdleSettingsPanel({
   onPrefs,
   onReset,
   onReplayTips,
+  onImport,
   onLoadDevSave
 }: {
   state: IdleState;
@@ -41,6 +43,7 @@ export default function IdleSettingsPanel({
   onPrefs: (patch: Partial<IdlePrefs>) => void;
   onReset: () => void;
   onReplayTips: () => void;
+  onImport: (s: IdleState) => void;
   onLoadDevSave: (id: DevSaveId) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -84,6 +87,8 @@ export default function IdleSettingsPanel({
           <Row key={id} label={IDLE_CONFIG.egg.boosts[id].name} value={`${state.eggBoosts[id]}/${IDLE_CONFIG.egg.boosts[id].maxLevel}`} />
         ))}
       </View>
+
+      <SaveBackupCard state={state} onImport={onImport} />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Progress</Text>

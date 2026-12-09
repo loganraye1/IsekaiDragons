@@ -89,6 +89,7 @@ export default function IdleScreen() {
               onPrefs={updatePrefs}
               onReset={idle.resetSave}
               onReplayTips={idle.replayHints}
+              onImport={idle.importSave}
               onLoadDevSave={idle.loadDevSave}
             />
           ) : tab === "relics" ? (

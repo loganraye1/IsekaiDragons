@@ -78,7 +78,20 @@ export async function loadIdleState(): Promise<IdleState | null> {
   try {
     const raw = await AsyncStorage.getItem(IDLE_SAVE_KEY);
     if (!raw) return null;
-    const parsed = migrate(JSON.parse(raw));
+    return parseSave(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Turns a stored save object (any version) into a full current IdleState, or
+ * null if it isn't one. Used for the device save and for imported save codes.
+ */
+export function parseSave(raw: unknown): IdleState | null {
+  try {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const parsed = migrate(raw as Record<string, unknown>);
     if (!parsed) return null;
     // Fill any fields added after the save was written.
     const fresh = createIdleState(parsed.lastSeenAt ?? Date.now());
@@ -97,10 +110,30 @@ export async function loadIdleState(): Promise<IdleState | null> {
     // Saves from before tips existed skip the tips for what they've already reached.
     const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
     // Saves from before achievements existed get what they've already earned, quietly.
-    return Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
+    const full = Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
+    return isSane(full) ? full : null;
   } catch {
     return null;
   }
+}
+
+const finiteAtLeast = (v: unknown, min: number) => typeof v === "number" && Number.isFinite(v) && v >= min;
+
+/** Rejects saves whose core numbers can't be right (a damaged or hand-edited save code). */
+function isSane(s: IdleState) {
+  return (
+    (s.phase === "egg" || s.phase === "fight") &&
+    (s.element === null || (IDLE_CONFIG.egg.elements as readonly string[]).includes(s.element)) &&
+    Number.isInteger(s.tier) && s.tier >= 0 && s.tier <= MAX_TIER &&
+    Number.isInteger(s.stage) && s.stage >= 1 &&
+    Number.isInteger(s.depth) && s.depth >= 0 &&
+    finiteAtLeast(s.gold, 0) &&
+    finiteAtLeast(s.soulfire, 0) &&
+    finiteAtLeast(s.starscale, 0) &&
+    finiteAtLeast(s.goldEarnedThisRun, 0) &&
+    finiteAtLeast(s.lastSeenAt, 0) &&
+    Object.values(s.upgrades).every((v) => Number.isInteger(v) && v >= 0)
+  );
 }
 
 export async function saveIdleState(state: IdleState) {
