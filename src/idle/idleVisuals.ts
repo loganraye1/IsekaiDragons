@@ -33,7 +33,7 @@ export function tierArt(tier: number) {
   return TIER_ART[Math.min(Math.max(0, tier), TIER_ART.length - 1)];
 }
 
-/** Breath art for this element, if it exists yet (fire only so far; others just lunge). */
+/** Breath art for this element (fire is the painted original; the rest are color-graded from it). */
 export function dragonBreathArt(element: IdleElement | null): ImageSourcePropType | undefined {
   return getBreathArt(dragonElement(element));
 }

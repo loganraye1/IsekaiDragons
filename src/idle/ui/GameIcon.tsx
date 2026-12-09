@@ -6,6 +6,7 @@
 //
 // Add an icon: add its name to IconName and a case in renderIcon.
 
+import { Platform } from "react-native";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 export type IconName =
@@ -23,12 +24,17 @@ export type IconName =
   | "settings"
   | "defeated";
 
+// Icons are decorative (labels carry the meaning), so hide them from screen
+// readers. These props are native-only: react-native-svg passes them straight
+// to the DOM on web, where React warns about them.
+const DECORATIVE = Platform.OS === "web" ? {} : { accessibilityElementsHidden: true, importantForAccessibility: "no" as const };
+
 const INK = "#1e1235";
 const STROKE = 1.3;
 
 export default function GameIcon({ name, size = 24 }: { name: IconName; size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...DECORATIVE}>
       {renderIcon(name)}
     </Svg>
   );
