@@ -25,6 +25,7 @@ import {
 } from "../idle/idleState";
 import { formatNumber } from "../idle/formatNumber";
 import { useIdleLoop } from "../idle/useIdleLoop";
+import IdleBattleView from "../idle/IdleBattleView";
 
 type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
@@ -67,6 +68,8 @@ export default function IdleScreen() {
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>IDLE CORE · DEBUG</Text>
+
+        <IdleBattleView state={state} lastKills={idle.lastKills} />
 
         {/* Tier / soulfire / floor */}
         <View style={styles.row}>
