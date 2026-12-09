@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 
 import { uiTheme } from "../../constants/theme";
 import { dragonForms } from "../../content";
 import { IDLE_CONFIG } from "../idleConfig";
+import { currentFormName } from "../idleForms";
 import {
   attacksPerSecond,
   damagePerHit,
@@ -15,7 +16,6 @@ import {
   killTime,
   soulfireMultiplier,
   starscaleMultiplier,
-  tierName,
   type IdleState
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
@@ -82,7 +82,7 @@ export default function IdleSettingsPanel({
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your dragon</Text>
         <Row label="Hatched from" value={egg?.name ?? "—"} />
-        <Row label="Tier" value={tierName(state.tier)} />
+        <Row label="Form" value={currentFormName(state)} />
         <Row label="Soulfire" value={`${state.soulfire} (gold ×${formatNumber(soulfireMultiplier(state.soulfire))})`} />
         <Row label="Depth (Rebirths)" value={String(state.depth)} />
         <Row label="Starscale" value={`${state.starscale} (damage & gold ×${formatNumber(starscaleMultiplier(state.starscale))})`} />

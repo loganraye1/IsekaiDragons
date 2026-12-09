@@ -37,6 +37,7 @@ Every push to `drake-production-integration` builds the web version and publishe
 - **Egg:** pick an element (fire, water, earth, light, dark), warm the egg with taps and time, buy egg boosts, then hatch.
 - **Fighting:** the dragon attacks on its own. Each stage has 10 enemies and ends with a tougher one. Gold buys three upgrades: Claws (damage), Quickening (attack speed) and Plunder (gold).
 - **Evolve** (prestige layer 1): earn enough gold in a run to evolve, from Hatchling to Drake, Young Dragon, Dragon and Ancient. Each Evolve resets the run and gives soulfire (more gold) and a choice of 1 of 3 relics.
+- **Evolution forms**: at each Evolve you choose what your dragon becomes. First one of three Drake branches per element (Flame, Smoke or Magma for fire), each leaning into one stat. Then at each later Evolve you choose to deepen that stat or broaden into another. That gives 45 forms per element, such as Inferno Sovereign Dragon or Primordial Ashen Avatar. The path lasts until Rebirth. The tree is in `src/idle/formTree.ts` and the rules are in `src/idle/idleForms.ts`.
 - **Relics:** nine of them, from the Vault's five floors. Three can be equipped; finding one again levels it up (max 5).
 - **Rebirth** (prestige layer 2): at Ancient, push to the Rebirth stage, then start over as a Hatchling one depth deeper. Rebirth pays Starscale, a permanent boost to damage and gold. Egg, relics and achievements are kept.
 - **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
@@ -73,7 +74,7 @@ node scripts/sim-idle-balance.js --no-achievements # leave the achievement bonus
 SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
 ```
 
-Current targets: about 12 to 14 minutes per Evolve in the first life (about 49 minutes to Ancient). Later lives get shorter, settling around 12 to 13 minutes.
+Current targets: about 11 to 13 minutes per Evolve in the first life (about 46 minutes to Ancient). Later lives get shorter, settling around 10 to 12 minutes. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
 
 ## Sound effects
 

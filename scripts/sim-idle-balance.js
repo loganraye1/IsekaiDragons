@@ -95,6 +95,23 @@ function bestBuy(state) {
   return best;
 }
 
+// Evolution form: the option that gives the most gold/sec on the current
+// (end-of-run) state, like a player picking what helps most right now.
+// --form N forces option N at every Evolve (clamped), to compare paths.
+const F = loadTs("idleForms");
+const formArg = process.argv.indexOf("--form");
+const forcedForm = formArg > 0 ? Number(process.argv[formArg + 1]) : null;
+function pickForm(state) {
+  const options = F.formOptions(state.element, state.evolvePath);
+  if (forcedForm !== null) return Math.min(forcedForm, options.length - 1);
+  let best = 0, bestRate = -1;
+  for (const o of options) {
+    const rate = goldRate({ ...state, evolvePath: [...state.evolvePath, o.index] });
+    if (rate > bestRate) { bestRate = rate; best = o.index; }
+  }
+  return best;
+}
+
 function applyBuy(state, b) {
   return b.kind === "companion" ? S.buyCompanion(state, b.id, b.n) : S.buyUpgrade(state, b.id, b.n);
 }
@@ -172,7 +189,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
   row.companions = companionLevels(state);
   for (const id of state.equippedRelics) row.relics[id] = (row.relics[id] ?? 0) + 1;
   const midRun = state;
-  state = S.evolve(state, rng);
+  state = S.evolve(state, rng, pickForm(state));
   if (useRelics && state.relicOffer) state = pickRelic(state, midRun);
   else state = { ...state, relicOffer: null };
 }
@@ -213,7 +230,7 @@ function runLives() {
           if (time > 12 * 3600) throw new Error(`life ${life + 1}: stuck at tier ${state.tier} stage ${state.stage}`);
         }
         const midRun = state;
-        state = S.evolve(state, rng);
+        state = S.evolve(state, rng, pickForm(state));
         if (state.relicOffer) state = pickRelic(state, midRun);
       }
       r.evolveMin += time / 60 / SEEDS;

@@ -6,7 +6,9 @@ import type React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { formatNumber } from "../formatNumber";
-import { lifeSeconds, tierName, type IdleState } from "../idleState";
+import { lifeSeconds, type IdleState } from "../idleState";
+import { FORMS_PER_ELEMENT, currentFormName, formBonuses, shownPath, type FormStat } from "../idleForms";
+import { perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 import AchievementList from "./AchievementList";
@@ -42,12 +44,22 @@ export default function StatsTab({ state, view, onView }: { state: IdleState; vi
   );
 }
 
+/** The form path's bonuses, added up per stat. */
+function formTotals(state: IdleState) {
+  const totals = new Map<FormStat, number>();
+  for (const b of formBonuses(state.element, shownPath(state))) totals.set(b.stat, (totals.get(b.stat) ?? 0) + b.amount);
+  return [...totals].map(([stat, amount]) => ({ stat, amount }));
+}
+
 function StatsView({ state }: { state: IdleState }) {
   const s = state.stats;
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Card title="This life">
-        <Stat icon="evolve" label="Tier" value={tierName(state.tier)} />
+        <Stat icon="evolve" label="Form" value={currentFormName(state)} />
+        {formTotals(state).map((b, i) => (
+          <Stat key={b.stat} icon="evolve" label={i === 0 ? "Form bonuses" : ""} value={perkText(b.stat, b.amount)} />
+        ))}
         <Stat icon="starscale" label="Depth" value={String(state.depth)} />
         <Stat icon="skull" label="Stage" value={String(state.stage)} />
         <Stat icon="hourglass" label="Time this life" value={formatSeconds(lifeSeconds(state))} />
@@ -58,6 +70,7 @@ function StatsView({ state }: { state: IdleState }) {
         <Stat icon="defeated" label="Enemies defeated" value={formatNumber(s.kills)} />
         <Stat icon="skull" label="Stages cleared" value={formatNumber(s.stagesCleared)} />
         <Stat icon="evolve" label="Evolves" value={formatNumber(s.evolves)} />
+        <Stat icon="eye" label="Forms discovered" value={`${(s.formsSeen ?? []).length} / ${FORMS_PER_ELEMENT}`} />
         <Stat icon="starscale" label="Rebirths" value={formatNumber(s.rebirths)} />
         <Stat icon="relics" label="Relics found" value={formatNumber(s.relicsFound)} />
         <Stat icon="starscale" label="Starscale earned" value={formatNumber(s.starscaleEarned)} />

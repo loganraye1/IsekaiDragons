@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
+import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
 import { createIdleState, createStats, type IdleState, type IdleStats } from "./idleState";
 
@@ -108,6 +109,14 @@ export function parseSave(raw: unknown): IdleState | null {
       stats: loadStats(parsed, Date.now())
     } as IdleState;
     // Saves from before tips existed skip the tips for what they've already reached.
+    // Evolution forms: keep a valid saved path; saves from before forms (or a
+    // damaged path) get the default path for their tier, which keeps their old look.
+    loaded.evolvePath = cleanPath(parsed.evolvePath, loaded);
+    if (loaded.evolvePath.length > 0) {
+      const here = formId(loaded.element, loaded.evolvePath);
+      const seen = Array.isArray(loaded.stats.formsSeen) ? loaded.stats.formsSeen.filter((f) => typeof f === "string") : [];
+      loaded.stats = { ...loaded.stats, formsSeen: seen.includes(here) ? seen : [...seen, here] };
+    }
     const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
     // Saves from before achievements existed get what they've already earned, quietly.
     const full = Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
@@ -115,6 +124,15 @@ export function parseSave(raw: unknown): IdleState | null {
   } catch {
     return null;
   }
+}
+
+function cleanPath(raw: unknown, s: IdleState): number[] {
+  if (s.phase !== "fight" || s.tier <= 0) return [];
+  if (Array.isArray(raw) && raw.length === s.tier) {
+    const ok = raw.every((choice, level) => validFormChoice(s.element, raw.slice(0, level) as number[], choice as number));
+    if (ok) return raw as number[];
+  }
+  return defaultPath(s.element ?? "fire", s.tier);
 }
 
 const finiteAtLeast = (v: unknown, min: number) => typeof v === "number" && Number.isFinite(v) && v >= min;

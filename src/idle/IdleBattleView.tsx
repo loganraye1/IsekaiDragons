@@ -31,7 +31,8 @@ import type { KillBatch } from "./useIdleLoop";
 import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
-import { IDLE_DRAGON_LOOK, dragonBreathArt, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
+import { currentFormName } from "./idleForms";
+import { dragonBreathArt, dragonLook, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
 const MAX_DAMAGE_FLOATS = 5;
@@ -56,6 +57,7 @@ export default function IdleBattleView({
   const floorIndex = state.tier;
   const nextFloor = state.tier < MAX_TIER ? currentFloor(state.tier + 1, state.depth) : null;
   const art = tierArt(state.tier);
+  const look = dragonLook(state);
   const breath = art.breathes ? dragonBreathArt(state.element) : undefined;
 
   // Sprites scale with the stage so they fill it on any phone.
@@ -314,11 +316,26 @@ export default function IdleBattleView({
           { transform: [{ translateX: lungeX }, { translateY: bobY }, { scale: dragonPop }] }
         ]}
       >
+        {/* Dragon and Ancient forms reuse Young art: a glow in the form's color sets them apart. */}
+        {state.tier >= 3 ? (
+          // Stacked faint rings fake a soft glow (shadows don't blur the same on every platform).
+          [0.62, 0.8, 1].map((r) => (
+            <View
+              key={r}
+              pointerEvents="none"
+              style={[
+                styles.aura,
+                { width: dragonSize * 0.8 * r, height: dragonSize * 0.8 * r, marginLeft: (-dragonSize * 0.8 * r) / 2, marginTop: (-dragonSize * 0.8 * r) / 2 },
+                { backgroundColor: look.color, opacity: state.tier >= 4 ? 0.13 : 0.09 }
+              ]}
+            />
+          ))
+        ) : null}
         <DragonImage
           element={dragonElement(state.element)}
           stage={art.stage}
-          dragonClass={IDLE_DRAGON_LOOK.dragonClass}
-          path={IDLE_DRAGON_LOOK.path}
+          dragonClass={look.dragonClass}
+          path={look.path}
           size={dragonSize}
           style={styles.faceRight}
         />
@@ -359,7 +376,7 @@ export default function IdleBattleView({
 
       {/* Evolve flash */}
       <Animated.View pointerEvents="none" style={[styles.flash, { opacity: evolveFlash }]} />
-      <Text style={styles.tier}>{tierName(state.tier)}</Text>
+      <Text style={styles.tier}>{currentFormName(state)}</Text>
     </View>
   );
 }
@@ -478,5 +495,6 @@ const styles = StyleSheet.create({
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
+  aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
   tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow }
 });

@@ -28,7 +28,9 @@ import {
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
-import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
+import { currentFormName, formOptions } from "../idleForms";
+import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
+import EvolveChoice from "./EvolveChoice";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
@@ -117,7 +119,7 @@ export default function DragonTab({
           <CompanionList idle={idle} mode={mode} />
         ) : (
           <>
-            {evolveReady ? <EvolveRow state={state} onEvolve={idle.evolve} /> : null}
+            {evolveReady ? <EvolveChoice state={state} onEvolve={idle.evolve} /> : null}
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
             {IDLE_CONFIG.upgradeOrder.map((id) => (
               <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
@@ -171,51 +173,8 @@ function EvolveProgress({ state }: { state: IdleState }) {
         <View style={[styles.evolveFill, { width: `${ratio * 100}%` }]} />
       </View>
       <Text style={styles.evolveNote}>
-        Evolve to {tierName(state.tier + 1)}: {formatNumber(state.goldEarnedThisRun)} / {formatNumber(threshold)} gold earned this run
+        Evolve to {tierName(state.tier + 1)} ({formOptions(state.element, state.evolvePath ?? []).length} forms to choose from): {formatNumber(state.goldEarnedThisRun)} / {formatNumber(threshold)} gold earned this run
       </Text>
-    </View>
-  );
-}
-
-function EvolveRow({ state, onEvolve }: { state: IdleState; onEvolve: () => void }) {
-  const [confirm, setConfirm] = useState(false);
-  // The confirm step times out so a stray tap later can't evolve by surprise.
-  useEffect(() => {
-    if (!confirm) return;
-    const t = setTimeout(() => setConfirm(false), 3000);
-    return () => clearTimeout(t);
-  }, [confirm]);
-  const next = state.tier + 1;
-  return (
-    <View style={[styles.row, styles.evolveRow]}>
-      <View style={[styles.iconFrame, styles.evolveIconFrame]}>
-        <DragonImage
-          element={dragonElement(state.element)}
-          stage={tierArt(next).stage}
-          dragonClass={IDLE_DRAGON_LOOK.dragonClass}
-          path={IDLE_DRAGON_LOOK.path}
-          size={44}
-        />
-      </View>
-      <View style={styles.rowBody}>
-        <Text style={styles.rowName}>Evolve → {tierName(next)}</Text>
-        <Text style={styles.rowEffect}>
-          +{IDLE_CONFIG.evolve.soulfirePerEvolve} soulfire: gold ×{formatNumber(soulfireMultiplier(state.soulfire))} → ×
-          {formatNumber(soulfireMultiplier(state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve))}. Choose a relic. Resets gold, upgrades and stage.
-        </Text>
-      </View>
-      <Pressable
-        onPress={() => {
-          if (confirm) {
-            setConfirm(false);
-            onEvolve();
-          } else setConfirm(true);
-        }}
-        style={[styles.costButton, styles.evolveButton]}
-      >
-        <Text style={styles.costCount}>{confirm ? "Sure?" : "Evolve"}</Text>
-        {confirm ? <Text style={styles.costValue}>Tap again</Text> : <GameIcon name="evolve" size={20} />}
-      </Pressable>
     </View>
   );
 }
@@ -236,8 +195,8 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
         <DragonImage
           element={dragonElement(state.element)}
           stage={tierArt(0).stage}
-          dragonClass={IDLE_DRAGON_LOOK.dragonClass}
-          path={IDLE_DRAGON_LOOK.path}
+          dragonClass={dragonLook({ ...state, tier: 0 }).dragonClass}
+          path={dragonLook({ ...state, tier: 0 }).path}
           size={40}
         />
       </View>
@@ -245,7 +204,7 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
         <Text style={styles.rowName}>Rebirth → Depth {state.depth + 1}</Text>
         <Text style={styles.rowEffect}>
           +{gain} starscale: damage & gold ×{formatNumber(starscaleMultiplier(state.starscale))} → ×
-          {formatNumber(starscaleMultiplier(after))}.{growsNext ? ` Companions grow into ${growsNext.name === "Drake" ? "drakes" : "young dragons"} (damage ×${growsNext.damageMultiplier}).` : ""} Choose a relic. Back to Hatchling; soulfire resets, egg and relics stay.
+          {formatNumber(starscaleMultiplier(after))}.{growsNext ? ` Companions grow into ${growsNext.name === "Drake" ? "drakes" : "young dragons"} (damage ×${growsNext.damageMultiplier}).` : ""} Choose a relic. Back to Hatchling ({currentFormName(state)} ends: choose new forms); soulfire resets, egg and relics stay.
         </Text>
       </View>
       <Pressable

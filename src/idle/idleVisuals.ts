@@ -4,16 +4,16 @@
 import type { ImageSourcePropType } from "react-native";
 import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/assets";
 import { getBreathArt } from "../constants/breathArt";
-import type { DragonClass, DragonElement, DragonPath, DragonStage } from "../constants/dragonArt";
+import type { DragonElement, DragonStage } from "../constants/dragonArt";
 import { encounters } from "../content";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
+import { formLook, shownPath } from "./idleForms";
 
-// Element comes from the egg the player picked (look only). There is no class/path
-// choice yet; these pick the drake/young art.
-export const IDLE_DRAGON_LOOK: { dragonClass: DragonClass; path: DragonPath } = {
-  dragonClass: "raider",
-  path: "elemental"
-};
+// Element comes from the egg the player picked; class and path from the evolution form (idleForms).
+/** Art class, path and aura color of the dragon's current evolution form. */
+export function dragonLook(s: { element: IdleElement | null; tier: number; evolvePath?: number[] }) {
+  return formLook(s.element, shownPath(s));
+}
 
 export function dragonElement(element: IdleElement | null): DragonElement {
   return element ?? "fire";

@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { formatNumber } from "../formatNumber";
-import { tierName, type IdleState } from "../idleState";
+import { type IdleState } from "../idleState";
+import { currentFormName } from "../idleForms";
 import { decodeSave, encodeSave } from "../saveCode";
 
 export default function SaveBackupCard({ state, onImport }: { state: IdleState; onImport: (s: IdleState) => void }) {
@@ -125,7 +126,7 @@ export default function SaveBackupCard({ state, onImport }: { state: IdleState; 
           <Text style={styles.previewText}>
             {pending.phase === "egg"
               ? "A game still at egg selection."
-              : `${tierName(pending.tier)}, stage ${pending.stage}${pending.depth > 0 ? `, depth ${pending.depth}` : ""}. ${formatNumber(pending.stats.kills)} enemies defeated, ${pending.achievements.length} achievements.`}
+              : `${currentFormName(pending)}, stage ${pending.stage}${pending.depth > 0 ? `, depth ${pending.depth}` : ""}. ${formatNumber(pending.stats.kills)} enemies defeated, ${pending.achievements.length} achievements.`}
           </Text>
           <Text style={styles.warn}>Loading it replaces everything on this phone.</Text>
           <Pressable onPress={confirm} style={[styles.single, styles.danger]}>

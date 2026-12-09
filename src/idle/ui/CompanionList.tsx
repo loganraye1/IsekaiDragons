@@ -41,6 +41,8 @@ export function perkText(stat: RelicStat, amount: number) {
       return `Stage-end kills pay +${pct(amount)} gold`;
     case "discount":
       return `Upgrades & companions ${pct(amount)} cheaper`;
+    case "offline":
+      return `Offline earns +${pct(amount)} more`;
     default:
       return "";
   }

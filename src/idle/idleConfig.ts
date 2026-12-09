@@ -199,7 +199,7 @@ export const IDLE_CONFIG = {
     hpGrowthPerDepth: 2.75,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
-    thresholdGrowthPerDepth: 5
+    thresholdGrowthPerDepth: 6
   },
 
   // Warden's Vault floor per tier, shifted one floor per depth and cycling

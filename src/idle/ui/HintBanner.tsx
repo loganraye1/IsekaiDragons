@@ -45,7 +45,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "evolveReady":
       return {
         title: "Evolve is ready",
-        body: "Evolving starts a new run as a bigger dragon, with soulfire for more gold and a relic to choose. Tap Evolve at the top of the list.",
+        body: "Evolving starts a new run as a bigger dragon, with soulfire for more gold and a relic to choose. Pick the form you want at the top of the list: each gives its own bonus.",
         icon: "evolve"
       };
     case "firstRelic":

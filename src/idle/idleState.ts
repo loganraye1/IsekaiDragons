@@ -12,6 +12,7 @@ import {
   type UpgradeId,
   type VaultFloor
 } from "./idleConfig";
+import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -34,6 +35,7 @@ export type IdleStats = {
   awayMs: number; // real time away that counted toward offline earnings
   lifeStartSeconds: number; // fightSeconds when the current life began
   fastestLifeSeconds: number | null; // shortest life from hatch/Rebirth to Rebirth
+  formsSeen: string[]; // every evolution form ever reached (idleForms formId)
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -53,7 +55,8 @@ export function createStats(now = Date.now()): IdleStats {
     fightSeconds: 0,
     awayMs: 0,
     lifeStartSeconds: 0,
-    fastestLifeSeconds: null
+    fastestLifeSeconds: null,
+    formsSeen: []
   };
 }
 
@@ -79,6 +82,8 @@ export type IdleState = {
   companions: Partial<Record<IdleElement, number>>;
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
+  // Evolution form choices this life, one index per Evolve (idleForms; reset on Rebirth).
+  evolvePath: number[];
   // Achievement ids earned (idleAchievements; kept through every reset).
   achievements: string[];
   // Relics: owned levels (kept for the whole game), which are equipped, and an
@@ -121,6 +126,7 @@ export function createIdleState(now = Date.now()): IdleState {
     upgrades: { claws: 0, quickening: 0, plunder: 0 },
     companions: {},
     seenHints: [],
+    evolvePath: [],
     achievements: [],
     relics: {},
     equippedRelics: [],
@@ -314,7 +320,7 @@ export type OfflineResult = AdvanceResult & { elapsedMs: number; capped: boolean
 
 /** Fraction of live speed the dragon fights at while away (Tidecaller Pearl raises it). */
 export function offlineRate(state: IdleState) {
-  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + relicBonus(state, "offline"));
+  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + statBonus(state, "offline"));
 }
 
 /** Longest absence that counts (Void Hourglass adds hours). */
@@ -494,7 +500,7 @@ function companionPerkBonus(state: IdleState, stat: RelicStat) {
 
 /** Relics plus companion bond perks: the total bonus for a stat. */
 export function statBonus(state: IdleState, stat: RelicStat) {
-  return relicBonus(state, stat) + companionPerkBonus(state, stat);
+  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat);
 }
 
 // ---------- Evolve (prestige layer 1) ----------
@@ -508,9 +514,18 @@ export function canEvolve(state: IdleState) {
   return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveThreshold(state.tier, state.depth);
 }
 
-/** `rng` returns [0, 1); pass a seeded one for repeatable relic offers (the sim does). */
-export function evolve(state: IdleState, rng: () => number = Math.random): IdleState {
+/**
+ * Evolve into the form at `choice` (an index into formOptions for this Evolve;
+ * left out, the default form). `rng` returns [0, 1); pass a seeded one for
+ * repeatable relic offers (the sim does).
+ */
+export function evolve(state: IdleState, rng: () => number = Math.random, choice?: number): IdleState {
   if (!canEvolve(state)) return state;
+  const path = state.evolvePath ?? [];
+  const pick = choice ?? defaultPath(state.element ?? "fire", path.length + 1)[path.length];
+  if (!validFormChoice(state.element, path, pick)) return state;
+  const evolvePath = [...path, pick];
+  const reached = formId(state.element, evolvePath);
   const fresh = createIdleState(state.lastSeenAt);
   // Past the first life every floor has been fought on, so the whole pool is open.
   const offer = rollRelicOffer(state, state.depth > 0 ? IDLE_CONFIG.floors.length - 1 : state.tier, rng);
@@ -530,8 +545,14 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     depth: state.depth,
     starscale: state.starscale,
     tier: state.tier + 1,
+    evolvePath,
     // bestStage also keeps companion slots open after the reset to stage 1.
-    stats: { ...state.stats, evolves: state.stats.evolves + 1, bestStage: Math.max(state.stats.bestStage, state.stage) }
+    stats: {
+      ...state.stats,
+      evolves: state.stats.evolves + 1,
+      bestStage: Math.max(state.stats.bestStage, state.stage),
+      formsSeen: (state.stats.formsSeen ?? []).includes(reached) ? state.stats.formsSeen : [...(state.stats.formsSeen ?? []), reached]
+    }
   };
 }
 

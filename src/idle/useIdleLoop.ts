@@ -229,10 +229,10 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
-  const doEvolve = useCallback(() => {
+  const doEvolve = useCallback((choice?: number) => {
     pendingSecondsRef.current = 0;
     const current = stateRef.current;
-    const next = evolve(current);
+    const next = evolve(current, Math.random, choice);
     if (next === current) return;
     commit(next);
     persistNow();

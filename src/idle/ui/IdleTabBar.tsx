@@ -7,7 +7,7 @@ import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
 import GameIcon, { type IconName } from "./GameIcon";
-import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
+import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
 export type IdleTab = "dragon" | "companions" | "relics" | "stats" | "settings";
 
@@ -51,8 +51,8 @@ export default function IdleTabBar({
                 <DragonImage
                   element={dragonElement(state.element)}
                   stage={tierArt(state.tier).stage}
-                  dragonClass={IDLE_DRAGON_LOOK.dragonClass}
-                  path={IDLE_DRAGON_LOOK.path}
+                  dragonClass={dragonLook(state).dragonClass}
+                  path={dragonLook(state).path}
                   size={30}
                 />
               ) : t.icon ? (
