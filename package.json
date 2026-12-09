@@ -6,9 +6,9 @@
   "scripts": {
     "start": "expo start",
     "start:lan": "expo start --lan",
-    "start:tunnel": "expo start --tunnel --clear",
-    "phone": "expo start --tunnel --clear",
-    "iphone": "expo start --tunnel --clear",
+    "start:tunnel": "expo start --tunnel ngrok --clear",
+    "phone": "expo start --tunnel ngrok --clear",
+    "iphone": "expo start --tunnel ngrok --clear",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
