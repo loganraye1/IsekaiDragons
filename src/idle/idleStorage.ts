@@ -1,8 +1,28 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { IDLE_CONFIG, type RelicId } from "./idleConfig";
-import { createIdleState, type IdleState } from "./idleState";
+import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
+import { createIdleState, createStats, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
+
+/**
+ * Saves from before stats existed start a record from what the save still knows:
+ * depth, Starscale, relic levels and Evolves are exact; totals like gold start at 0.
+ */
+function loadStats(parsed: Partial<IdleState>, now: number): IdleStats {
+  if (parsed.stats) return { ...createStats(now), ...parsed.stats };
+  const depth = parsed.depth ?? 0;
+  const tier = parsed.tier ?? 0;
+  const relicsFound = Object.values(parsed.relics ?? {}).reduce((sum, lv) => sum + (typeof lv === "number" ? lv : 0), 0);
+  return {
+    ...createStats(now),
+    evolves: depth * MAX_TIER + tier, // MAX_TIER Evolves per finished life
+    rebirths: depth,
+    deepestDepth: depth,
+    starscaleEarned: parsed.starscale ?? 0,
+    relicsFound,
+    bestStage: parsed.stage ?? 1
+  };
+}
 
 /** Keep only relic ids this build knows, so a renamed or removed relic can't break a save. */
 function cleanRelics(parsed: Partial<IdleState>) {
@@ -56,7 +76,8 @@ export async function loadIdleState(): Promise<IdleState | null> {
       version: 2,
       upgrades: { ...fresh.upgrades, ...parsed.upgrades },
       eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts },
-      ...cleanRelics(parsed)
+      ...cleanRelics(parsed),
+      stats: loadStats(parsed, Date.now())
     } as IdleState;
   } catch {
     return null;

@@ -1,5 +1,5 @@
-// Bottom tab bar. Dragon, Relics and Settings work; Companions and Stats are
-// locked placeholders until those systems exist. The Dragon tab's icon is the
+// Bottom tab bar. Companions is a locked placeholder until that system exists;
+// the other tabs work. The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -15,7 +15,7 @@ const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: 
   { key: "dragon", label: "Dragon", icon: null, locked: false },
   { key: "companions", label: "Companions", icon: "companions", locked: true },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
-  { key: "stats", label: "Stats", icon: "stats", locked: true },
+  { key: "stats", label: "Stats", icon: "stats", locked: false },
   { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];
 

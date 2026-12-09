@@ -15,6 +15,48 @@ import {
 
 export type IdlePhase = "egg" | "fight";
 
+/** Lifetime record for the Stats tab. Survives Evolve and Rebirth; only a full reset clears it. */
+export type IdleStats = {
+  startedAt: number; // ms epoch tracking began (game start, or first load of an older save)
+  goldEarned: number;
+  kills: number;
+  stagesCleared: number;
+  evolves: number;
+  rebirths: number;
+  relicsFound: number; // relic picks, new or level-up
+  starscaleEarned: number;
+  eggTaps: number;
+  bestStage: number;
+  bestAncientStage: number; // 0 until Ancient is reached
+  deepestDepth: number;
+  // Fight time in game seconds: live play plus time away at the offline rate.
+  fightSeconds: number;
+  awayMs: number; // real time away that counted toward offline earnings
+  lifeStartSeconds: number; // fightSeconds when the current life began
+  fastestLifeSeconds: number | null; // shortest life from hatch/Rebirth to Rebirth
+};
+
+export function createStats(now = Date.now()): IdleStats {
+  return {
+    startedAt: now,
+    goldEarned: 0,
+    kills: 0,
+    stagesCleared: 0,
+    evolves: 0,
+    rebirths: 0,
+    relicsFound: 0,
+    starscaleEarned: 0,
+    eggTaps: 0,
+    bestStage: 1,
+    bestAncientStage: 0,
+    deepestDepth: 0,
+    fightSeconds: 0,
+    awayMs: 0,
+    lifeStartSeconds: 0,
+    fastestLifeSeconds: null
+  };
+}
+
 export type IdleState = {
   version: 2;
   // "egg": pick and charge an egg (no fighting). "fight": the idle loop proper.
@@ -42,6 +84,7 @@ export type IdleState = {
   enemyDamageTaken: number;
   attackTimer: number; // seconds since the last attack landed
   lastSeenAt: number; // ms epoch
+  stats: IdleStats;
 };
 
 export type AdvanceResult = {
@@ -75,7 +118,8 @@ export function createIdleState(now = Date.now()): IdleState {
     relicOffer: null,
     enemyDamageTaken: 0,
     attackTimer: 0,
-    lastSeenAt: now
+    lastSeenAt: now,
+    stats: createStats(now)
   };
 }
 
@@ -170,6 +214,7 @@ function applyKills(state: IdleState, n: number): IdleState {
     stage += 1;
     killsInStage = 0;
   }
+  const st = state.stats;
   return {
     ...state,
     gold: state.gold + reward,
@@ -177,7 +222,15 @@ function applyKills(state: IdleState, n: number): IdleState {
     stage,
     killsInStage,
     enemyDamageTaken: 0,
-    attackTimer: 0
+    attackTimer: 0,
+    stats: {
+      ...st,
+      goldEarned: st.goldEarned + reward,
+      kills: st.kills + n,
+      stagesCleared: st.stagesCleared + (stageEnd ? 1 : 0),
+      bestStage: Math.max(st.bestStage, stage),
+      bestAncientStage: state.tier >= MAX_TIER ? Math.max(st.bestAncientStage, stage) : st.bestAncientStage
+    }
   };
 }
 
@@ -230,6 +283,7 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
     if (t <= EPSILON) break;
   }
 
+  s = { ...s, stats: { ...s.stats, fightSeconds: s.stats.fightSeconds + Math.max(0, seconds) } };
   return { state: s, kills, goldGained: s.gold - goldBefore, essenceGained: 0 };
 }
 
@@ -255,7 +309,7 @@ export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResu
   const result = advance(state, (elapsedMs / 1000) * offlineRate(state));
   return {
     ...result,
-    state: { ...result.state, lastSeenAt: now },
+    state: { ...result.state, lastSeenAt: now, stats: { ...result.state.stats, awayMs: result.state.stats.awayMs + elapsedMs } },
     elapsedMs,
     capped: rawElapsed > cap
   };
@@ -334,7 +388,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
     depth: state.depth,
     starscale: state.starscale,
-    tier: state.tier + 1
+    tier: state.tier + 1,
+    stats: { ...state.stats, evolves: state.stats.evolves + 1 }
   };
 }
 
@@ -369,6 +424,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
   if (!canRebirth(state)) return state;
   const fresh = createIdleState(state.lastSeenAt);
   const offer = rollRelicOffer(state, IDLE_CONFIG.floors.length - 1, rng);
+  const lifeSeconds = state.stats.fightSeconds - state.stats.lifeStartSeconds;
   return {
     ...fresh,
     phase: "fight",
@@ -379,7 +435,15 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,
     starscale: state.starscale + starscaleGain(state),
-    tier: 0
+    tier: 0,
+    stats: {
+      ...state.stats,
+      rebirths: state.stats.rebirths + 1,
+      starscaleEarned: state.stats.starscaleEarned + starscaleGain(state),
+      deepestDepth: Math.max(state.stats.deepestDepth, state.depth + 1),
+      fastestLifeSeconds: Math.min(lifeSeconds, state.stats.fastestLifeSeconds ?? Infinity),
+      lifeStartSeconds: state.stats.fightSeconds
+    }
   };
 }
 
@@ -439,7 +503,8 @@ export function chooseRelic(state: IdleState, id: RelicId): IdleState {
     ...state,
     relics: { ...state.relics, [id]: level },
     equippedRelics: autoEquip ? [...state.equippedRelics, id] : state.equippedRelics,
-    relicOffer: null
+    relicOffer: null,
+    stats: { ...state.stats, relicsFound: state.stats.relicsFound + 1 }
   };
 }
 
@@ -488,7 +553,17 @@ export function chooseEgg(state: IdleState, element: IdleElement): IdleState {
 export function tapEgg(state: IdleState): IdleState {
   if (state.phase !== "egg" || !state.element) return state;
   const add = IDLE_CONFIG.egg.essencePerTap;
-  return { ...state, essence: state.essence + add, essenceEarned: state.essenceEarned + add };
+  return {
+    ...state,
+    essence: state.essence + add,
+    essenceEarned: state.essenceEarned + add,
+    stats: { ...state.stats, eggTaps: state.stats.eggTaps + 1 }
+  };
+}
+
+/** Time spent in the current life (game seconds, away time at the offline rate). */
+export function lifeSeconds(state: IdleState) {
+  return state.stats.fightSeconds - state.stats.lifeStartSeconds;
 }
 
 export function hatchProgress(state: IdleState) {

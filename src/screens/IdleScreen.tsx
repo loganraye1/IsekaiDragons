@@ -18,6 +18,7 @@ import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
 import RelicOffer from "../idle/ui/RelicOffer";
 import RelicsTab from "../idle/ui/RelicsTab";
+import StatsTab from "../idle/ui/StatsTab";
 import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
@@ -57,6 +58,8 @@ export default function IdleScreen() {
             <IdleSettingsPanel state={idle.state} onReset={idle.resetSave} onLoadDevSave={idle.loadDevSave} />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
+          ) : tab === "stats" ? (
+            <StatsTab state={idle.state} />
           ) : (
             <DragonTab idle={idle} mode={mode} onMode={setMode} />
           )}

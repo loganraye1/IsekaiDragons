@@ -31,6 +31,8 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     relicOffer: null,
     depth: 0,
     starscale: 0,
-    lastSeenAt: now
+    lastSeenAt: now,
+    // Keep the real record; a test save shouldn't rewrite history.
+    stats: current.stats
   };
 }
