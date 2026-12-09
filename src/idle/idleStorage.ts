@@ -4,7 +4,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { createIdleState, createStats, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
+import { createIdleState, createStats, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -143,6 +143,12 @@ export function parseSave(raw: unknown): IdleState | null {
       const here = formId(loaded.element, loaded.evolvePath);
       const seen = Array.isArray(loaded.stats.formsSeen) ? loaded.stats.formsSeen.filter((f) => typeof f === "string") : [];
       loaded.stats = { ...loaded.stats, formsSeen: seen.includes(here) ? seen : [...seen, here] };
+      // Codex lists: strings only; a save from before the codex knows at least the floor it's on.
+      const floors = Array.isArray(loaded.stats.floorsSeen) ? loaded.stats.floorsSeen.filter((f) => typeof f === "string") : [];
+      const floorHere = floorKey(loaded);
+      loaded.stats.floorsSeen = loaded.phase === "fight" && !floors.includes(floorHere) ? [...floors, floorHere] : floors;
+      const traits: string[] = IDLE_CONFIG.elites.order;
+      loaded.stats.elitesSeen = Array.isArray(loaded.stats.elitesSeen) ? loaded.stats.elitesSeen.filter((t) => traits.includes(t)) : [];
     }
     const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
     // Saves from before achievements existed get what they've already earned, quietly.

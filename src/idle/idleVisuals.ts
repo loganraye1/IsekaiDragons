@@ -109,6 +109,15 @@ export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: Cut
   }
 };
 
+/** Every enemy of a floor, for the codex: Floor 1's critters and boss, or the monsters and stage-end boss. */
+export function floorRoster(floor: VaultFloor, cute: boolean): IdleEnemyLook[] {
+  if (cute) {
+    const r = CUTE_ENEMIES[floor];
+    return [...r.critters.map((e) => ({ ...e, stageEnd: false, cute: true })), { ...r.boss, stageEnd: true, cute: true }];
+  }
+  return [...FLOOR_POOL[floor].map((k) => look(k, false)), look(FLOOR_STAGE_END_ENEMY[floor], true)];
+}
+
 /** True on the floors that use the cute critters (Floor 1, the Hatchling run, of every life). */
 export function cuteFloor(tier: number) {
   return tier === 0;

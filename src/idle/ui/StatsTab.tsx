@@ -1,4 +1,4 @@
-// Stats tab: a Bounties | Stats | Achievements switch. Bounties is in BountyList. Stats shows the current life,
+// Stats tab: a Bounties | Stats | Awards (achievements) | Codex switch. Codex is in CodexList. Bounties is in BountyList. Stats shows the current life,
 // all-time totals, records and time from state.stats (kept through Evolve and
 // Rebirth; only a full reset clears it). Achievements is in AchievementList.
 
@@ -13,10 +13,11 @@ import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 import AchievementList from "./AchievementList";
 import BountyList from "./BountyList";
+import CodexList from "./CodexList";
 
-export type StatsView = "bounties" | "stats" | "achievements";
+export type StatsView = "bounties" | "stats" | "achievements" | "codex";
 
-const VIEW_LABEL: Record<StatsView, string> = { bounties: "Bounties", stats: "Stats", achievements: "Achievements" };
+const VIEW_LABEL: Record<StatsView, string> = { bounties: "Bounties", stats: "Stats", achievements: "Awards", codex: "Codex" };
 
 /** 1h 05m / 12m 30s / 45s */
 export function formatSeconds(totalSeconds: number) {
@@ -46,13 +47,13 @@ export default function StatsTab({
   return (
     <View style={styles.root}>
       <View style={styles.switch}>
-        {(["bounties", "stats", "achievements"] as const).map((v) => (
+        {(["bounties", "stats", "achievements", "codex"] as const).map((v) => (
           <Pressable key={v} onPress={() => onView(v)} style={[styles.switchButton, view === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: view === v }}>
             <Text style={[styles.switchText, view === v && styles.switchTextActive]}>{VIEW_LABEL[v]}</Text>
           </Pressable>
         ))}
       </View>
-      {view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? <BountyList state={state} onClaim={onClaim} /> : <StatsView state={state} />}
+      {view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? <BountyList state={state} onClaim={onClaim} /> : <StatsView state={state} />}
     </View>
   );
 }

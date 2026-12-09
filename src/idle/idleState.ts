@@ -47,6 +47,8 @@ export type IdleStats = {
   bountiesClaimed: number;
   defeats: number; // waves that brought the dragon down
   elitesBeaten: number; // elite waves cleared
+  floorsSeen: string[]; // Vault floors fought on, for the codex: "water", or "cute-water" for Floor 1's critters
+  elitesSeen: EliteTrait[]; // elite traits beaten at least once
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -73,7 +75,9 @@ export function createStats(now = Date.now()): IdleStats {
     abilityUses: 0,
     bountiesClaimed: 0,
     defeats: 0,
-    elitesBeaten: 0
+    elitesBeaten: 0,
+    floorsSeen: [],
+    elitesSeen: []
   };
 }
 
@@ -455,10 +459,24 @@ function applyKills(state: IdleState, n: number): IdleState {
       kills: st.kills + n,
       stagesCleared: st.stagesCleared + (stageEnd ? 1 : 0),
       elitesBeaten: (st.elitesBeaten ?? 0) + (eliteDone ? 1 : 0),
+      floorsSeen: withItem(st.floorsSeen, floorKey(state)),
+      elitesSeen: eliteDone && wave.trait ? withItem(st.elitesSeen, wave.trait) : st.elitesSeen ?? [],
       bestStage: Math.max(st.bestStage, stage),
       bestAncientStage: state.tier >= MAX_TIER ? Math.max(st.bestAncientStage, stage) : st.bestAncientStage
     }
   };
+}
+
+/** The list with `item` added (the same list if it's already there). */
+function withItem<T>(list: T[] | undefined, item: T): T[] {
+  const l = list ?? [];
+  return l.includes(item) ? l : [...l, item];
+}
+
+/** Codex key of the floor being fought on: Floor 1 of a life (Hatchling) has the cute critters. */
+export function floorKey(state: Pick<IdleState, "tier" | "depth">) {
+  const floor = currentFloor(state.tier, state.depth);
+  return state.tier === 0 ? `cute-${floor}` : floor;
 }
 
 export function onKill(state: IdleState): IdleState {

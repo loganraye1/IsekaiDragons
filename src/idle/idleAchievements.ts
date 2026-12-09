@@ -51,6 +51,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     [25, "Elite Hunter", "Beat 25 elite waves"],
     [250, "Bane of Champions", "Beat 250 elite waves"]
   ]),
+  ...tiered("floors", "eye", (s) => (s.stats.floorsSeen ?? []).length, [
+    [5, "Vault Wanderer", "Fight on 5 different Vault floors (see the Codex)"],
+    [10, "Vault Cartographer", "Fight on every floor, critters and monsters alike"]
+  ]),
+  ...tiered("eliteKinds", "skull", (s) => (s.stats.elitesSeen ?? []).length, [[4, "Elite Collector", "Beat one elite of every trait"]]),
   ...tiered("gold", "coin", st("goldEarned"), [
     [1e6, "Hoard Starter", "Earn 1M gold in total"],
     [1e9, "Dragon's Hoard", "Earn 1B gold in total"],
