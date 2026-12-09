@@ -119,7 +119,7 @@ export function useIdleLoop() {
 
   // ---- Background / foreground ----
   useEffect(() => {
-    let previous: AppStateStatus = AppState.currentState;
+    let previous: AppStateStatus = (AppState.currentState ?? "active") as AppStateStatus;
     const sub = AppState.addEventListener("change", (nextStatus) => {
       const wasActive = previous === "active";
       previous = nextStatus;

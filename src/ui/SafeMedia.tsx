@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Image as ExpoImage } from "expo-image";
+import { Image as ExpoImage, type ImageProps as ExpoImageProps } from "expo-image";
 import LottieView from "lottie-react-native";
 import { StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 
@@ -25,7 +25,7 @@ export function SafeExpoImage({
     );
   }
 
-  return <ExpoImage source={source} style={style} contentFit={contentFit} transition={transition} onError={() => setFailed(true)} />;
+  return <ExpoImage source={source as ExpoImageProps["source"]} style={style} contentFit={contentFit} transition={transition} onError={() => setFailed(true)} />;
 }
 
 export function SafeLottie({

@@ -222,7 +222,7 @@ export default function App() {
   const [state, dispatchBase] = useReducer(gameReducer, initialGameState);
   const [loaded, setLoaded] = useState(false);
   const stateRef = useRef(state);
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const appStateRef = useRef<AppStateStatus>((AppState.currentState ?? "active") as AppStateStatus);
   const backgroundedAtRef = useRef<number | null>(null);
 
   const theme = state.dragon.element ? elementTheme[state.dragon.element] : elementTheme.fire;

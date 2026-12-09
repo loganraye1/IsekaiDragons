@@ -164,7 +164,7 @@ export default function ComicIntro({ onComplete, panels = ORIGIN_PANELS, accentC
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#050509',
     alignItems: 'center',
     justifyContent: 'center',

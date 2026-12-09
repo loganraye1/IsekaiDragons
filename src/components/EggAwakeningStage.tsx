@@ -487,7 +487,7 @@ export default function EggAwakeningStage({
       </View>
       {state.phase === "hatching" && hatchAnim ? (
         <View style={styles.hatchClipFullscreen}>
-          <SafeExpoImage source={hatchAnim.source} contentFit="contain" style={StyleSheet.absoluteFillObject} />
+          <SafeExpoImage source={hatchAnim.source} contentFit="contain" style={StyleSheet.absoluteFill} />
         </View>
       ) : null}
     </View>
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16
   },
   hatchClipFullscreen: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "#000"
   },
   eggOnlyScene: {
