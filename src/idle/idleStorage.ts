@@ -130,6 +130,9 @@ export function parseSave(raw: unknown): IdleState | null {
     }
     loaded.waveAttacks = Number.isInteger(parsed.waveAttacks) && (parsed.waveAttacks as number) >= 0 ? (parsed.waveAttacks as number) : 0;
     delete (loaded as { enemyDamageTaken?: unknown }).enemyDamageTaken;
+    // Enemies hit back (saves from before it start healthy, not retreated).
+    loaded.dragonDamage = Number.isFinite(parsed.dragonDamage) && (parsed.dragonDamage as number) >= 0 ? (parsed.dragonDamage as number) : 0;
+    loaded.retreated = parsed.retreated === true;
     // Saves from before tips existed skip the tips for what they've already reached.
     // Evolution forms: keep a valid saved path; saves from before forms (or a
     // damaged path) get the default path for their tier, which keeps their old look.

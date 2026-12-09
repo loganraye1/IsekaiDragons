@@ -17,6 +17,7 @@ export type Loadout = {
   hp: number; // HP of each enemy in the wave
   interval: number; // seconds between attacks
   inferno?: boolean; // Inferno ability: every attack is a Breath, at least as strong as a Claw
+  bite?: number; // damage per second each standing enemy deals to the dragon (0/absent: none)
 };
 
 const EPSILON = 1e-9;
@@ -57,24 +58,53 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
 
 // Fresh-wave results are asked for often (every frame live, every option in
 // the sim's buyer), so keep a small cache keyed by the loadout.
-const waveCache = new Map<string, number>();
+// For each, the attacks it takes and the "enemy-seconds" endured: the sum over
+// the gaps before each attack of enemies standing x attacks (multiply by the
+// interval and the bite for the damage the dragon takes).
+const waveCache = new Map<string, { attacks: number; standing: number }>();
 
-/** Attacks needed to clear a fresh wave of `size` enemies (Infinity if hopeless). */
-export function waveAttacks(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+function freshWaveRun(l: Loadout, size: number) {
   const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}`;
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
   let front = 0;
   let a = 0;
+  let standing = 0;
   while (front < size && a < MAX_WAVE_ATTACKS) {
+    standing += size - front;
     a += 1;
     front = strike(l, a, damage, front);
   }
-  const result = front < size ? Infinity : a;
+  const result = front < size ? { attacks: Infinity, standing: Infinity } : { attacks: a, standing };
   if (waveCache.size > 4000) waveCache.clear();
   waveCache.set(key, result);
   return result;
+}
+
+/** Attacks needed to clear a fresh wave of `size` enemies (Infinity if hopeless). */
+export function waveAttacks(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+  return freshWaveRun(l, size).attacks;
+}
+
+/**
+ * A cheap floor on waveHurt: all enemies stand at least until the front one
+ * falls, which takes at least hp / (the most any attack does to it) attacks.
+ * Lets hopeless waves be ruled out without stepping through them.
+ */
+export function waveHurtFloor(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+  const bite = l.bite ?? 0;
+  if (bite <= 0) return 0;
+  const best = Math.max(l.claw, l.tail, l.inferno ? Math.max(l.breath, l.claw) : l.breath) + l.assist;
+  if (best <= 0) return Infinity;
+  return size * bite * l.interval * Math.ceil(l.hp / best - EPSILON);
+}
+
+/** Damage the dragon takes clearing a fresh wave (attack timer starting at 0). */
+export function waveHurt(l: Loadout, size = IDLE_CONFIG.combat.waveSize): number {
+  const bite = l.bite ?? 0;
+  if (bite <= 0) return 0;
+  return freshWaveRun(l, size).standing * l.interval * bite;
 }
 
 /** Seconds to clear a fresh wave. */

@@ -27,7 +27,9 @@ export type IconName =
   | "defeated"
   | "hourglass"
   | "starscale"
-  | "eye";
+  | "eye"
+  | "scales"
+  | "heart";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -92,6 +94,20 @@ function renderIcon(name: IconName) {
       );
 
     // Lightning bolt with a swept wing edge.
+    case "scales":
+      // Three overlapping scales, like armor.
+      return (
+        <>
+          <Path d="M3 9 C3 4.5 8.5 3 10 7.5 C11.5 3 17 4.5 17 9 C17 13 10 16 10 16 C10 16 3 13 3 9 Z" fill="#4fc3a1" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M7 14.5 C7 10.5 12.2 9.4 13.5 13 C14.8 9.4 20 10.5 20 14.5 C20 18 13.5 21.5 13.5 21.5 C13.5 21.5 7 18 7 14.5 Z" fill="#7be0c0" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M10.5 14.2 C11.5 13 12.6 13.4 13.5 14.6" fill="none" stroke="#f3fff9" strokeWidth={1} strokeLinecap="round" opacity={0.8} />
+        </>
+      );
+    case "heart":
+      // A rounded heart (dragon HP).
+      return (
+        <Path d="M12 20.5 C12 20.5 3 15 3 8.8 C3 5.6 5.4 3.6 8 3.6 C9.8 3.6 11.2 4.6 12 6 C12.8 4.6 14.2 3.6 16 3.6 C18.6 3.6 21 5.6 21 8.8 C21 15 12 20.5 12 20.5 Z" fill="#ff6b7d" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+      );
     case "tail":
       // A curling tail with a spade tip and a swipe line.
       return (

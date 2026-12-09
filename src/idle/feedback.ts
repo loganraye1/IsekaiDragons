@@ -47,6 +47,8 @@ const CUES = {
   claw: { sfx: ["claw", "claw2"], volume: 0.22, minGapMs: 240 },
   tail: { sfx: "tail", volume: 0.45, minGapMs: 120 },
   breath: { sfx: "breath", volume: 0.5, minGapMs: 200 },
+  // The dragon is knocked back a stage.
+  defeat: { sfx: "tail", volume: 0.5, haptic: "medium", minGapMs: 1500 },
   // Ability starts.
   frenzy: { sfx: "frenzy", volume: 0.8, haptic: "medium", minGapMs: 0 },
   inferno: { sfx: "inferno", volume: 0.85, haptic: "medium", minGapMs: 0 },

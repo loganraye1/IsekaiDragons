@@ -25,7 +25,8 @@ export type HintId =
   | "abilityInferno"
   | "abilityGoldRush"
   | "firstBounty"
-  | "firstHoard";
+  | "firstHoard"
+  | "firstDefeat";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
 export type HintTab = "dragon" | "companions" | "relics" | "stats" | null;
@@ -45,6 +46,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
+  { id: "firstDefeat", tab: "dragon", when: (s) => (s.stats.defeats ?? 0) > 0 },
   { id: "firstHoard", tab: "relics", when: (s) => s.phase === "fight" && s.starscale > 0 },
   { id: "firstBounty", tab: "stats", when: (s) => (s.stats.bountiesClaimed ?? 0) > 0 || claimableBounties(s) > 0 },
   { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },

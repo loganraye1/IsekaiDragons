@@ -27,6 +27,8 @@ import {
   currentEnemyHp,
   currentFloor,
   damagePerHit,
+  dragonHp,
+  dragonMaxHp,
   enemyHp,
   tailDamage,
   waveFront,
@@ -127,6 +129,10 @@ export default function IdleBattleView({
   const dragonPop = useRef(new Animated.Value(1)).current;
   const idleBob = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
+  const hurt = useRef(new Animated.Value(0)).current; // the dragon took a big hit
+  const knocked = useRef(new Animated.Value(0)).current; // knocked back a stage
+  const [knockText, setKnockText] = useState("");
+  const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
   // Animation callbacks read the newest state, not the one from when they started.
@@ -177,6 +183,12 @@ export default function IdleBattleView({
         setGhosts((list) => [...list, ...fallen.slice(0, WAVE).map((s) => ({ key: `${s.key}:${killId}`, look: s.look, x: s.x, bottom: s.bottom, size: s.size }))].slice(-8));
       }
       if (killId !== p.killId && lastKills) {
+        if (lastKills.defeats > 0) {
+          setKnockText(`Farming stage ${state.stage} for now`);
+          knocked.setValue(0);
+          Animated.timing(knocked, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }).start();
+          setGhosts([]);
+        }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           playAttack(lastKills.lastAttack);
           setHit({ id: killId, kind: lastKills.lastAttack });
@@ -196,6 +208,13 @@ export default function IdleBattleView({
       }
     }
 
+    // A noticeable chunk of HP lost since the last update: the dragon flinches.
+    const ratio = dragonHp(state) / dragonMaxHp(state);
+    if (ratio < lastHpRatio.current - 0.04) {
+      hurt.setValue(0);
+      Animated.timing(hurt, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
+    lastHpRatio.current = ratio;
     prev.current = { killId, tier: state.tier, stage: state.stage, slots };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastKills?.id, state.tier, state.stage, state.killsInStage]);
@@ -224,6 +243,10 @@ export default function IdleBattleView({
   const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -7, 6, -4, 2, 0] });
   const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
+  const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
+  const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
+  const knockScale = knocked.interpolate({ inputRange: [0, 0.08, 0.2, 1], outputRange: [0.7, 1.1, 1, 1] });
+  const hpRatio = Math.max(0, Math.min(1, dragonHp(state) / dragonMaxHp(state)));
   const lastSlot = slots[slots.length - 1];
   const breathLeft = sideMargin + dragonSize * 0.7;
   const breathWidth = Math.max(60, (lastSlot ? lastSlot.x + lastSlot.size * 0.8 : laneRight) - breathLeft);
@@ -286,6 +309,8 @@ export default function IdleBattleView({
         <Text style={styles.stageText}>
           Stage {state.stage}
           {state.depth > 0 ? `  ·  Depth ${state.depth}` : ""}
+          {/* Knocked back: repeating this stage until the next one is survivable. */}
+          {state.retreated ? <Text style={styles.farmingText}>{"  ·  Farming"}</Text> : null}
         </Text>
       </View>
 
@@ -368,7 +393,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: sideMargin, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateX: lungeX }, { translateX: recoilX }, { translateX: twistX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }]
+            transform: [{ translateX: lungeX }, { translateX: recoilX }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }]
           }
         ]}
       >
@@ -413,8 +438,21 @@ export default function IdleBattleView({
         </Animated.View>
       ) : null}
 
+      {/* Knocked back a stage */}
+      <Animated.View pointerEvents="none" style={[styles.knock, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
+        <Text style={styles.knockTitle}>Knocked back!</Text>
+        <Text style={styles.knockText}>{knockText}</Text>
+      </Animated.View>
+
       {/* Evolve flash */}
       <Animated.View pointerEvents="none" style={[styles.flash, { opacity: evolveFlash }]} />
+      {/* Dragon HP for this wave (it heals fully between waves) */}
+      <View style={styles.dragonHp} pointerEvents="none" accessibilityLabel={`Dragon HP ${Math.round(hpRatio * 100)}%`}>
+        <GameIcon name="heart" size={12} />
+        <View style={styles.dragonHpTrack}>
+          <View style={[styles.dragonHpFill, { width: `${hpRatio * 100}%`, backgroundColor: hpRatio > 0.5 ? "#6fe39a" : hpRatio > 0.25 ? "#ffd25e" : "#ff6b7d" }]} />
+        </View>
+      </View>
       <Text style={styles.tier}>{currentFormName(state)}</Text>
     </Animated.View>
   );
@@ -672,5 +710,12 @@ const styles = StyleSheet.create({
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
+  dragonHp: { position: "absolute", bottom: 24, left: 10, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  dragonHpTrack: { width: 84, height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
+  dragonHpFill: { height: "100%" },
+  knock: { position: "absolute", top: "52%", alignSelf: "center", alignItems: "center", paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "rgba(40,8,16,0.82)", borderWidth: 1, borderColor: "#ff6b7d", zIndex: 9 },
+  knockTitle: { color: "#ff8f9c", fontSize: 18, fontWeight: "900" },
+  knockText: { color: c.text, fontSize: 12, fontWeight: "700" },
+  farmingText: { color: "#7be0c0", fontWeight: "800" },
   tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow }
 });

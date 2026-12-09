@@ -40,7 +40,7 @@ import CompanionList from "./CompanionList";
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
 
-const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", tail: "tail", breath: "breath", quickening: "quickening", plunder: "plunder" };
+const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", tail: "tail", breath: "breath", quickening: "quickening", plunder: "plunder", scales: "scales" };
 
 function upgradeEffect(id: UpgradeId, level: number) {
   const u = IDLE_CONFIG.upgrades[id];
@@ -64,6 +64,8 @@ function upgradeEffect(id: UpgradeId, level: number) {
       return `+${Math.round(level * u.effectPerLevel * 100)}% attack speed`;
     case "plunder":
       return `+${Math.round(level * u.effectPerLevel * 100)}% gold per kill`;
+    case "scales":
+      return `+${Math.round(level * u.effectPerLevel * 100)}% HP · standing enemies wear the dragon down each wave`;
   }
 }
 

@@ -12,6 +12,11 @@
 //   node scripts/sim-idle-balance.js --lives 10 --hoard  (after each Rebirth, spend starscale
 //                                                in the Dragon Hoard; see buyHoard below)
 //
+// Enemies hit back: the buyer keeps the dragon able to survive the waves two
+// stages ahead (Scales or damage, whichever helps most per gold).
+//   SIM_NO_SCALES=1  never buys for survival (see how far the dragon gets without)
+//   SIM_BITE=0       turns hitting back off (compare with the old pacing)
+//
 // Loads the TypeScript sources by transpiling them in memory, so the sim can
 // never drift from the game's math.
 
@@ -36,6 +41,7 @@ function loadTs(name) {
 }
 
 const S = loadTs("idleState");
+if (process.env.SIM_BITE !== undefined) loadTs("idleConfig").IDLE_CONFIG.enemy.biteShare = Number(process.env.SIM_BITE);
 const { IDLE_CONFIG, MAX_TIER } = loadTs("idleConfig");
 const A = loadTs("idleAchievements");
 // Achievements are claimed after every step, as the live loop does after each commit.
@@ -75,6 +81,24 @@ function goldRate(state) {
 // one level of each upgrade, and for each unlocked companion either one level or
 // all levels up to its next milestone (so the x2 jump is seen ahead of time).
 function bestBuy(state) {
+  // Survival first when the dragon wouldn't live through the waves two stages
+  // on: buy whatever upgrade (Scales or damage) cuts the share of HP a wave
+  // there would take the most per gold. More damage shortens the waves, which
+  // helps as much as more HP.
+  if (!process.env.SIM_NO_SCALES) {
+    const danger = (st) => S.waveHurtAt(st, st.stage + 2) / S.dragonMaxHp(st);
+    const now = danger(state);
+    if (now >= 1) {
+      let pick = null;
+      for (const id of IDLE_CONFIG.upgradeOrder) {
+        const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+        const next = danger({ ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
+        const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
+        if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
+      }
+      if (pick) return pick;
+    }
+  }
   const base = goldRate(state);
   let best = null;
   const consider = (opt, next) => {
@@ -189,6 +213,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
   row.stage += state.stage / SEEDS;
   row.upgrades = state.upgrades;
   row.companions = companionLevels(state);
+  row.defeats = (row.defeats ?? 0) + (state.stats.defeats - (row.defeatsBefore ?? 0)) / SEEDS;
   for (const id of state.equippedRelics) row.relics[id] = (row.relics[id] ?? 0) + 1;
   const midRun = state;
   state = S.evolve(state, rng, pickForm(state));
@@ -198,13 +223,13 @@ for (let t = 0; t < tiersToRun; t += 1) {
 }
 
 let total = 0;
-console.log("tier  ->  next          minutes  total  stage  claw/tail/breath/quick/plunder  companions" + (useRelics ? "  relics equipped (share of runs)" : ""));
+console.log("tier  ->  next          minutes  total  stage  claw/tail/breath/quick/plunder/scales  companions  defeats" + (useRelics ? "  relics equipped (share of runs)" : ""));
 rows.forEach((row, t) => {
   total += row.minutes;
   const u = row.upgrades;
   const relics = Object.entries(row.relics).map(([id, n]) => `${id} ${Math.round((n / SEEDS) * 100)}%`).join(", ");
   console.log(
-    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${[u.claws, u.tail, u.breath, u.quickening, u.plunder].map((x) => Math.round(x ?? 0)).join("/").padEnd(16)}  ${row.companions.padEnd(10)}${useRelics ? "  " + relics : ""}`
+    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${[u.claws, u.tail, u.breath, u.quickening, u.plunder, u.scales].map((x) => Math.round(x ?? 0)).join("/").padEnd(22)}  ${row.companions.padEnd(10)}  ${String(Math.round(row.defeats ?? 0)).padStart(7)}${useRelics ? "  " + relics : ""}`
   );
 });
 
@@ -266,10 +291,11 @@ function runLives() {
         const gain = S.starscaleGain(state);
         if (gain > lastGain) { lastGain = gain; sinceGain = 0; }
         if (S.canRebirth(state) && sinceGain > PUSH_LIMIT) break;
-        if (ancient > 12 * 3600) throw new Error(`life ${life + 1}: Ancient never reached Rebirth (stage ${state.stage})`);
+        if (ancient > 12 * 3600) throw new Error(`life ${life + 1}: Ancient never reached Rebirth (stage ${state.stage}, ${state.stats.defeats} defeats)`);
       }
       r.ancientMin += ancient / 60 / SEEDS;
       r.stage += state.stage / SEEDS;
+      r.waveT = (r.waveT ?? 0) + S.waveTime(state) / SEEDS;
       r.gain += S.starscaleGain(state) / SEEDS;
       const midRun = state;
       state = S.rebirth(state, rng);
@@ -283,7 +309,7 @@ function runLives() {
   if (useHoard()) console.log("hoard at the end:", JSON.stringify(results[results.length - 1].hoard));
   results.forEach((r, i) => {
     console.log(
-      `${String(i + 1).padStart(4)}  ${String(i).padStart(5)}  ${r.evolveMin.toFixed(1).padStart(10)}  ${r.ancientMin.toFixed(1).padStart(10)}  ${(r.evolveMin + r.ancientMin).toFixed(1).padStart(10)}  ${r.stage.toFixed(0).padStart(13)}  ${r.gain.toFixed(1).padStart(10)}  ${r.starscale.toFixed(1).padStart(15)}`
+      `${String(i + 1).padStart(4)}  ${String(i).padStart(5)}  ${r.evolveMin.toFixed(1).padStart(10)}  ${r.ancientMin.toFixed(1).padStart(10)}  ${(r.evolveMin + r.ancientMin).toFixed(1).padStart(10)}  ${r.stage.toFixed(0).padStart(13)} (wave ${r.waveT.toFixed(1)}s)  ${r.gain.toFixed(1).padStart(10)}  ${r.starscale.toFixed(1).padStart(15)}`
     );
   });
 }

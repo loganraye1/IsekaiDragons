@@ -40,7 +40,7 @@ import type { AttackKind } from "./idleCombat";
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 // What the last fight step did, for the battle view: attacks landed (the last
 // one's kind picks the animation), kills and the gold they paid.
-export type KillBatch = { id: number; kills: number; gold: number; attacks: number; lastAttack: AttackKind | null };
+export type KillBatch = { id: number; kills: number; gold: number; attacks: number; lastAttack: AttackKind | null; defeats: number };
 export type AchievementBatch = { id: number; ids: string[] };
 
 export function useIdleLoop() {
@@ -123,15 +123,17 @@ export function useIdleLoop() {
       const changed =
         result.kills > 0 ||
         result.attacks > 0 ||
+        (result.defeats ?? 0) > 0 ||
         next.stage !== current.stage ||
         // Egg phase: essence grows every frame; re-render once per whole point.
         Math.floor(next.essenceEarned) !== Math.floor(current.essenceEarned);
       // attackTimer moves every frame; only re-render when a hit or kill actually happened.
       stateRef.current = next;
       if (changed) commit(next);
-      if (result.kills > 0 || result.attacks > 0) {
+      if (result.kills > 0 || result.attacks > 0 || (result.defeats ?? 0) > 0) {
         batchIdRef.current += 1;
-        setLastKills({ id: batchIdRef.current, kills: result.kills, gold: result.goldGained, attacks: result.attacks, lastAttack: result.lastAttack });
+        setLastKills({ id: batchIdRef.current, kills: result.kills, gold: result.goldGained, attacks: result.attacks, lastAttack: result.lastAttack, defeats: result.defeats ?? 0 });
+        if ((result.defeats ?? 0) > 0) cue("defeat");
       }
     }
     frameRef.current = requestAnimationFrame(tick);

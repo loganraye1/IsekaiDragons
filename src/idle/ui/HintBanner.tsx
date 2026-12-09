@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstDefeat":
+      return {
+        title: "Knocked back",
+        body: "Enemies still standing wear your dragon down, and a long wave can knock it back a stage. It keeps farming there for gold. Buy Scales for more HP, or more damage to clear waves faster, and it pushes on by itself.",
+        icon: "scales"
+      };
     case "firstHoard":
       return {
         title: "The Dragon Hoard",

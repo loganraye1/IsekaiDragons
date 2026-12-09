@@ -15,7 +15,7 @@ import {
   type HoardId
 } from "./idleConfig";
 import type { BountySlot } from "./idleBounties";
-import { attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
 export type IdlePhase = "egg" | "fight";
@@ -43,6 +43,7 @@ export type IdleStats = {
   levelsBought: number; // upgrade + companion levels bought
   abilityUses: number;
   bountiesClaimed: number;
+  defeats: number; // waves that brought the dragon down
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -66,7 +67,8 @@ export function createStats(now = Date.now()): IdleStats {
     formsSeen: [],
     levelsBought: 0,
     abilityUses: 0,
-    bountiesClaimed: 0
+    bountiesClaimed: 0,
+    defeats: 0
   };
 }
 
@@ -116,6 +118,11 @@ export type IdleState = {
   waveDamage: number[];
   waveAttacks: number;
   attackTimer: number; // seconds since the last attack landed
+  // Damage the dragon has taken in this wave (it heals fully between waves).
+  dragonDamage: number;
+  // Fell and dropped back a stage: it repeats the stage it's on until it would
+  // survive the next one (checked at each stage end).
+  retreated: boolean;
   lastSeenAt: number; // ms epoch
   stats: IdleStats;
 };
@@ -129,6 +136,7 @@ export type AdvanceResult = {
   lastAttack: AttackKind | null; // the most recent one
   goldGained: number;
   essenceGained: number;
+  defeats?: number; // waves that brought the dragon down
 };
 
 const EPSILON = 1e-9;
@@ -149,7 +157,7 @@ export function createIdleState(now = Date.now()): IdleState {
     tier: 0,
     stage: 1,
     killsInStage: 0,
-    upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0 },
+    upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0, scales: 0 },
     companions: {},
     seenHints: [],
     evolvePath: [],
@@ -164,6 +172,8 @@ export function createIdleState(now = Date.now()): IdleState {
     waveDamage: freshWave(),
     waveAttacks: 0,
     attackTimer: 0,
+    dragonDamage: 0,
+    retreated: false,
     lastSeenAt: now,
     stats: createStats(now)
   };
@@ -221,8 +231,42 @@ export function loadout(state: IdleState): Loadout {
     assist: assistDamage(state),
     hp: enemyHp(state.stage, state.depth),
     interval: 1 / attacksPerSecond(state),
-    inferno: abilityActive(state, "inferno")
+    inferno: abilityActive(state, "inferno"),
+    bite: enemyBite(state.stage, state.depth)
   };
+}
+
+/** The dragon's max HP: from its damage per hit (plus a floor for early stages), raised by Scales. */
+export function dragonMaxHp(state: IdleState) {
+  const { dragon, upgrades } = IDLE_CONFIG;
+  const floor = enemyHp(dragon.hpFloorStage, state.depth) * dragon.hpFloorMultiple;
+  return (dragon.hpPerDamage * damagePerHit(state) + floor) * (1 + (state.upgrades.scales ?? 0) * upgrades.scales.effectPerLevel);
+}
+
+/** Damage per second one standing enemy deals to the dragon at a stage. */
+export function enemyBite(stage: number, depth = 0) {
+  return enemyHp(stage, depth) * IDLE_CONFIG.enemy.biteShare;
+}
+
+/** Damage a fresh wave at `stage` would deal before it's cleared (Infinity if it can't be). */
+export function waveHurtAt(state: IdleState, stage = state.stage) {
+  return waveHurt(loadout({ ...state, stage }));
+}
+
+/** Would the dragon live through a fresh wave at `stage`? */
+export function survivesStage(state: IdleState, stage = state.stage) {
+  return waveSafe(loadout({ ...state, stage }), dragonMaxHp(state));
+}
+
+/** True when the dragon (at full HP, attack timer 0) outlasts a fresh wave with this loadout. */
+function waveSafe(l: Loadout, maxHp: number) {
+  const limit = maxHp * (1 - 1e-9);
+  return waveHurtFloor(l) < limit && waveHurt(l) < limit;
+}
+
+/** Dragon HP left in this wave. */
+export function dragonHp(state: IdleState) {
+  return Math.max(0, dragonMaxHp(state) - (state.dragonDamage ?? 0));
 }
 
 /** 1 + level * effect for an egg boost. */
@@ -313,9 +357,14 @@ function applyKills(state: IdleState, n: number): IdleState {
   const reward = killReward(state) * (n + (stageEnd ? statBonus(state, "bossGold") : 0));
   let stage = state.stage;
   let killsInStage = state.killsInStage + n;
+  let retreated = state.retreated ?? false;
   if (killsInStage >= IDLE_CONFIG.enemy.killsPerStage) {
-    stage += 1;
     killsInStage = 0;
+    // After a defeat, move on only once the next stage is survivable; until then repeat this one.
+    if (!retreated || survivesStage(state, stage + 1)) {
+      stage += 1;
+      retreated = false;
+    }
   }
   const st = state.stats;
   return {
@@ -324,6 +373,7 @@ function applyKills(state: IdleState, n: number): IdleState {
     goldEarnedThisRun: state.goldEarnedThisRun + reward,
     stage,
     killsInStage,
+    retreated,
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
@@ -354,6 +404,7 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
   let kills = 0;
   let attacks = 0;
   let lastAttack: AttackKind | null = null;
+  let defeats = 0;
   for (let guard = 0; guard < 16; guard += 1) {
     const now = s.stats.fightSeconds;
     let piece = t;
@@ -365,10 +416,11 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
     kills += r.kills;
     attacks += r.attacks;
     lastAttack = r.lastAttack ?? lastAttack;
+    defeats += r.defeats ?? 0;
     t -= piece;
     if (t <= EPSILON) break;
   }
-  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - state.gold, essenceGained: 0 };
+  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - state.gold, essenceGained: 0, defeats };
 }
 
 function advanceFight(state: IdleState, seconds: number): AdvanceResult {
@@ -378,6 +430,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
   let kills = 0;
   let attacks = 0;
   let lastAttack: AttackKind | null = null;
+  let defeats = 0;
   const goldBefore = state.gold;
 
   for (let guard = 0; guard < 1_000_000 && t > EPSILON; guard += 1) {
@@ -385,7 +438,8 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     const front0 = s.killsInStage % W;
 
     // 1. At the start of a wave: whole waves in one batch, while they fit.
-    if (front0 === 0 && s.waveAttacks === 0) {
+    // Only waves the dragon lives through (from full HP, timer 0) can be batched.
+    if (front0 === 0 && s.waveAttacks === 0 && waveSafe(l, dragonMaxHp(s))) {
       const perWave = waveSeconds(l);
       // attackTimer can exceed a new, shorter interval right after a Quickening buy.
       const first = Math.max(0, perWave - s.attackTimer);
@@ -393,7 +447,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
         const wavesLeft = Math.ceil((IDLE_CONFIG.enemy.killsPerStage - s.killsInStage) / W);
         const n = Math.min(wavesLeft, 1 + Math.floor((t - first) / perWave + EPSILON));
         const perWaveAttacks = waveAttacks(l);
-        s = { ...applyKills(s, n * W), waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 };
+        s = { ...applyKills(s, n * W), waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0, dragonDamage: 0 };
         kills += n * W;
         attacks += n * perWaveAttacks;
         lastAttack = attackKind(l, perWaveAttacks);
@@ -407,8 +461,21 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     let front = front0;
     let a = s.waveAttacks;
     let timer = s.attackTimer;
+    const maxHp = dragonMaxHp(s);
+    const bite = l.bite ?? 0;
+    let hurt = s.dragonDamage ?? 0;
+    let fell = false;
     while (front < W) {
       const toNext = Math.max(0, l.interval - timer);
+      // The standing enemies wear the dragon down until the next attack lands.
+      const rate = (W - front) * bite;
+      const span = Math.min(t, toNext);
+      if (rate > 0 && hurt + rate * span >= maxHp) {
+        t -= Math.max(0, (maxHp - hurt) / rate);
+        fell = true;
+        break;
+      }
+      hurt += rate * span;
       if (t + EPSILON < toNext) {
         timer += t;
         t = 0;
@@ -426,11 +493,30 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
       s = applyKills(s, killed);
       kills += killed;
     }
-    s = front >= W ? { ...s, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 } : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer };
+    if (fell) {
+      // Down: back one stage (it repeats that one until the next is survivable), healed, a fresh wave.
+      defeats += 1;
+      s = {
+        ...s,
+        stage: Math.max(1, s.stage - 1),
+        killsInStage: 0,
+        retreated: true,
+        waveDamage: freshWave(),
+        waveAttacks: 0,
+        attackTimer: 0,
+        dragonDamage: 0,
+        stats: { ...s.stats, defeats: (s.stats.defeats ?? 0) + 1 }
+      };
+      continue;
+    }
+    s =
+      front >= W
+        ? { ...s, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0, dragonDamage: 0 }
+        : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer, dragonDamage: hurt };
   }
 
   s = { ...s, stats: { ...s.stats, fightSeconds: s.stats.fightSeconds + Math.max(0, seconds) } };
-  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - goldBefore, essenceGained: 0 };
+  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - goldBefore, essenceGained: 0, defeats };
 }
 
 // ---------- Offline ----------
@@ -1008,5 +1094,5 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
 /** Hatch: the fight starts fresh at stage 1 as a Hatchling. Leftover essence has no further use. */
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
-  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 };
+  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
 }

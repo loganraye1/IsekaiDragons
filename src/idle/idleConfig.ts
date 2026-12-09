@@ -2,7 +2,7 @@
 // change enemy growth, upgrade cost growth, or the Evolve threshold
 // independently. No global multipliers.
 
-export type UpgradeId = "claws" | "tail" | "breath" | "quickening" | "plunder";
+export type UpgradeId = "claws" | "tail" | "breath" | "quickening" | "plunder" | "scales";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
 export type EggBoostId = "warmth" | "gilding";
@@ -39,7 +39,14 @@ type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLev
 export const IDLE_CONFIG = {
   dragon: {
     baseDamagePerHit: 1,
-    baseAttacksPerSecond: 1
+    baseAttacksPerSecond: 1,
+    // Max HP = (hpPerDamage x damage per hit + a floor) x (1 + Scales). Tied to
+    // damage so a stronger dragon is a tougher one; the floor (floorMultiple x
+    // the HP of an enemy at floorStage, this depth) keeps the first stages of
+    // every run safe while the dragon is still weak.
+    hpPerDamage: 5,
+    hpFloorStage: 15,
+    hpFloorMultiple: 3
   },
 
   upgrades: {
@@ -52,10 +59,12 @@ export const IDLE_CONFIG = {
     // +5% attack speed per level (additive on base speed)
     quickening: { name: "Quickening", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
     // +10% gold per kill per level (additive)
-    plunder: { name: "Plunder", baseCost: 150, costGrowth: 1.25, effectPerLevel: 0.1 }
+    plunder: { name: "Plunder", baseCost: 150, costGrowth: 1.25, effectPerLevel: 0.1 },
+    // +10% max HP per level (additive): survive longer waves
+    scales: { name: "Scales", baseCost: 20, costGrowth: 1.15, effectPerLevel: 0.1 }
   } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
 
-  upgradeOrder: ["claws", "tail", "breath", "quickening", "plunder"] as UpgradeId[],
+  upgradeOrder: ["claws", "tail", "breath", "quickening", "scales", "plunder"] as UpgradeId[],
 
   // Bounties: a few short goals at a time. Progress counts from lifetime
   // counters, so it carries through Evolve and Rebirth. Claiming pays a gold
@@ -137,6 +146,11 @@ export const IDLE_CONFIG = {
   enemy: {
     baseHp: 5,
     hpGrowthPerStage: 1.1,
+    // Enemies hit back: every enemy still standing deals this share of its own
+    // max HP to the dragon per second. The dragon heals fully between waves; if
+    // a wave brings it down it drops back a stage and farms there until it
+    // would survive the next one.
+    biteShare: 0.05,
     baseGoldPerKill: 2.5,
     goldGrowthPerStage: 1.08,
     killsPerStage: 10
