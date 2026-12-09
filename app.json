@@ -24,7 +24,8 @@
           "backgroundColor": "#160c2f"
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-asset"
     ]
   }
 }
