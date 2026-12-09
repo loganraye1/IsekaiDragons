@@ -1,5 +1,21 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { IDLE_CONFIG, type RelicId } from "./idleConfig";
 import { createIdleState, type IdleState } from "./idleState";
+
+const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
+
+/** Keep only relic ids this build knows, so a renamed or removed relic can't break a save. */
+function cleanRelics(parsed: Partial<IdleState>) {
+  const relics: Partial<Record<RelicId, number>> = {};
+  for (const [id, level] of Object.entries(parsed.relics ?? {})) {
+    if (isRelic(id) && typeof level === "number" && level > 0) relics[id] = Math.min(level, IDLE_CONFIG.relics.maxLevel);
+  }
+  const equippedRelics = (parsed.equippedRelics ?? [])
+    .filter((id) => isRelic(id) && relics[id])
+    .slice(0, IDLE_CONFIG.relics.slots);
+  const offer = (parsed.relicOffer ?? []).filter(isRelic);
+  return { relics, equippedRelics, relicOffer: offer.length > 0 ? offer : null };
+}
 
 // Separate key from the roguelite save (isekai-dragons-save-v1), which is left untouched.
 const IDLE_SAVE_KEY = "isekai-dragons-idle-v1";
@@ -39,7 +55,8 @@ export async function loadIdleState(): Promise<IdleState | null> {
       ...parsed,
       version: 2,
       upgrades: { ...fresh.upgrades, ...parsed.upgrades },
-      eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts }
+      eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts },
+      ...cleanRelics(parsed)
     } as IdleState;
   } catch {
     return null;

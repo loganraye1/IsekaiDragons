@@ -22,7 +22,7 @@ import GameIcon, { type IconName } from "./GameIcon";
 
 const ICON_NAMES: IconName[] = [
   "claws", "quickening", "plunder", "coin", "soulfire", "evolve", "skull",
-  "lock", "companions", "relics", "stats", "settings", "defeated"
+  "lock", "companions", "relics", "stats", "settings", "defeated", "hourglass"
 ];
 
 export default function IdleSettingsPanel({ state, onReset }: { state: IdleState; onReset: () => void }) {
@@ -46,7 +46,7 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Progress</Text>
         <Text style={styles.muted}>
-          Starts a brand-new game: a new egg, tier, soulfire and egg boosts all reset. This can't be undone.
+          Starts a brand-new game: a new egg, tier, soulfire, egg boosts and relics all reset. This can't be undone.
         </Text>
         <Pressable
           onPress={() => {

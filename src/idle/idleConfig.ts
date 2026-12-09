@@ -6,6 +6,18 @@ export type UpgradeId = "claws" | "quickening" | "plunder";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
 export type EggBoostId = "warmth" | "gilding";
+export type RelicId =
+  | "sunstoneFang"
+  | "auroraFeather"
+  | "wardensCoin"
+  | "tidecallerPearl"
+  | "coralLedger"
+  | "graniteHeart"
+  | "emberCrown";
+// What a relic boosts. Each is added per level, then summed over equipped relics.
+export type RelicStat = "damage" | "speed" | "gold" | "offline" | "discount" | "bossGold" | "soulfireGold";
+
+type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
 
 export const IDLE_CONFIG = {
   dragon: {
@@ -63,6 +75,34 @@ export const IDLE_CONFIG = {
     } satisfies Record<EggBoostId, { name: string; stat: "damage" | "gold"; effectPerLevel: number; baseCost: number; costGrowth: number; maxLevel: number }>,
     boostOrder: ["warmth", "gilding"] as EggBoostId[],
     elements: ["fire", "water", "earth", "light", "dark"] as IdleElement[]
+  },
+
+  relics: {
+    // Equipped at once. Owned relics can be swapped freely.
+    slots: 3,
+    // Relics offered on each Evolve; the player keeps one.
+    offerSize: 3,
+    // Finding an owned relic again levels it up, to this cap.
+    maxLevel: 5,
+    // floor: a relic joins the Evolve pool once the player has fought on its floor
+    // (floor index <= the tier being evolved from). Light relics drop from the first Evolve.
+    list: {
+      // +20% damage per hit per level (Claws is cheap, so damage needs a bigger step)
+      sunstoneFang: { name: "Sunstone Fang", floor: "light", stat: "damage", effectPerLevel: 0.2 },
+      // +8% attack speed per level
+      auroraFeather: { name: "Aurora Feather", floor: "light", stat: "speed", effectPerLevel: 0.08 },
+      // +10% gold per kill per level
+      wardensCoin: { name: "Warden's Coin", floor: "light", stat: "gold", effectPerLevel: 0.1 },
+      // +10 points of offline speed per level (50% -> 60% ... 100% at level 5)
+      tidecallerPearl: { name: "Tidecaller Pearl", floor: "water", stat: "offline", effectPerLevel: 0.1 },
+      // Upgrades cost 12% less per level (60% at level 5)
+      coralLedger: { name: "Coral Ledger", floor: "water", stat: "discount", effectPerLevel: 0.12 },
+      // The stage-end kill pays +100% gold per level (one kill in ten, so ~+10% gold)
+      graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 1 },
+      // +5% gold per soulfire point per level
+      emberCrown: { name: "Ember Crown", floor: "fire", stat: "soulfireGold", effectPerLevel: 0.05 }
+    } satisfies Record<RelicId, RelicDef>,
+    order: ["sunstoneFang", "auroraFeather", "wardensCoin", "tidecallerPearl", "coralLedger", "graniteHeart", "emberCrown"] as RelicId[]
   },
 
   // Warden's Vault floor per tier. Picks enemy pool + background only.

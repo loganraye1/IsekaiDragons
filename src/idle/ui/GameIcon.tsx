@@ -22,7 +22,8 @@ export type IconName =
   | "relics"
   | "stats"
   | "settings"
-  | "defeated";
+  | "defeated"
+  | "hourglass";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -187,6 +188,26 @@ function renderIcon(name: IconName) {
           <Rect x="4.8" y="10.6" width="14.4" height="10.6" rx="2.2" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.3} />
           <Circle cx="12" cy="15" r="1.5" fill="#6b4512" />
           <Rect x="11.35" y="15.2" width="1.3" height="3.2" rx="0.6" fill="#6b4512" />
+        </>
+      );
+
+    // Hourglass with blue sand: time away (offline speed).
+    case "hourglass":
+      return (
+        <>
+          <Path
+            d="M7 5.1 H17 C17 9 14 10.6 12.9 12 C14 13.4 17 15 17 18.9 H7 C7 15 10 13.4 11.1 12 C10 10.6 7 9 7 5.1 Z"
+            fill="#bfe9ff"
+            fillOpacity={0.3}
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Path d="M9.2 7.6 H14.8 C14.2 9.2 12.8 10.3 12 11.3 C11.2 10.3 9.8 9.2 9.2 7.6 Z" fill="#6fd3ff" />
+          <Path d="M8.4 18.7 C8.8 16.4 10.8 15.2 12 14.8 C13.2 15.2 15.2 16.4 15.6 18.7 Z" fill="#6fd3ff" />
+          <Path d="M12 11.4 V14.8" stroke="#6fd3ff" strokeWidth={0.9} />
+          <Rect x="4.8" y="2.4" width="14.4" height="2.8" rx="1.3" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.1} />
+          <Rect x="4.8" y="18.8" width="14.4" height="2.8" rx="1.3" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.1} />
         </>
       );
 

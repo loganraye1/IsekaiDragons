@@ -5,19 +5,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { IDLE_CONFIG, type EggBoostId, type IdleElement, type UpgradeId } from "./idleConfig";
+import { IDLE_CONFIG, type EggBoostId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
 import {
   advance,
   buyEggBoost,
   buyUpgrade,
   chooseEgg,
+  chooseRelic,
+  costDiscount,
   createIdleState,
+  equipRelic,
   evolve,
   hatch,
   killTime,
   maxAffordable,
   offlineEarnings,
   tapEgg,
+  unequipRelic,
   type IdleState
 } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
@@ -164,7 +168,7 @@ export function useIdleLoop() {
   /** Buy `count` levels, or as many as affordable for "max". */
   const buy = useCallback((id: UpgradeId, count: number | "max" = 1) => {
     const current = stateRef.current;
-    const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold) : count;
+    const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold, costDiscount(current)) : count;
     commit(buyUpgrade(current, id, n));
   }, [commit]);
 
@@ -193,6 +197,16 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  const pickRelic = useCallback((id: RelicId) => {
+    commit(chooseRelic(stateRef.current, id));
+    persistNow();
+  }, [commit, persistNow]);
+
+  const toggleRelic = useCallback((id: RelicId) => {
+    const current = stateRef.current;
+    commit(current.equippedRelics.includes(id) ? unequipRelic(current, id) : equipRelic(current, id));
+  }, [commit]);
+
   const resetSave = useCallback(() => {
     void clearIdleState();
     pendingSecondsRef.current = 0;
@@ -212,6 +226,8 @@ export function useIdleLoop() {
     buyEggBoost: buyBoost,
     hatch: doHatch,
     evolve: doEvolve,
+    pickRelic,
+    toggleRelic,
     resetSave
   };
 }

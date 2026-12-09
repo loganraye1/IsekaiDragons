@@ -11,6 +11,7 @@ import {
   attacksPerSecond,
   bulkCost,
   canEvolve,
+  costDiscount,
   damagePerHit,
   evolveThreshold,
   killReward,
@@ -152,7 +153,7 @@ function EvolveRow({ state, onEvolve }: { state: IdleState; onEvolve: () => void
         <Text style={styles.rowName}>Evolve → {tierName(next)}</Text>
         <Text style={styles.rowEffect}>
           +{IDLE_CONFIG.evolve.soulfirePerEvolve} soulfire: gold ×{formatNumber(soulfireMultiplier(state.soulfire))} → ×
-          {formatNumber(soulfireMultiplier(state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve))}. Resets gold, upgrades and stage.
+          {formatNumber(soulfireMultiplier(state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve))}. Choose a relic. Resets gold, upgrades and stage.
         </Text>
       </View>
       <Pressable
@@ -174,9 +175,10 @@ function EvolveRow({ state, onEvolve }: { state: IdleState; onEvolve: () => void
 function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleState; mode: BuyMode; onBuy: () => void }) {
   const u = IDLE_CONFIG.upgrades[id];
   const level = state.upgrades[id];
-  const affordableMax = maxAffordable(id, level, state.gold);
+  const discount = costDiscount(state);
+  const affordableMax = maxAffordable(id, level, state.gold, discount);
   const count = mode === "max" ? Math.max(1, affordableMax) : mode;
-  const cost = bulkCost(id, level, count);
+  const cost = bulkCost(id, level, count, discount);
   const canBuy = mode === "max" ? affordableMax > 0 : state.gold >= cost;
   return (
     <View style={styles.row}>

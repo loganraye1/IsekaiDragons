@@ -1,0 +1,85 @@
+// Shared relic presentation: the framed icon (gem-coloured by the floor it
+// comes from) and the one-line effect text. Numbers come from IDLE_CONFIG.
+
+import { StyleSheet, View } from "react-native";
+import { IDLE_CONFIG, type RelicId, type VaultFloor } from "../idleConfig";
+import GameIcon, { type IconName } from "./GameIcon";
+
+const RELIC_ICON: Record<RelicId, IconName> = {
+  sunstoneFang: "claws",
+  auroraFeather: "quickening",
+  wardensCoin: "coin",
+  tidecallerPearl: "hourglass",
+  coralLedger: "plunder",
+  graniteHeart: "skull",
+  emberCrown: "soulfire"
+};
+
+export const FLOOR_COLOR: Record<VaultFloor, string> = {
+  light: "#f8d987",
+  water: "#6fd3ff",
+  earth: "#9bd46a",
+  fire: "#ff8a4a",
+  dark: "#b884ff"
+};
+
+export const FLOOR_NAME: Record<VaultFloor, string> = {
+  light: "Light",
+  water: "Water",
+  earth: "Earth",
+  fire: "Fire",
+  dark: "Dark"
+};
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** What the relic does at `level` (level 0 previews level 1). */
+export function relicEffectText(id: RelicId, level: number) {
+  const r = IDLE_CONFIG.relics.list[id];
+  const amount = Math.max(1, level) * r.effectPerLevel;
+  switch (r.stat) {
+    case "damage":
+      return `+${pct(amount)} damage per hit`;
+    case "speed":
+      return `+${pct(amount)} attack speed`;
+    case "gold":
+      return `+${pct(amount)} gold per kill`;
+    case "offline":
+      return `Offline speed ${pct(IDLE_CONFIG.offline.rateMultiplier)} → ${pct(Math.min(1, IDLE_CONFIG.offline.rateMultiplier + amount))}`;
+    case "discount":
+      return `Upgrades cost ${pct(Math.min(0.9, amount))} less`;
+    case "bossGold":
+      return `Stage-end kills pay +${pct(amount)} gold`;
+    case "soulfireGold":
+      return `+${pct(amount)} gold per soulfire`;
+  }
+}
+
+export function RelicIcon({ id, size = 48, dim = false }: { id: RelicId; size?: number; dim?: boolean }) {
+  const color = FLOOR_COLOR[IDLE_CONFIG.relics.list[id].floor];
+  return (
+    <View
+      style={[
+        styles.frame,
+        { width: size, height: size, borderRadius: size * 0.28, borderColor: color, shadowColor: color },
+        dim && styles.dim
+      ]}
+    >
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.14, borderRadius: size * 0.28 }]} />
+      <GameIcon name={RELIC_ICON[id]} size={size * 0.62} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: {
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.4)",
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 0 }
+  },
+  dim: { opacity: 0.3 }
+});

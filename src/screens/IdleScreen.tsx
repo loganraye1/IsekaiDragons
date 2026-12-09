@@ -3,6 +3,7 @@
 //   1. battle stage (~45% of the screen)
 //   2-4. Dragon tab: stat strip + buy selector, currency row, upgrade list
 //   5. bottom tab bar (Dragon, Companions, Relics, Stats, Settings)
+// plus the overlays: "while you were away" and the relic choice after an Evolve.
 // All game math lives in src/idle/; screens only read state and call actions.
 
 import { StatusBar } from "expo-status-bar";
@@ -12,9 +13,12 @@ import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import { IDLE_CONFIG } from "../idle/idleConfig";
 import { formatNumber } from "../idle/formatNumber";
+import { offlineRate } from "../idle/idleState";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
+import RelicOffer from "../idle/ui/RelicOffer";
+import RelicsTab from "../idle/ui/RelicsTab";
 import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
@@ -52,12 +56,15 @@ export default function IdleScreen() {
         <View style={styles.body}>
           {tab === "settings" ? (
             <IdleSettingsPanel state={idle.state} onReset={idle.resetSave} />
+          ) : tab === "relics" ? (
+            <RelicsTab idle={idle} />
           ) : (
             <DragonTab idle={idle} mode={mode} onMode={setMode} />
           )}
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} />
         <OfflineReport idle={idle} />
+        <RelicOffer idle={idle} />
       </View>
     </SafeAreaView>
   );
@@ -81,7 +88,7 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
           {formatDuration(r.elapsedMs)}
           {r.capped ? ` (capped at ${IDLE_CONFIG.offline.maxMs / 3_600_000}h)` : ""}
         </Text>
-        <Text style={styles.muted}>Your dragon fights at {Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% speed while you're away.</Text>
+        <Text style={styles.muted}>Your dragon fights at {Math.round(offlineRate(idle.state) * 100)}% speed while you're away.</Text>
         <View style={styles.reportGoldRow}>
           <GameIcon name="defeated" size={20} />
           <Text style={styles.reportLine}>{formatNumber(r.kills)} enemies defeated</Text>

@@ -1,4 +1,4 @@
-// Bottom tab bar. Dragon and Settings work; Companions, Relics and Stats are
+// Bottom tab bar. Dragon, Relics and Settings work; Companions and Stats are
 // locked placeholders until those systems exist. The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
@@ -14,7 +14,7 @@ export type IdleTab = "dragon" | "companions" | "relics" | "stats" | "settings";
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
   { key: "companions", label: "Companions", icon: "companions", locked: true },
-  { key: "relics", label: "Relics", icon: "relics", locked: true },
+  { key: "relics", label: "Relics", icon: "relics", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: true },
   { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];

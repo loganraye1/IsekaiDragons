@@ -2,7 +2,16 @@
 // and returns a new one, so live play, offline catch-up and the balance sim
 // all run through the same rules.
 
-import { IDLE_CONFIG, MAX_TIER, type EggBoostId, type IdleElement, type UpgradeId, type VaultFloor } from "./idleConfig";
+import {
+  IDLE_CONFIG,
+  MAX_TIER,
+  type EggBoostId,
+  type IdleElement,
+  type RelicId,
+  type RelicStat,
+  type UpgradeId,
+  type VaultFloor
+} from "./idleConfig";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -21,6 +30,11 @@ export type IdleState = {
   stage: number; // starts at 1
   killsInStage: number; // 0..killsPerStage-1
   upgrades: Record<UpgradeId, number>;
+  // Relics: owned levels (kept for the whole game), which are equipped, and an
+  // Evolve offer still waiting for the player's pick (null when none).
+  relics: Partial<Record<RelicId, number>>;
+  equippedRelics: RelicId[];
+  relicOffer: RelicId[] | null;
   // Progress on the current enemy, so a save/restore or offline gap resumes mid-fight.
   enemyDamageTaken: number;
   attackTimer: number; // seconds since the last attack landed
@@ -51,6 +65,9 @@ export function createIdleState(now = Date.now()): IdleState {
     stage: 1,
     killsInStage: 0,
     upgrades: { claws: 0, quickening: 0, plunder: 0 },
+    relics: {},
+    equippedRelics: [],
+    relicOffer: null,
     enemyDamageTaken: 0,
     attackTimer: 0,
     lastSeenAt: now
@@ -62,7 +79,7 @@ export function createIdleState(now = Date.now()): IdleState {
 export function damagePerHit(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
   const base = dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
-  return base * eggBoostMultiplier(state, "warmth");
+  return base * eggBoostMultiplier(state, "warmth") * (1 + relicBonus(state, "damage"));
 }
 
 /** 1 + level * effect for an egg boost. */
@@ -72,7 +89,11 @@ export function eggBoostMultiplier(state: IdleState, id: EggBoostId) {
 
 export function attacksPerSecond(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
-  return dragon.baseAttacksPerSecond * (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel);
+  return (
+    dragon.baseAttacksPerSecond *
+    (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
+    (1 + relicBonus(state, "speed"))
+  );
 }
 
 export function soulfireMultiplier(soulfire: number) {
@@ -81,7 +102,8 @@ export function soulfireMultiplier(soulfire: number) {
 
 export function goldMultiplier(state: IdleState) {
   const plunder = 1 + state.upgrades.plunder * IDLE_CONFIG.upgrades.plunder.effectPerLevel;
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire);
+  const relics = (1 + relicBonus(state, "gold")) * (1 + relicBonus(state, "soulfireGold") * state.soulfire);
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics;
 }
 
 // ---------- Enemies ----------
@@ -124,7 +146,9 @@ export function currentEnemyHp(state: IdleState) {
 
 /** Apply n kills at the current stage (n must not cross a stage boundary). */
 function applyKills(state: IdleState, n: number): IdleState {
-  const reward = killReward(state) * n;
+  // The kill that finishes a stage is the stage-end enemy: Granite Heart pays extra for it.
+  const stageEnd = state.killsInStage + n >= IDLE_CONFIG.enemy.killsPerStage;
+  const reward = killReward(state) * (n + (stageEnd ? relicBonus(state, "bossGold") : 0));
   let stage = state.stage;
   let killsInStage = state.killsInStage + n;
   if (killsInStage >= IDLE_CONFIG.enemy.killsPerStage) {
@@ -198,11 +222,16 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
 
 export type OfflineResult = AdvanceResult & { elapsedMs: number; capped: boolean };
 
+/** Fraction of live speed the dragon fights at while away (Tidecaller Pearl raises it). */
+export function offlineRate(state: IdleState) {
+  return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + relicBonus(state, "offline"));
+}
+
 export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResult {
   const rawElapsed = Math.max(0, now - state.lastSeenAt);
   const elapsedMs = Math.min(rawElapsed, IDLE_CONFIG.offline.maxMs);
   // Same rules as live play, over a shortened stretch of time.
-  const result = advance(state, (elapsedMs / 1000) * IDLE_CONFIG.offline.rateMultiplier);
+  const result = advance(state, (elapsedMs / 1000) * offlineRate(state));
   return {
     ...result,
     state: { ...result.state, lastSeenAt: now },
@@ -213,34 +242,39 @@ export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResu
 
 // ---------- Upgrades ----------
 
-export function upgradeCost(id: UpgradeId, level: number) {
+/** Fraction knocked off every upgrade price (Coral Ledger). */
+export function costDiscount(state: IdleState) {
+  return Math.min(0.9, relicBonus(state, "discount"));
+}
+
+export function upgradeCost(id: UpgradeId, level: number, discount = 0) {
   const u = IDLE_CONFIG.upgrades[id];
-  return u.baseCost * Math.pow(u.costGrowth, level);
+  return u.baseCost * Math.pow(u.costGrowth, level) * (1 - discount);
 }
 
 /** Total cost of buying n levels starting at `level` (geometric sum of upgradeCost). */
-export function bulkCost(id: UpgradeId, level: number, n: number) {
+export function bulkCost(id: UpgradeId, level: number, n: number, discount = 0) {
   if (n <= 0) return 0;
   const g = IDLE_CONFIG.upgrades[id].costGrowth;
-  return (upgradeCost(id, level) * (Math.pow(g, n) - 1)) / (g - 1);
+  return (upgradeCost(id, level, discount) * (Math.pow(g, n) - 1)) / (g - 1);
 }
 
 /** Most levels affordable with `gold`, starting at `level`. */
-export function maxAffordable(id: UpgradeId, level: number, gold: number) {
+export function maxAffordable(id: UpgradeId, level: number, gold: number, discount = 0) {
   const g = IDLE_CONFIG.upgrades[id].costGrowth;
-  const first = upgradeCost(id, level);
+  const first = upgradeCost(id, level, discount);
   if (gold + EPSILON < first) return 0;
   let n = Math.floor(Math.log((gold * (g - 1)) / first + 1) / Math.log(g));
   // Correct float drift at the edge.
-  while (bulkCost(id, level, n + 1) <= gold + EPSILON) n += 1;
-  while (n > 0 && bulkCost(id, level, n) > gold + EPSILON) n -= 1;
+  while (bulkCost(id, level, n + 1, discount) <= gold + EPSILON) n += 1;
+  while (n > 0 && bulkCost(id, level, n, discount) > gold + EPSILON) n -= 1;
   return n;
 }
 
 /** Buy n levels at once. Buys nothing if the whole batch isn't affordable. */
 export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
   if (n <= 0) return state;
-  const cost = bulkCost(id, state.upgrades[id], n);
+  const cost = bulkCost(id, state.upgrades[id], n, costDiscount(state));
   if (state.gold + EPSILON < cost) return state;
   return {
     ...state,
@@ -260,18 +294,86 @@ export function canEvolve(state: IdleState) {
   return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveThreshold(state.tier);
 }
 
-export function evolve(state: IdleState): IdleState {
+/** `rng` returns [0, 1); pass a seeded one for repeatable relic offers (the sim does). */
+export function evolve(state: IdleState, rng: () => number = Math.random): IdleState {
   if (!canEvolve(state)) return state;
   const fresh = createIdleState(state.lastSeenAt);
+  const offer = rollRelicOffer(state, state.tier, rng);
   return {
     ...fresh,
     // The egg is hatched once per game: element and egg boosts carry through every Evolve.
     phase: "fight",
     element: state.element,
     eggBoosts: state.eggBoosts,
+    // Relics are kept for the whole game too.
+    relics: state.relics,
+    equippedRelics: state.equippedRelics,
+    relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
     tier: state.tier + 1
   };
+}
+
+// ---------- Relics ----------
+
+export function relicLevel(state: IdleState, id: RelicId) {
+  return state.relics[id] ?? 0;
+}
+
+/** Sum of one stat's bonus over the equipped relics (0 when none). */
+export function relicBonus(state: IdleState, stat: RelicStat) {
+  let total = 0;
+  for (const id of state.equippedRelics) {
+    const r = IDLE_CONFIG.relics.list[id];
+    if (r && r.stat === stat) total += relicLevel(state, id) * r.effectPerLevel;
+  }
+  return total;
+}
+
+/** Floor index (0 = Light) whose runs add this relic to the Evolve pool. */
+export function relicFloorIndex(id: RelicId) {
+  return IDLE_CONFIG.floors.indexOf(IDLE_CONFIG.relics.list[id].floor);
+}
+
+/** Relics an Evolve from `tier` can offer: reached floors only, and not already at max level. */
+export function relicPool(state: IdleState, tier: number) {
+  return IDLE_CONFIG.relics.order.filter(
+    (id) => relicFloorIndex(id) <= tier && relicLevel(state, id) < IDLE_CONFIG.relics.maxLevel
+  );
+}
+
+export function rollRelicOffer(state: IdleState, tier: number, rng: () => number = Math.random): RelicId[] {
+  const pool = [...relicPool(state, tier)];
+  // Fisher-Yates, then take the first few.
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, IDLE_CONFIG.relics.offerSize);
+}
+
+/** Keep one relic from the pending offer: new relics start at level 1, owned ones level up. */
+export function chooseRelic(state: IdleState, id: RelicId): IdleState {
+  if (!state.relicOffer?.includes(id)) return state;
+  const level = Math.min(IDLE_CONFIG.relics.maxLevel, relicLevel(state, id) + 1);
+  const autoEquip = !state.equippedRelics.includes(id) && state.equippedRelics.length < IDLE_CONFIG.relics.slots;
+  return {
+    ...state,
+    relics: { ...state.relics, [id]: level },
+    equippedRelics: autoEquip ? [...state.equippedRelics, id] : state.equippedRelics,
+    relicOffer: null
+  };
+}
+
+export function equipRelic(state: IdleState, id: RelicId): IdleState {
+  if (relicLevel(state, id) <= 0) return state;
+  if (state.equippedRelics.includes(id) || state.equippedRelics.length >= IDLE_CONFIG.relics.slots) return state;
+  return { ...state, equippedRelics: [...state.equippedRelics, id] };
+}
+
+export function unequipRelic(state: IdleState, id: RelicId): IdleState {
+  if (!state.equippedRelics.includes(id)) return state;
+  return { ...state, equippedRelics: state.equippedRelics.filter((r) => r !== id) };
 }
 
 // ---------- Labels ----------

@@ -4,6 +4,8 @@
 //   node scripts/sim-idle-balance.js            (all tiers)
 //   node scripts/sim-idle-balance.js --tiers 1  (first Evolve only)
 //   node scripts/sim-idle-balance.js --egg max  (egg boosts at max level; default 0)
+//   node scripts/sim-idle-balance.js --relics   (pick the best relic on each Evolve;
+//                                                averages minutes over 40 seeded runs)
 //
 // Loads the TypeScript sources by transpiling them in memory, so the sim can
 // never drift from the game's math.
@@ -36,6 +38,18 @@ const tiersToRun = tiersArg > 0 ? Number(process.argv[tiersArg + 1]) : MAX_TIER;
 const STEP = 0.1; // seconds
 const eggArg = process.argv.indexOf("--egg");
 const eggLevel = eggArg > 0 ? process.argv[eggArg + 1] : "0";
+const useRelics = process.argv.includes("--relics");
+const SEEDS = useRelics ? 40 : 1;
+
+// Small seeded RNG (mulberry32) so relic offers repeat run to run.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 // Gold per second at the current stage if a fresh enemy were fought.
 function goldRate(state) {
@@ -47,10 +61,35 @@ function bestBuy(state) {
   const base = goldRate(state);
   let best = null;
   for (const id of IDLE_CONFIG.upgradeOrder) {
-    const cost = S.upgradeCost(id, state.upgrades[id]);
+    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
     const next = { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } };
     const value = (goldRate(next) - base) / cost;
     if (!best || value > best.value) best = { id, cost, value };
+  }
+  return best;
+}
+
+// Live-pace value of a state: gold/sec, with a discount counted as gold saved.
+function paceValue(state) {
+  return goldRate(state) / (1 - S.costDiscount(state));
+}
+
+// Keep the offered relic that speeds live play most (offline-only relics score lowest).
+// With all slots full, a new relic replaces the weakest equipped one if that helps.
+// Judged on `midRun` (the finished run's stage and upgrades): right after an Evolve,
+// stage-1 enemies die in so few hits that extra damage looks worthless.
+function pickRelic(state, midRun) {
+  const value = (s) => paceValue({ ...midRun, relics: s.relics, equippedRelics: s.equippedRelics });
+  let best = null;
+  for (const id of state.relicOffer) {
+    let next = S.chooseRelic(state, id);
+    if (!next.equippedRelics.includes(id)) {
+      for (const out of next.equippedRelics) {
+        const swapped = S.equipRelic(S.unequipRelic(next, out), id);
+        if (value(swapped) > value(next)) next = swapped;
+      }
+    }
+    if (!best || value(next) > value(best)) best = next;
   }
   return best;
 }
@@ -60,16 +99,18 @@ const boostLevels = {};
 for (const id of IDLE_CONFIG.egg.boostOrder) {
   boostLevels[id] = eggLevel === "max" ? IDLE_CONFIG.egg.boosts[id].maxLevel : Number(eggLevel);
 }
-let state = S.hatch({
+const hatched = S.hatch({
   ...S.createIdleState(0),
   element: "fire",
   essenceEarned: IDLE_CONFIG.egg.hatchEssence,
   eggBoosts: boostLevels
 });
-if (state.phase !== "fight") throw new Error("sim could not hatch the egg");
-console.log(`egg boosts: ${JSON.stringify(boostLevels)}`);
-let total = 0;
-console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder");
+if (hatched.phase !== "fight") throw new Error("sim could not hatch the egg");
+console.log(`egg boosts: ${JSON.stringify(boostLevels)}${useRelics ? `, relics: best pick, average of ${SEEDS} runs` : ""}`);
+const rows = [];
+for (let seed = 1; seed <= SEEDS; seed += 1) {
+const rng = seeded(seed);
+let state = hatched;
 for (let t = 0; t < tiersToRun; t += 1) {
   let runTime = 0;
   while (!S.canEvolve(state)) {
@@ -84,10 +125,25 @@ for (let t = 0; t < tiersToRun; t += 1) {
       process.exit(1);
     }
   }
-  total += runTime;
-  const u = state.upgrades;
-  console.log(
-    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${(runTime / 60).toFixed(1).padStart(6)}  ${(total / 60).toFixed(1).padStart(6)}  ${String(state.stage).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}`
-  );
-  state = S.evolve(state);
+  const row = (rows[t] ??= { minutes: 0, stage: 0, relics: {} });
+  row.minutes += runTime / 60 / SEEDS;
+  row.stage += state.stage / SEEDS;
+  row.upgrades = state.upgrades;
+  for (const id of state.equippedRelics) row.relics[id] = (row.relics[id] ?? 0) + 1;
+  const midRun = state;
+  state = S.evolve(state, rng);
+  if (useRelics && state.relicOffer) state = pickRelic(state, midRun);
+  else state = { ...state, relicOffer: null };
 }
+}
+
+let total = 0;
+console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder" + (useRelics ? "  relics equipped (share of runs)" : ""));
+rows.forEach((row, t) => {
+  total += row.minutes;
+  const u = row.upgrades;
+  const relics = Object.entries(row.relics).map(([id, n]) => `${id} ${Math.round((n / SEEDS) * 100)}%`).join(", ");
+  console.log(
+    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}${useRelics ? "  " + relics : ""}`
+  );
+});
