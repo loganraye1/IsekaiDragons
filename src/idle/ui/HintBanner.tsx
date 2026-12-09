@@ -1,0 +1,163 @@
+// First-time tip banner, laid over the top of the battle scene. Play keeps
+// running underneath. Tapping the card opens the tab it's about (if any) and
+// dismisses it; the x only dismisses. Which tip is due comes from idleHints.
+
+import React, { useEffect, useRef } from "react";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import DragonImage from "../../components/DragonImage";
+import { uiTheme } from "../../constants/theme";
+import { IDLE_CONFIG } from "../idleConfig";
+import type { HintId, HintTab } from "../idleHints";
+import { clutchMates, companionBonded, rebirthMinStage, type IdleState } from "../idleState";
+import { IDLE_DRAGON_LOOK } from "../idleVisuals";
+import { perkText } from "./CompanionList";
+import GameIcon, { type IconName } from "./GameIcon";
+
+type HintText = { title: string; body: string; icon: IconName | { hatchling: ReturnType<typeof clutchMates>[number] } };
+
+function hintText(id: HintId, state: IdleState): HintText {
+  const mates = clutchMates(state.element);
+  const { roster, bondLevel } = IDLE_CONFIG.companions;
+  switch (id) {
+    case "firstFight":
+      return {
+        title: "Your dragon fights on its own",
+        body: "Every kill pays gold. Spend it on upgrades below to hit harder and faster. Each stage ends with a tougher foe.",
+        icon: "claws"
+      };
+    case "companion0":
+    case "companion1":
+    case "companion2":
+    case "companion3": {
+      const slot = Number(id.slice(-1));
+      const el = mates[slot];
+      const info = roster[el];
+      return slot === 0
+        ? {
+            title: `${info.name} has joined you!`,
+            body: `Your clutch-mates add their damage to every attack. Level them in the Companions tab; at Lv ${bondLevel} they bond and grant a perk.`,
+            icon: { hatchling: el }
+          }
+        : {
+            title: `${info.name} has joined you!`,
+            body: `Another clutch-mate to level up. Bond at Lv ${bondLevel}: ${perkText(info.stat, info.amount)}.`,
+            icon: { hatchling: el }
+          };
+    }
+    case "evolveReady":
+      return {
+        title: "Evolve is ready",
+        body: "Evolving starts a new run as a bigger dragon, with soulfire for more gold and a relic to choose. Tap Evolve at the top of the list.",
+        icon: "evolve"
+      };
+    case "firstRelic":
+      return {
+        title: "Relics last forever",
+        body: "Equip up to 3 in the Relics tab and swap them any time. Finding one again levels it up.",
+        icon: "relics"
+      };
+    case "firstBond": {
+      const el = mates.find((e) => companionBonded(state, e)) ?? mates[0];
+      const info = roster[el];
+      return {
+        title: `${info.name} has bonded!`,
+        body: `${perkText(info.stat, info.amount)} for the rest of this run. Every companion has its own bond perk.`,
+        icon: { hatchling: el }
+      };
+    }
+    case "ancient":
+      return {
+        title: "Ancient: your final form",
+        body: `No more Evolves. Push as deep as you can: at stage ${rebirthMinStage(state.depth)} you can Rebirth.`,
+        icon: "evolve"
+      };
+    case "rebirthReady":
+      return {
+        title: "Rebirth is ready",
+        body: "Start over as a Hatchling, deeper in the Vault, keeping your egg and relics. Starscale makes every later life stronger; pushing further first earns more.",
+        icon: "starscale"
+      };
+  }
+}
+
+export default function HintBanner({
+  hint,
+  state,
+  onGo,
+  onClose
+}: {
+  hint: { id: HintId; tab: HintTab };
+  state: IdleState;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    enter.setValue(0);
+    Animated.timing(enter, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+  }, [hint.id, enter]);
+
+  const text = hintText(hint.id, state);
+  return (
+    <Animated.View
+      style={[
+        styles.wrap,
+        { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }] }
+      ]}
+    >
+      <Pressable onPress={onGo} style={styles.card} accessibilityRole="button" accessibilityLabel={`${text.title}. ${text.body}`}>
+        <View style={styles.icon}>
+          {typeof text.icon === "string" ? (
+            <GameIcon name={text.icon} size={30} />
+          ) : (
+            <DragonImage element={text.icon.hatchling} stage="hatchling" dragonClass={IDLE_DRAGON_LOOK.dragonClass} path={IDLE_DRAGON_LOOK.path} size={40} />
+          )}
+        </View>
+        <View style={styles.body}>
+          <Text style={styles.title}>{text.title}</Text>
+          <Text style={styles.text}>{text.body}</Text>
+          <Text style={styles.action}>{hint.tab && hint.tab !== "dragon" ? "Tap to open →" : "Tap to dismiss"}</Text>
+        </View>
+        <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Dismiss tip">
+          <Text style={styles.closeText}>×</Text>
+        </Pressable>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const c = uiTheme.colors;
+const styles = StyleSheet.create({
+  wrap: { position: "absolute", top: 70, left: 10, right: 10, zIndex: 30 },
+  card: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 12,
+    paddingRight: 30,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: c.gold,
+    backgroundColor: "rgba(16,12,28,0.94)",
+    shadowColor: "#000",
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8
+  },
+  icon: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  body: { flex: 1, gap: 3 },
+  title: { color: c.gold, fontSize: 15, fontWeight: "900" },
+  text: { color: c.text, fontSize: 12, lineHeight: 17 },
+  action: { color: c.faint, fontSize: 11, fontWeight: "700", marginTop: 2 },
+  close: { position: "absolute", top: 4, right: 8, padding: 4 },
+  closeText: { color: c.muted, fontSize: 20, fontWeight: "700", lineHeight: 22 }
+});

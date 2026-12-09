@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
+import { markReachedHints } from "./idleHints";
 import { createIdleState, createStats, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
@@ -80,7 +81,7 @@ export async function loadIdleState(): Promise<IdleState | null> {
     if (!parsed) return null;
     // Fill any fields added after the save was written.
     const fresh = createIdleState(parsed.lastSeenAt ?? Date.now());
-    return {
+    const loaded = {
       ...fresh,
       ...parsed,
       version: 2,
@@ -88,8 +89,11 @@ export async function loadIdleState(): Promise<IdleState | null> {
       eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts },
       companions: cleanCompanions(parsed),
       ...cleanRelics(parsed),
+      seenHints: Array.isArray(parsed.seenHints) ? parsed.seenHints.filter((h) => typeof h === "string") : [],
       stats: loadStats(parsed, Date.now())
     } as IdleState;
+    // Saves from before tips existed skip the tips for what they've already reached.
+    return Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
   } catch {
     return null;
   }

@@ -77,6 +77,8 @@ export type IdleState = {
   upgrades: Record<UpgradeId, number>;
   // Companion levels this run, by element (reset on Evolve).
   companions: Partial<Record<IdleElement, number>>;
+  // First-time tips already shown (HintId values from idleHints; kept through every reset).
+  seenHints: string[];
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -116,6 +118,7 @@ export function createIdleState(now = Date.now()): IdleState {
     killsInStage: 0,
     upgrades: { claws: 0, quickening: 0, plunder: 0 },
     companions: {},
+    seenHints: [],
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -496,8 +499,9 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     phase: "fight",
     element: state.element,
     eggBoosts: state.eggBoosts,
-    // Relics are kept for the whole game too.
+    // Relics and seen tips are kept for the whole game too.
     relics: state.relics,
+    seenHints: state.seenHints,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -547,6 +551,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     element: state.element,
     eggBoosts: state.eggBoosts,
     relics: state.relics,
+    seenHints: state.seenHints,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

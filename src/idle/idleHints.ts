@@ -1,0 +1,56 @@
+// First-time tips: one short banner the first time each system opens up.
+// Pure rules only (which tips are due); the words live in ui/HintBanner.
+// Each `when` is "this has happened at some point", so a tip that is
+// dismissed, or skipped by an old save, never comes back on its own.
+
+import { MAX_TIER } from "./idleConfig";
+import { canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, type IdleState } from "./idleState";
+
+export type HintId =
+  | "firstFight"
+  | "companion0"
+  | "companion1"
+  | "companion2"
+  | "companion3"
+  | "evolveReady"
+  | "firstRelic"
+  | "firstBond"
+  | "ancient"
+  | "rebirthReady";
+
+// Tab the banner points at (and dots until visited); null = nowhere to go.
+export type HintTab = "dragon" | "companions" | "relics" | null;
+
+const companionJoined = (slot: number) => (s: IdleState) => companionUnlocked(s, clutchMates(s.element)[slot]);
+
+// List order = priority when several are due at once.
+export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => boolean }> = [
+  { id: "firstFight", tab: null, when: (s) => s.phase === "fight" },
+  { id: "companion0", tab: "companions", when: companionJoined(0) },
+  { id: "companion1", tab: "companions", when: companionJoined(1) },
+  { id: "companion2", tab: "companions", when: companionJoined(2) },
+  { id: "companion3", tab: "companions", when: companionJoined(3) },
+  { id: "evolveReady", tab: "dragon", when: (s) => canEvolve(s) || s.stats.evolves > 0 },
+  { id: "firstRelic", tab: "relics", when: (s) => s.stats.relicsFound > 0 },
+  { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },
+  { id: "ancient", tab: "dragon", when: (s) => s.tier >= MAX_TIER || s.depth > 0 },
+  { id: "rebirthReady", tab: "dragon", when: (s) => canRebirth(s) || s.stats.rebirths > 0 }
+];
+
+/** The tip to show now: the first one that is due and not yet seen. */
+export function dueHint(state: IdleState) {
+  if (state.phase !== "fight") return null;
+  return HINTS.find((h) => !(state.seenHints ?? []).includes(h.id) && h.when(state)) ?? null;
+}
+
+/** Marks every tip whose moment has already passed as seen (old saves, dev saves). */
+export function markReachedHints(state: IdleState): IdleState {
+  const reached = HINTS.filter((h) => h.when(state)).map((h) => h.id);
+  return { ...state, seenHints: [...new Set([...(state.seenHints ?? []), ...reached])] };
+}
+
+export function dismissHint(state: IdleState, id: HintId): IdleState {
+  const seen = state.seenHints ?? []; // ?? : in-memory state from before a dev hot reload
+  if (seen.includes(id)) return state;
+  return { ...state, seenHints: [...seen, id] };
+}

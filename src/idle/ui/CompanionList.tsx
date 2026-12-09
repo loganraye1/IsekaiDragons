@@ -29,7 +29,7 @@ import { FLOOR_COLOR } from "./relicUi";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-function perkText(stat: RelicStat, amount: number) {
+export function perkText(stat: RelicStat, amount: number) {
   switch (stat) {
     case "damage":
       return `+${pct(amount)} damage`;

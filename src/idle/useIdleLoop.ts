@@ -30,6 +30,7 @@ import {
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
 import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
+import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
 export type KillBatch = { id: number; kills: number; gold: number };
@@ -261,6 +262,17 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  const dismissHint = useCallback((id: HintId) => {
+    const current = stateRef.current;
+    const next = markHintSeen(current, id);
+    if (next !== current) commit(next);
+  }, [commit]);
+
+  // Settings: forget which tips were shown, so each replays the next time it's due.
+  const replayHints = useCallback(() => {
+    commit({ ...stateRef.current, seenHints: [] });
+  }, [commit]);
+
   const resetSave = useCallback(() => {
     void clearIdleState();
     pendingSecondsRef.current = 0;
@@ -288,6 +300,8 @@ export function useIdleLoop() {
     pickRelic,
     toggleRelic,
     loadDevSave,
+    dismissHint,
+    replayHints,
     resetSave
   };
 }

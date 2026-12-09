@@ -19,7 +19,18 @@ const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: 
   { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];
 
-export default function IdleTabBar({ tab, onTab, state }: { tab: IdleTab; onTab: (tab: IdleTab) => void; state: IdleState }) {
+export default function IdleTabBar({
+  tab,
+  onTab,
+  state,
+  dots = []
+}: {
+  tab: IdleTab;
+  onTab: (tab: IdleTab) => void;
+  state: IdleState;
+  // Tabs with something new a tip pointed at, not visited yet.
+  dots?: IdleTab[];
+}) {
   return (
     <View style={styles.bar}>
       {TABS.map((tabDef) => {
@@ -47,6 +58,7 @@ export default function IdleTabBar({ tab, onTab, state }: { tab: IdleTab; onTab:
               ) : t.icon ? (
                 <GameIcon name={t.icon} size={26} />
               ) : null}
+              {dots.includes(t.key) && !t.locked && !active ? <View style={styles.dot} /> : null}
               {t.locked ? (
                 <View style={styles.lock}>
                   <GameIcon name="lock" size={13} />
@@ -80,6 +92,17 @@ const styles = StyleSheet.create({
   iconBox: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
 
   lock: { position: "absolute", right: -5, bottom: -3 },
+  dot: {
+    position: "absolute",
+    right: -4,
+    top: -2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#ff6b5a",
+    borderWidth: 2,
+    borderColor: c.panelStrong
+  },
   label: { color: c.muted, fontSize: 10, fontWeight: "700" },
   labelActive: { color: c.gold }
 });

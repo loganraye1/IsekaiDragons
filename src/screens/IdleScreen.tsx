@@ -13,6 +13,8 @@ import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import { formatNumber } from "../idle/formatNumber";
 import { offlineCapMs, offlineRate } from "../idle/idleState";
+import { dueHint } from "../idle/idleHints";
+import HintBanner from "../idle/ui/HintBanner";
 import { initFeedback } from "../idle/feedback";
 import { useIdlePrefs } from "../idle/idlePrefs";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
@@ -32,7 +34,20 @@ export default function IdleScreen() {
   const idle = useIdleLoop();
   const { prefs, update: updatePrefs } = useIdlePrefs();
   useEffect(() => initFeedback(), []);
-  const [tab, setTab] = useState<IdleTab>("dragon");
+  const [tab, setTabState] = useState<IdleTab>("dragon");
+  // Tabs a tip pointed at that haven't been visited since (dot on the tab bar).
+  const [dots, setDots] = useState<IdleTab[]>([]);
+  const setTab = (t: IdleTab) => {
+    setTabState(t);
+    setDots((d) => d.filter((x) => x !== t));
+  };
+  // One tip at a time, and never on top of the away report or a relic choice.
+  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueHint(idle.state) : null;
+  useEffect(() => {
+    const t = hint?.tab;
+    if (t && t !== tab) setDots((d) => (d.includes(t) ? d : [...d, t]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hint?.id]);
   const [mode, setMode] = useState<BuyMode>(1);
   const { width, height } = useWindowDimensions();
 
@@ -64,6 +79,7 @@ export default function IdleScreen() {
               prefs={prefs}
               onPrefs={updatePrefs}
               onReset={idle.resetSave}
+              onReplayTips={idle.replayHints}
               onLoadDevSave={idle.loadDevSave}
             />
           ) : tab === "relics" ? (
@@ -74,7 +90,18 @@ export default function IdleScreen() {
             <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
           )}
         </View>
-        <IdleTabBar tab={tab} onTab={setTab} state={idle.state} />
+        <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />
+        {hint ? (
+          <HintBanner
+            hint={hint}
+            state={idle.state}
+            onGo={() => {
+              if (hint.tab) setTab(hint.tab);
+              idle.dismissHint(hint.id);
+            }}
+            onClose={() => idle.dismissHint(hint.id)}
+          />
+        ) : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
       </View>

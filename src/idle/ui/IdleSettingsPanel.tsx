@@ -33,15 +33,18 @@ export default function IdleSettingsPanel({
   prefs,
   onPrefs,
   onReset,
+  onReplayTips,
   onLoadDevSave
 }: {
   state: IdleState;
   prefs: IdlePrefs;
   onPrefs: (patch: Partial<IdlePrefs>) => void;
   onReset: () => void;
+  onReplayTips: () => void;
   onLoadDevSave: (id: DevSaveId) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [tipsReplayed, setTipsReplayed] = useState(false);
   const [devConfirm, setDevConfirm] = useState<DevSaveId | null>(null);
   const egg = state.element ? dragonForms.find((f) => f.stage === "egg" && f.element === state.element) : undefined;
 
@@ -54,6 +57,20 @@ export default function IdleSettingsPanel({
         <Toggle label="Sound effects" value={prefs.sound} onChange={(sound) => onPrefs({ sound })} />
         {Platform.OS !== "web" ? <Toggle label="Haptics" value={prefs.haptics} onChange={(haptics) => onPrefs({ haptics })} /> : null}
         <Text style={styles.hint}>Sounds follow your phone's silent switch.</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Tips</Text>
+        <Text style={styles.muted}>Short tips appear the first time something new opens up.</Text>
+        <Pressable
+          onPress={() => {
+            onReplayTips();
+            setTipsReplayed(true);
+          }}
+          style={styles.tipsButton}
+        >
+          <Text style={styles.tipsText}>{tipsReplayed ? "Tips will show again" : "Show tips again"}</Text>
+        </Pressable>
       </View>
 
       <View style={styles.card}>
@@ -178,6 +195,8 @@ const styles = StyleSheet.create({
   resetButton: { borderWidth: 1, borderColor: c.danger, borderRadius: uiTheme.radius.sm, paddingVertical: 10, alignItems: "center" },
   resetButtonConfirm: { backgroundColor: c.danger },
   resetText: { color: c.text, fontWeight: "800" },
+  tipsButton: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: uiTheme.radius.sm, paddingVertical: 10, alignItems: "center", marginTop: 8 },
+  tipsText: { color: c.text, fontWeight: "800" },
   cancel: { alignItems: "center", paddingVertical: 4 },
   toggleRow: { alignItems: "center" },
   toggleLabel: { color: c.text, fontSize: 15, fontWeight: "700" },
