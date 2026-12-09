@@ -10,12 +10,14 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
-type SfxName = "kill" | "stageClear" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect";
+type SfxName = "kill" | "stageClear" | "stageClear2" | "stageClear3" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect";
 type HapticKind = "light" | "select" | "medium" | "success" | "rebirth";
 
 const SOURCES: Record<SfxName, number> = {
   kill: require("../../assets/sfx/kill.wav"),
   stageClear: require("../../assets/sfx/stageClear.wav"),
+  stageClear2: require("../../assets/sfx/stageClear2.wav"),
+  stageClear3: require("../../assets/sfx/stageClear3.wav"),
   buy: require("../../assets/sfx/buy.wav"),
   evolve: require("../../assets/sfx/evolve.wav"),
   rebirth: require("../../assets/sfx/rebirth.wav"),
@@ -27,9 +29,10 @@ const SOURCES: Record<SfxName, number> = {
 
 // volume: 0..1 on top of the file's own level. minGapMs: a cue fired again
 // sooner than this is dropped (keeps fast kills and rapid taps from piling up).
+// sfx may list variants: they play in rotation so frequent cues don't repeat exactly.
 const CUES = {
   kill: { sfx: "kill", volume: 0.35, minGapMs: 140 },
-  stageClear: { sfx: "stageClear", volume: 0.55, minGapMs: 250 },
+  stageClear: { sfx: ["stageClear", "stageClear2", "stageClear3"], volume: 0.35, minGapMs: 250 },
   buy: { sfx: "buy", volume: 0.6, haptic: "select", minGapMs: 60 },
   evolve: { sfx: "evolve", volume: 0.85, haptic: "success", minGapMs: 0 },
   rebirth: { sfx: "rebirth", volume: 0.9, haptic: "rebirth", minGapMs: 0 },
@@ -40,7 +43,9 @@ const CUES = {
   eggBoost: { sfx: "buy", volume: 0.6, haptic: "select", minGapMs: 60 },
   hatch: { sfx: "hatch", volume: 0.9, haptic: "success", minGapMs: 0 },
   collect: { sfx: "collect", volume: 0.7, haptic: "light", minGapMs: 0 }
-} satisfies Record<string, { sfx?: SfxName; volume?: number; haptic?: HapticKind; minGapMs: number }>;
+} satisfies Record<string, CueDef>;
+
+type CueDef = { sfx?: SfxName | SfxName[]; volume?: number; haptic?: HapticKind; minGapMs: number };
 
 export type CueName = keyof typeof CUES;
 
@@ -49,6 +54,7 @@ let hapticsOn = true;
 let started = false;
 const players: Partial<Record<SfxName, AudioPlayer>> = {};
 const lastFired: Partial<Record<CueName, number>> = {};
+const variantIndex: Partial<Record<CueName, number>> = {};
 
 /** Load every sound once. Safe to call repeatedly. */
 export function initFeedback() {
@@ -72,11 +78,19 @@ export function setFeedbackPrefs(prefs: { sound: boolean; haptics: boolean }) {
 }
 
 export function cue(name: CueName) {
-  const c: { sfx?: SfxName; volume?: number; haptic?: HapticKind; minGapMs: number } = CUES[name];
+  const c: CueDef = CUES[name];
   const now = Date.now();
   if (now - (lastFired[name] ?? 0) < c.minGapMs) return;
   lastFired[name] = now;
-  if (c.sfx && soundOn) playSfx(c.sfx, c.volume ?? 1);
+  if (c.sfx && soundOn) {
+    let sfx: SfxName;
+    if (Array.isArray(c.sfx)) {
+      const i = variantIndex[name] ?? 0;
+      variantIndex[name] = (i + 1) % c.sfx.length;
+      sfx = c.sfx[i];
+    } else sfx = c.sfx;
+    playSfx(sfx, c.volume ?? 1);
+  }
   if (c.haptic && hapticsOn) playHaptic(c.haptic);
 }
 

@@ -96,7 +96,24 @@ function finish(out, peak) {
 }
 
 const note = (semitonesFromA4) => 440 * Math.pow(2, semitonesFromA4 / 12);
+const D5 = note(5), A5 = note(12), B5 = note(14), D6 = note(17);
 const C5 = note(3), E5 = note(7), G5 = note(10), C6 = note(15), E6 = note(19), G6 = note(22), B6 = note(26), A2 = note(-24), E3 = note(-17), A3 = note(-12);
+
+/** Soft, rounded mallet tone (marimba-like): warm fundamental, a faint knock on top, short decay. */
+function mallet(out, { start = 0, f, amp = 0.5, decay = 0.16 }) {
+  tone(out, { start, f0: f, amp, attack: 0.004, decay, length: decay * 5 });
+  tone(out, { start, f0: f * 4, amp: amp * 0.08, attack: 0.002, decay: 0.03, length: 0.15 });
+}
+
+// Stage-end chime: two gentle mallet notes. It plays every 10-15 s, so it stays
+// low, short and soft, and three note pairs rotate so it doesn't repeat exactly.
+function stageChime(first, second) {
+  const o = buf(0.55);
+  mallet(o, { f: first, amp: 0.5, decay: 0.13 });
+  mallet(o, { start: 0.07, f: second, amp: 0.42, decay: 0.17 });
+  soften(o, 0.45);
+  return finish(o, 0.5);
+}
 
 // ---------- recipes ----------
 
@@ -110,14 +127,10 @@ const SOUNDS = {
     return finish(o, 0.55);
   },
 
-  // Stage-end enemy falls: a two-note coin chime.
-  stageClear() {
-    const o = buf(0.7);
-    bell(o, { f: E6, amp: 0.5, decay: 0.35, bright: 0.6 });
-    bell(o, { start: 0.075, f: B6, amp: 0.55, decay: 0.45, bright: 0.6 });
-    soften(o, 0.55);
-    return finish(o, 0.6);
-  },
+  // Stage-end enemy falls (rotating variants; see stageChime).
+  stageClear: () => stageChime(D5, A5),
+  stageClear2: () => stageChime(E5, B5),
+  stageClear3: () => stageChime(G5, D6),
 
   // Upgrade bought: a short wooden pluck with a hint of coin.
   buy() {
