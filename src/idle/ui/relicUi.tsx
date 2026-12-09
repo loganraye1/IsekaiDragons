@@ -14,7 +14,9 @@ const RELIC_ICON: Record<RelicId, IconName> = {
   graniteHeart: "skull",
   emberCrown: "soulfire",
   umbralEye: "eye",
-  voidHourglass: "hourglass"
+  voidHourglass: "hourglass",
+  roaringHorn: "evolve",
+  stormSigil: "quickening"
 };
 
 export const FLOOR_COLOR: Record<VaultFloor, string> = {
@@ -58,6 +60,10 @@ export function relicEffectText(id: RelicId, level: number) {
       return `+${pct(amount)} gold per depth`;
     case "offlineCap":
       return `Offline cap ${IDLE_CONFIG.offline.maxMs / 3_600_000}h → ${IDLE_CONFIG.offline.maxMs / 3_600_000 + amount}h`;
+    case "abilityDuration":
+      return `Abilities last +${pct(amount)} longer`;
+    case "abilityCooldown":
+      return `Abilities recharge ${pct(Math.min(1 - IDLE_CONFIG.abilities.minCooldownShare, amount))} faster`;
   }
 }
 

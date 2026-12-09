@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { IDLE_CONFIG, type EggBoostId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
+import { IDLE_CONFIG, type AbilityId, type EggBoostId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
 import {
   advance,
   buyEggBoost,
@@ -21,6 +21,7 @@ import {
   rebirth,
   hatch,
   attacksPerSecond,
+  triggerAbility,
   maxAffordable,
   offlineEarnings,
   tapEgg,
@@ -205,6 +206,17 @@ export function useIdleLoop() {
     cue("buy");
   }, [commit]);
 
+  const activateAbility = useCallback((id: AbilityId) => {
+    // Settle time held for the visual batch first, so the ability starts now.
+    const current = advance(stateRef.current, pendingSecondsRef.current).state;
+    pendingSecondsRef.current = 0;
+    const next = triggerAbility(current, id);
+    if (next === current) return;
+    commit(next);
+    persistNow();
+    cue("relic");
+  }, [commit, persistNow]);
+
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
@@ -316,6 +328,7 @@ export function useIdleLoop() {
     lastAchievements,
     buy,
     buyCompanion: buyCompanionLevels,
+    triggerAbility: activateAbility,
     pickEgg,
     tapEgg: tap,
     buyEggBoost: buyBoost,

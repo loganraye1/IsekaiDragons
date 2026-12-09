@@ -6,7 +6,7 @@ import { MAX_TIER } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
 import { defaultPath } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { createIdleState, type IdleState } from "./idleState";
+import { createIdleState, unlockAbilities, type IdleState } from "./idleState";
 
 export type DevSaveId = "ancientReady" | "ancientNear";
 
@@ -26,6 +26,7 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     eggBoosts: current.eggBoosts,
     tier: MAX_TIER,
     evolvePath: defaultPath(current.element ?? "fire", MAX_TIER),
+    abilities: unlockAbilities(current.abilities, MAX_TIER),
     soulfire: 4,
     stage: id === "ancientReady" ? 70 : 66,
     upgrades: { claws: 15, tail: 12, breath: 6, quickening: 36, plunder: 29 },

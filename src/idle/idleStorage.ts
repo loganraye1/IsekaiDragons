@@ -3,7 +3,7 @@ import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { createIdleState, createStats, type IdleState, type IdleStats } from "./idleState";
+import { createIdleState, createStats, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -108,6 +108,9 @@ export function parseSave(raw: unknown): IdleState | null {
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements.filter((a) => typeof a === "string") : [],
       stats: loadStats(parsed, Date.now())
     } as IdleState;
+    // Abilities: keep valid timers; unlock whatever the save's progress has
+    // reached (a save past its first life has been to Ancient).
+    loaded.abilities = unlockAbilities(cleanAbilities(parsed.abilities), loaded.depth > 0 ? MAX_TIER : loaded.tier);
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.
     const W = IDLE_CONFIG.combat.waveSize;
@@ -136,6 +139,16 @@ export function parseSave(raw: unknown): IdleState | null {
   } catch {
     return null;
   }
+}
+
+function cleanAbilities(raw: unknown): IdleState["abilities"] {
+  if (!raw || typeof raw !== "object") return {};
+  const out: IdleState["abilities"] = {};
+  for (const id of IDLE_CONFIG.abilities.order) {
+    const a = (raw as Record<string, Partial<AbilityTimer> | undefined>)[id];
+    if (a && Number.isFinite(a.activeUntil) && Number.isFinite(a.readyAt)) out[id] = { activeUntil: a.activeUntil as number, readyAt: a.readyAt as number };
+  }
+  return out;
 }
 
 function cleanPath(raw: unknown, s: IdleState): number[] {

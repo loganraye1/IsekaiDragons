@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
+import AbilityBar from "../idle/ui/AbilityBar";
 import { formatNumber } from "../idle/formatNumber";
 import { offlineCapMs, offlineRate } from "../idle/idleState";
 import { dueHint } from "../idle/idleHints";
@@ -81,6 +82,8 @@ export default function IdleScreen() {
       <StatusBar style="light" />
       <View style={[styles.column, { width: stageWidth }]}>
         <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
+        {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). */}
+        <AbilityBar idle={idle} top={58} />
         <View style={styles.body}>
           {tab === "settings" ? (
             <IdleSettingsPanel

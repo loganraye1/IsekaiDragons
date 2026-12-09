@@ -17,8 +17,10 @@ import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type VaultFloor } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 import {
+  abilityActive,
   attacksPerSecond,
   breathDamage,
+  clawDamage,
   clutchMates,
   companionGrowth,
   companionLevel,
@@ -35,6 +37,7 @@ import type { KillBatch } from "./useIdleLoop";
 import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
+import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
 import { dragonBreathArt, dragonLook, dragonElement, enemyFor, floorBackground, tierArt, type IdleEnemyLook } from "./idleVisuals";
 
@@ -65,6 +68,8 @@ export default function IdleBattleView({
   const nextFloor = state.tier < MAX_TIER ? currentFloor(state.tier + 1, state.depth) : null;
   const art = tierArt(state.tier);
   const look = dragonLook(state);
+  const activeAbility = IDLE_CONFIG.abilities.order.find((id) => abilityActive(state, id));
+  const activeColor = activeAbility ? ABILITY_LOOK[activeAbility].color : null;
   const breath = dragonBreathArt(state.element);
 
   // Sprites scale with the stage so they fill it on any phone.
@@ -142,7 +147,7 @@ export default function IdleBattleView({
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? swingMs * 1.2 : swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    if (kind === "breath") addDamageFloat(formatNumber(breathDamage(s)), kind);
+    if (kind === "breath") addDamageFloat(formatNumber(abilityActive(s, "inferno") ? Math.max(breathDamage(s), clawDamage(s)) : breathDamage(s)), kind);
     else if (kind === "tail") addDamageFloat(`${formatNumber(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind);
     else addDamageFloat(formatNumber(damagePerHit(s)), kind);
   }
@@ -358,8 +363,9 @@ export default function IdleBattleView({
           }
         ]}
       >
-        {/* Dragon and Ancient forms reuse Young art: a glow in the form's color sets them apart. */}
-        {state.tier >= 3 ? (
+        {/* Dragon and Ancient forms reuse Young art: a glow in the form's color sets
+            them apart. An active ability glows in its own color, at any tier. */}
+        {state.tier >= 3 || activeColor ? (
           // Stacked faint rings fake a soft glow (shadows don't blur the same on every platform).
           [0.62, 0.8, 1].map((r) => (
             <View
@@ -368,7 +374,7 @@ export default function IdleBattleView({
               style={[
                 styles.aura,
                 { width: dragonSize * 0.8 * r, height: dragonSize * 0.8 * r, marginLeft: (-dragonSize * 0.8 * r) / 2, marginTop: (-dragonSize * 0.8 * r) / 2 },
-                { backgroundColor: look.color, opacity: state.tier >= 4 ? 0.13 : 0.09 }
+                { backgroundColor: activeColor ?? look.color, opacity: activeColor ? 0.16 : state.tier >= 4 ? 0.13 : 0.09 }
               ]}
             />
           ))

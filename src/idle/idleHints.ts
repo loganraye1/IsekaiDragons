@@ -5,7 +5,7 @@
 
 import { MAX_TIER } from "./idleConfig";
 import { IDLE_CONFIG as CFG } from "./idleConfig";
-import { canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, type IdleState } from "./idleState";
+import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, type IdleState } from "./idleState";
 
 export type HintId =
   | "firstFight"
@@ -19,7 +19,10 @@ export type HintId =
   | "ancient"
   | "rebirthReady"
   | "growDrake"
-  | "growYoung";
+  | "growYoung"
+  | "abilityFrenzy"
+  | "abilityInferno"
+  | "abilityGoldRush";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
 export type HintTab = "dragon" | "companions" | "relics" | null;
@@ -35,6 +38,10 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "companion3", tab: "companions", when: companionJoined(3) },
   { id: "evolveReady", tab: "dragon", when: (s) => canEvolve(s) || s.stats.evolves > 0 },
   { id: "firstRelic", tab: "relics", when: (s) => s.stats.relicsFound > 0 },
+  // Abilities: the buttons are on the battle scene, so there's no tab to open.
+  { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
+  { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
+  { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
   { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },
   { id: "ancient", tab: "dragon", when: (s) => s.tier >= MAX_TIER || s.depth > 0 },
   { id: "rebirthReady", tab: "dragon", when: (s) => canRebirth(s) || s.stats.rebirths > 0 },

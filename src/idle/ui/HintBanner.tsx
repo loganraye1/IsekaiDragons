@@ -78,6 +78,24 @@ function hintText(id: HintId, state: IdleState): HintText {
         icon: { hatchling: mates[0] }
       };
     }
+    case "abilityFrenzy":
+      return {
+        title: "New ability: Frenzy",
+        body: "Tap the Frenzy button on the battle scene to attack twice as fast for a short time. It recharges over a few minutes, even while you're away.",
+        icon: "quickening"
+      };
+    case "abilityInferno":
+      return {
+        title: "New ability: Inferno",
+        body: "Tap Inferno and every attack becomes a Breath that hits the whole wave, at least as hard as a Claw.",
+        icon: "breath"
+      };
+    case "abilityGoldRush":
+      return {
+        title: "New ability: Gold Rush",
+        body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
+        icon: "coin"
+      };
     case "rebirthReady":
       return {
         title: "Rebirth is ready",

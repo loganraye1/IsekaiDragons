@@ -5,6 +5,7 @@
 import {
   IDLE_CONFIG,
   MAX_TIER,
+  type AbilityId,
   type EggBoostId,
   type IdleElement,
   type RelicId,
@@ -87,6 +88,9 @@ export type IdleState = {
   evolvePath: number[];
   // Achievement ids earned (idleAchievements; kept through every reset).
   achievements: string[];
+  // Active abilities unlocked so far, with their timers in fight seconds
+  // (stats.fightSeconds). Kept through every reset once unlocked.
+  abilities: Partial<Record<AbilityId, AbilityTimer>>;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -101,6 +105,8 @@ export type IdleState = {
   lastSeenAt: number; // ms epoch
   stats: IdleStats;
 };
+
+export type AbilityTimer = { activeUntil: number; readyAt: number };
 
 export type AdvanceResult = {
   state: IdleState;
@@ -134,6 +140,7 @@ export function createIdleState(now = Date.now()): IdleState {
     seenHints: [],
     evolvePath: [],
     achievements: [],
+    abilities: {},
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -196,7 +203,8 @@ export function loadout(state: IdleState): Loadout {
     breath: breathDamage(state),
     assist: assistDamage(state),
     hp: enemyHp(state.stage, state.depth),
-    interval: 1 / attacksPerSecond(state)
+    interval: 1 / attacksPerSecond(state),
+    inferno: abilityActive(state, "inferno")
   };
 }
 
@@ -210,7 +218,8 @@ export function attacksPerSecond(state: IdleState) {
   return (
     dragon.baseAttacksPerSecond *
     (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
-    (1 + statBonus(state, "speed"))
+    (1 + statBonus(state, "speed")) *
+    (abilityActive(state, "frenzy") ? IDLE_CONFIG.abilities.list.frenzy.power : 1)
   );
 }
 
@@ -225,7 +234,8 @@ export function goldMultiplier(state: IdleState) {
     (1 + relicBonus(state, "soulfireGold") * state.soulfire) *
     (1 + relicBonus(state, "depthGold") * state.depth);
   const starscale = starscaleMultiplier(state.starscale);
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * achievementMultiplier(state);
+  const rush = abilityActive(state, "goldRush") ? IDLE_CONFIG.abilities.list.goldRush.power : 1;
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * achievementMultiplier(state) * rush;
 }
 
 /** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
@@ -319,6 +329,31 @@ export function onKill(state: IdleState): IdleState {
  */
 export function advance(state: IdleState, seconds: number): AdvanceResult {
   if (state.phase === "egg") return advanceEgg(state, seconds);
+  // Abilities change the numbers while they last: run the time in pieces that
+  // end where an active ability runs out, so every piece has constant buffs.
+  let s = state;
+  let t = Math.max(0, seconds);
+  let kills = 0;
+  let attacks = 0;
+  let lastAttack: AttackKind | null = null;
+  for (let guard = 0; guard < 16; guard += 1) {
+    const now = s.stats.fightSeconds;
+    let piece = t;
+    for (const a of Object.values(s.abilities ?? {})) {
+      if (a && a.activeUntil - now > EPSILON) piece = Math.min(piece, a.activeUntil - now);
+    }
+    const r = advanceFight(s, piece);
+    s = r.state;
+    kills += r.kills;
+    attacks += r.attacks;
+    lastAttack = r.lastAttack ?? lastAttack;
+    t -= piece;
+    if (t <= EPSILON) break;
+  }
+  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - state.gold, essenceGained: 0 };
+}
+
+function advanceFight(state: IdleState, seconds: number): AdvanceResult {
   const W = IDLE_CONFIG.combat.waveSize;
   let s = state;
   let t = Math.max(0, seconds);
@@ -605,6 +640,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     relics: state.relics,
     seenHints: state.seenHints,
     achievements: state.achievements,
+    abilities: unlockAbilities(state.abilities, state.tier + 1),
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -662,6 +698,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     relics: state.relics,
     seenHints: state.seenHints,
     achievements: state.achievements,
+    abilities: state.abilities ?? {},
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,
@@ -677,6 +714,68 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
       lifeStartSeconds: state.stats.fightSeconds
     }
   };
+}
+
+// ---------- Active abilities ----------
+
+/** Add every ability whose tier has been reached (keeps existing timers). */
+export function unlockAbilities(abilities: IdleState["abilities"] | undefined, tier: number): IdleState["abilities"] {
+  const next = { ...(abilities ?? {}) };
+  for (const id of IDLE_CONFIG.abilities.order) {
+    if (tier >= IDLE_CONFIG.abilities.list[id].unlockTier && !next[id]) next[id] = { activeUntil: 0, readyAt: 0 };
+  }
+  return next;
+}
+
+export function abilityUnlocked(state: IdleState, id: AbilityId) {
+  return !!state.abilities?.[id];
+}
+
+export function abilityActive(state: IdleState, id: AbilityId) {
+  const a = state.abilities?.[id];
+  return !!a && a.activeUntil - state.stats.fightSeconds > EPSILON;
+}
+
+/** Seconds left on an active ability (0 when not active). */
+export function abilityTimeLeft(state: IdleState, id: AbilityId) {
+  const a = state.abilities?.[id];
+  return a ? Math.max(0, a.activeUntil - state.stats.fightSeconds) : 0;
+}
+
+/** Seconds until it can be used again (0 = ready). */
+export function abilityReadyIn(state: IdleState, id: AbilityId) {
+  const a = state.abilities?.[id];
+  return a ? Math.max(0, a.readyAt - state.stats.fightSeconds) : Infinity;
+}
+
+/** How long it lasts: base, +relics, +each evolution choice of the matching stat. */
+export function abilityDuration(state: IdleState, id: AbilityId) {
+  const def = IDLE_CONFIG.abilities.list[id];
+  const matching = formStatBonus(state.element, state.evolvePath, def.formStat) > 0 ? countFormChoices(state, def.formStat) : 0;
+  return def.duration * (1 + relicBonus(state, "abilityDuration") + matching * IDLE_CONFIG.abilities.formDurationBonus);
+}
+
+function countFormChoices(state: IdleState, stat: string) {
+  // formStatBonus sums the choices; dividing by one choice's size is fiddly, so count directly.
+  let n = 0;
+  for (let level = 1; level <= (state.evolvePath?.length ?? 0); level += 1) {
+    const before = formStatBonus(state.element, state.evolvePath.slice(0, level - 1), stat);
+    if (formStatBonus(state.element, state.evolvePath.slice(0, level), stat) > before) n += 1;
+  }
+  return n;
+}
+
+/** Recharge time, after relics (never below minCooldownShare of the base). */
+export function abilityCooldown(state: IdleState, id: AbilityId) {
+  const { minCooldownShare } = IDLE_CONFIG.abilities;
+  return IDLE_CONFIG.abilities.list[id].cooldown * Math.max(minCooldownShare, 1 - relicBonus(state, "abilityCooldown"));
+}
+
+/** Use an ability: it runs for its duration and recharges from now. */
+export function triggerAbility(state: IdleState, id: AbilityId): IdleState {
+  if (state.phase !== "fight" || !abilityUnlocked(state, id) || abilityReadyIn(state, id) > EPSILON) return state;
+  const now = state.stats.fightSeconds;
+  return { ...state, abilities: { ...state.abilities, [id]: { activeUntil: now + abilityDuration(state, id), readyAt: now + abilityCooldown(state, id) } } };
 }
 
 /** Gold multiplier from Starscale. Compounds, so it keeps pace with deeper enemies. */

@@ -15,7 +15,10 @@ export type RelicId =
   | "graniteHeart"
   | "emberCrown"
   | "umbralEye"
-  | "voidHourglass";
+  | "voidHourglass"
+  | "roaringHorn"
+  | "stormSigil";
+export type AbilityId = "frenzy" | "inferno" | "goldRush";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
   | "damage"
@@ -26,7 +29,9 @@ export type RelicStat =
   | "bossGold"
   | "soulfireGold"
   | "depthGold"
-  | "offlineCap";
+  | "offlineCap"
+  | "abilityDuration"
+  | "abilityCooldown";
 
 type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
 
@@ -50,6 +55,26 @@ export const IDLE_CONFIG = {
   } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
 
   upgradeOrder: ["claws", "tail", "breath", "quickening", "plunder"] as UpgradeId[],
+
+  // Active abilities: tap for a short burst, then they recharge. Timers run on
+  // fight time (stats.fightSeconds), so time away recharges them too (at the
+  // offline rate). Each unlocks the first time the dragon reaches its tier and
+  // stays unlocked. Evolution form choices of the matching stat make it last
+  // longer (formDurationBonus per choice).
+  abilities: {
+    order: ["frenzy", "inferno", "goldRush"] as AbilityId[],
+    list: {
+      // Attack speed x power
+      frenzy: { name: "Frenzy", unlockTier: 1, duration: 15, cooldown: 180, power: 2, formStat: "speed" },
+      // Every attack is a Breath (at least as strong as a Claw)
+      inferno: { name: "Inferno", unlockTier: 2, duration: 10, cooldown: 240, power: 1, formStat: "breath" },
+      // Gold x power
+      goldRush: { name: "Gold Rush", unlockTier: 3, duration: 20, cooldown: 300, power: 3, formStat: "gold" }
+    } satisfies Record<AbilityId, { name: string; unlockTier: number; duration: number; cooldown: number; power: number; formStat: string }>,
+    formDurationBonus: 0.2,
+    // Relics can't cut a cooldown below this share of its base.
+    minCooldownShare: 0.4
+  },
 
   // Enemies charge in as waves; the dragon's attacks follow a fixed rotation
   // that restarts each wave (attack 1 is the first of the wave):
@@ -134,7 +159,11 @@ export const IDLE_CONFIG = {
       // +15% gold per depth per level
       umbralEye: { name: "Umbral Eye", floor: "dark", stat: "depthGold", effectPerLevel: 0.15 },
       // +2h to the offline cap per level (8h -> 18h at level 5)
-      voidHourglass: { name: "Void Hourglass", floor: "dark", stat: "offlineCap", effectPerLevel: 2 }
+      voidHourglass: { name: "Void Hourglass", floor: "dark", stat: "offlineCap", effectPerLevel: 2 },
+      // Abilities last +15% longer per level
+      roaringHorn: { name: "Roaring Horn", floor: "earth", stat: "abilityDuration", effectPerLevel: 0.15 },
+      // Abilities recharge 10% faster per level (cooldown x0.5 at level 5)
+      stormSigil: { name: "Storm Sigil", floor: "fire", stat: "abilityCooldown", effectPerLevel: 0.1 }
     } satisfies Record<RelicId, RelicDef>,
     order: [
       "sunstoneFang",
@@ -145,7 +174,9 @@ export const IDLE_CONFIG = {
       "graniteHeart",
       "emberCrown",
       "umbralEye",
-      "voidHourglass"
+      "voidHourglass",
+      "roaringHorn",
+      "stormSigil"
     ] as RelicId[]
   },
 
