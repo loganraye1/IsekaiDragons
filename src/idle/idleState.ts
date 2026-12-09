@@ -12,6 +12,7 @@ import {
   type UpgradeId,
   type VaultFloor
 } from "./idleConfig";
+import { attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
 export type IdlePhase = "egg" | "fight";
@@ -91,8 +92,11 @@ export type IdleState = {
   relics: Partial<Record<RelicId, number>>;
   equippedRelics: RelicId[];
   relicOffer: RelicId[] | null;
-  // Progress on the current enemy, so a save/restore or offline gap resumes mid-fight.
-  enemyDamageTaken: number;
+  // Progress on the current wave, so a save/restore or offline gap resumes mid-fight:
+  // damage taken by each enemy in the wave (those before the front, killsInStage %
+  // waveSize, are dead) and attacks landed this wave (picks the next in the rotation).
+  waveDamage: number[];
+  waveAttacks: number;
   attackTimer: number; // seconds since the last attack landed
   lastSeenAt: number; // ms epoch
   stats: IdleStats;
@@ -101,6 +105,8 @@ export type IdleState = {
 export type AdvanceResult = {
   state: IdleState;
   kills: number;
+  attacks: number; // attacks landed (for the battle view)
+  lastAttack: AttackKind | null; // the most recent one
   goldGained: number;
   essenceGained: number;
 };
@@ -123,7 +129,7 @@ export function createIdleState(now = Date.now()): IdleState {
     tier: 0,
     stage: 1,
     killsInStage: 0,
-    upgrades: { claws: 0, quickening: 0, plunder: 0 },
+    upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0 },
     companions: {},
     seenHints: [],
     evolvePath: [],
@@ -131,7 +137,8 @@ export function createIdleState(now = Date.now()): IdleState {
     relics: {},
     equippedRelics: [],
     relicOffer: null,
-    enemyDamageTaken: 0,
+    waveDamage: freshWave(),
+    waveAttacks: 0,
     attackTimer: 0,
     lastSeenAt: now,
     stats: createStats(now)
@@ -145,17 +152,52 @@ function damageMultiplier(state: IdleState) {
   return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale);
 }
 
-/** The dragon's own share of a hit (Claws), after multipliers. */
-export function dragonDamage(state: IdleState) {
-  const { dragon, upgrades } = IDLE_CONFIG;
-  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * damageMultiplier(state);
+/** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
+function attackBonus(state: IdleState, kind: AttackKind) {
+  return formStatBonus(state.element, state.evolvePath, kind);
 }
 
-/** Total damage per attack: the dragon plus every companion's assist. */
-export function damagePerHit(state: IdleState) {
+/** Claw damage to the front enemy (the dragon's own share), after multipliers. */
+export function clawDamage(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
-  const base = dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
-  return (base + companionBaseDamage(state)) * damageMultiplier(state);
+  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * damageMultiplier(state) * (1 + attackBonus(state, "claw"));
+}
+
+/** Tail Swipe damage to each of the front enemies (0 until learned). */
+export function tailDamage(state: IdleState) {
+  return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * damageMultiplier(state) * (1 + attackBonus(state, "tail"));
+}
+
+/** Breath damage to every enemy in the wave (0 until learned). */
+export function breathDamage(state: IdleState) {
+  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * damageMultiplier(state) * (1 + attackBonus(state, "breath"));
+}
+
+/** Companions' assist: added to the front enemy on every attack. */
+export function assistDamage(state: IdleState) {
+  return companionBaseDamage(state) * damageMultiplier(state);
+}
+
+/** The dragon's own share of a Claw hit. */
+export function dragonDamage(state: IdleState) {
+  return clawDamage(state);
+}
+
+/** Total damage of a Claw hit: the dragon plus every companion's assist. */
+export function damagePerHit(state: IdleState) {
+  return clawDamage(state) + assistDamage(state);
+}
+
+/** The numbers the wave fight runs on, at the current stage. */
+export function loadout(state: IdleState): Loadout {
+  return {
+    claw: clawDamage(state),
+    tail: tailDamage(state),
+    breath: breathDamage(state),
+    assist: assistDamage(state),
+    hp: enemyHp(state.stage, state.depth),
+    interval: 1 / attacksPerSecond(state)
+  };
 }
 
 /** 1 + level * effect for an egg boost. */
@@ -210,22 +252,28 @@ export function killReward(state: IdleState) {
   return goldPerKill(state.stage) * goldMultiplier(state);
 }
 
-export function hitsToKill(state: IdleState) {
-  return Math.max(1, Math.ceil(enemyHp(state.stage, state.depth) / damagePerHit(state) - EPSILON));
+function freshWave() {
+  return new Array<number>(IDLE_CONFIG.combat.waveSize).fill(0);
 }
 
-/** Seconds to kill a fresh enemy at the current stage. */
+/** Seconds to clear a fresh wave at the current stage. */
+export function waveTime(state: IdleState) {
+  return waveSeconds(loadout(state));
+}
+
+/** Average seconds per kill at the current stage (a fresh wave's time / its size). */
 export function killTime(state: IdleState) {
-  return hitsToKill(state) / attacksPerSecond(state);
+  return waveTime(state) / IDLE_CONFIG.combat.waveSize;
 }
 
-/** How long one kill takes on screen. Below the minimum, extra kills are paid in a batch. */
-export function visualKillTime(state: IdleState) {
-  return Math.max(killTime(state), IDLE_CONFIG.minVisualKillSeconds);
+/** Index in the wave of the front enemy (the ones before it have fallen). */
+export function waveFront(state: IdleState) {
+  return state.killsInStage % IDLE_CONFIG.combat.waveSize;
 }
 
-export function currentEnemyHp(state: IdleState) {
-  return Math.max(0, enemyHp(state.stage, state.depth) - state.enemyDamageTaken);
+/** HP left on enemy i of the current wave (default: the front one). */
+export function currentEnemyHp(state: IdleState, i = waveFront(state)) {
+  return Math.max(0, enemyHp(state.stage, state.depth) - (state.waveDamage?.[i] ?? 0));
 }
 
 // ---------- Kills ----------
@@ -248,8 +296,6 @@ function applyKills(state: IdleState, n: number): IdleState {
     goldEarnedThisRun: state.goldEarnedThisRun + reward,
     stage,
     killsInStage,
-    enemyDamageTaken: 0,
-    attackTimer: 0,
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
@@ -267,51 +313,71 @@ export function onKill(state: IdleState): IdleState {
 
 /**
  * Run the fight forward by `seconds` with no animation. Exact: attacks land
- * every 1/attacksPerSecond, an enemy dies on the hit that empties its HP.
- * Steps whole stages at once, so hours of offline time stay cheap.
+ * every 1/attacksPerSecond in the wave rotation (idleCombat), and enemies fall
+ * on the attack that empties their HP. Whole waves are stepped at once when
+ * they fit, so hours of offline time stay cheap.
  */
 export function advance(state: IdleState, seconds: number): AdvanceResult {
   if (state.phase === "egg") return advanceEgg(state, seconds);
+  const W = IDLE_CONFIG.combat.waveSize;
   let s = state;
   let t = Math.max(0, seconds);
   let kills = 0;
+  let attacks = 0;
+  let lastAttack: AttackKind | null = null;
   const goldBefore = state.gold;
 
-  for (let guard = 0; guard < 100_000; guard += 1) {
-    const interval = 1 / attacksPerSecond(s);
-    const dmg = damagePerHit(s);
+  for (let guard = 0; guard < 1_000_000 && t > EPSILON; guard += 1) {
+    const l = loadout(s);
+    const front0 = s.killsInStage % W;
 
-    // 1. Finish the current (possibly part-damaged) enemy.
-    const hitsLeft = Math.max(1, Math.ceil((enemyHp(s.stage, s.depth) - s.enemyDamageTaken) / dmg - EPSILON));
-    // attackTimer can exceed a new, shorter interval right after a Quickening buy.
-    const timeToKill = Math.max(0, hitsLeft * interval - s.attackTimer);
-    if (t + EPSILON < timeToKill) {
-      const hits = Math.floor((s.attackTimer + t) / interval + EPSILON);
-      s = {
-        ...s,
-        enemyDamageTaken: s.enemyDamageTaken + hits * dmg,
-        attackTimer: s.attackTimer + t - hits * interval
-      };
-      break;
+    // 1. At the start of a wave: whole waves in one batch, while they fit.
+    if (front0 === 0 && s.waveAttacks === 0) {
+      const perWave = waveSeconds(l);
+      // attackTimer can exceed a new, shorter interval right after a Quickening buy.
+      const first = Math.max(0, perWave - s.attackTimer);
+      if (Number.isFinite(perWave) && t + EPSILON >= first) {
+        const wavesLeft = Math.ceil((IDLE_CONFIG.enemy.killsPerStage - s.killsInStage) / W);
+        const n = Math.min(wavesLeft, 1 + Math.floor((t - first) / perWave + EPSILON));
+        const perWaveAttacks = waveAttacks(l);
+        s = { ...applyKills(s, n * W), waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 };
+        kills += n * W;
+        attacks += n * perWaveAttacks;
+        lastAttack = attackKind(l, perWaveAttacks);
+        t -= first + (n - 1) * perWave;
+        continue;
+      }
     }
-    t -= timeToKill;
-    s = onKill(s);
-    kills += 1;
 
-    // 2. Fresh enemies for the rest of this stage, in one batch.
-    const kt = killTime(s);
-    const remainingInStage = IDLE_CONFIG.enemy.killsPerStage - s.killsInStage;
-    const n = Math.min(remainingInStage, Math.floor(t / kt + EPSILON));
-    if (n > 0) {
-      s = applyKills(s, n);
-      kills += n;
-      t -= n * kt;
+    // 2. Part of a wave (or a wave longer than the time left): attack by attack.
+    const damage = s.waveDamage?.length === W ? [...s.waveDamage] : freshWave();
+    let front = front0;
+    let a = s.waveAttacks;
+    let timer = s.attackTimer;
+    while (front < W) {
+      const toNext = Math.max(0, l.interval - timer);
+      if (t + EPSILON < toNext) {
+        timer += t;
+        t = 0;
+        break;
+      }
+      t -= toNext;
+      timer = 0;
+      a += 1;
+      attacks += 1;
+      lastAttack = attackKind(l, a);
+      front = strike(l, a, damage, front);
     }
-    if (t <= EPSILON) break;
+    const killed = front - front0;
+    if (killed > 0) {
+      s = applyKills(s, killed);
+      kills += killed;
+    }
+    s = front >= W ? { ...s, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 } : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer };
   }
 
   s = { ...s, stats: { ...s.stats, fightSeconds: s.stats.fightSeconds + Math.max(0, seconds) } };
-  return { state: s, kills, goldGained: s.gold - goldBefore, essenceGained: 0 };
+  return { state: s, kills, attacks, lastAttack, goldGained: s.gold - goldBefore, essenceGained: 0 };
 }
 
 // ---------- Offline ----------
@@ -702,10 +768,12 @@ export function currentFloor(tier: number, depth = 0): VaultFloor {
 function advanceEgg(state: IdleState, seconds: number): AdvanceResult {
   const gained = Math.max(0, seconds) * IDLE_CONFIG.egg.essencePerSecond;
   // No essence before an egg is picked.
-  if (!state.element || gained <= 0) return { state, kills: 0, goldGained: 0, essenceGained: 0 };
+  if (!state.element || gained <= 0) return { state, kills: 0, attacks: 0, lastAttack: null, goldGained: 0, essenceGained: 0 };
   return {
     state: { ...state, essence: state.essence + gained, essenceEarned: state.essenceEarned + gained },
     kills: 0,
+    attacks: 0,
+    lastAttack: null,
     goldGained: 0,
     essenceGained: gained
   };
@@ -761,5 +829,5 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
 /** Hatch: the fight starts fresh at stage 1 as a Hatchling. Leftover essence has no further use. */
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
-  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, enemyDamageTaken: 0, attackTimer: 0 };
+  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0 };
 }

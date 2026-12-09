@@ -18,7 +18,11 @@ export const FORM_UNIT: Record<FormStat, number> = {
   gold: 0.08,
   bossGold: 0.5,
   offline: 0.1,
-  discount: 0.04
+  discount: 0.04,
+  // Attack-focused branches: a bigger bonus, to one attack only.
+  claw: 0.1,
+  tail: 0.15,
+  breath: 0.12
 };
 export const FORM_TIER_WEIGHT = [1, 1, 1.5, 2];
 

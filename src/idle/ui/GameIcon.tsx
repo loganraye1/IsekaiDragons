@@ -11,6 +11,8 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-na
 
 export type IconName =
   | "claws"
+  | "tail"
+  | "breath"
   | "quickening"
   | "plunder"
   | "coin"
@@ -90,6 +92,37 @@ function renderIcon(name: IconName) {
       );
 
     // Lightning bolt with a swept wing edge.
+    case "tail":
+      // A curling tail with a spade tip and a swipe line.
+      return (
+        <>
+          <Path d="M2.5 9.5 C5 15 9 17.5 13.5 17" fill="none" stroke="#f3eaff" strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
+          <Path d="M3.5 20 C9 22.5 17 20.5 18.6 13.2 C19.4 9.6 17.6 7 14.6 6.6" fill="none" stroke={INK} strokeWidth={5.4} strokeLinecap="round" />
+          <Path d="M3.5 20 C9 22.5 17 20.5 18.6 13.2 C19.4 9.6 17.6 7 14.6 6.6" fill="none" stroke="#a98bff" strokeWidth={3.2} strokeLinecap="round" />
+          <Path d="M14.8 1.6 L10.4 6.4 L14.4 10.2 L18.4 5.6 Z" fill="#ffd25e" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+        </>
+      );
+    case "breath":
+      // A jet of breath fanning out to the right.
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-breath" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#fff3b0" />
+              <Stop offset="0.45" stopColor="#ffb13b" />
+              <Stop offset="1" stopColor="#ff5a2e" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M2 12 C6 10 9 8.6 12.5 7.4 C15.6 6.3 18.8 4.4 22 2.8 C21 6.8 21 9.6 22 12 C21 14.4 21 17.2 22 21.2 C18.8 19.6 15.6 17.7 12.5 16.6 C9 15.4 6 14 2 12 Z"
+            fill="url(#gi-breath)"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Path d="M4.5 12 C8 11 11 10.4 15 10.6 C13.6 11.6 13.6 12.4 15 13.4 C11 13.6 8 13 4.5 12 Z" fill="#fffbe0" />
+        </>
+      );
     case "quickening":
       return (
         <>

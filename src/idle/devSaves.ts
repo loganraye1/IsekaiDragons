@@ -28,7 +28,7 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     evolvePath: defaultPath(current.element ?? "fire", MAX_TIER),
     soulfire: 4,
     stage: id === "ancientReady" ? 70 : 66,
-    upgrades: { claws: 15, quickening: 36, plunder: 29 },
+    upgrades: { claws: 15, tail: 12, breath: 6, quickening: 36, plunder: 29 },
     companions: {},
     gold: 3_200_000,
     goldEarnedThisRun: 80_000_000,

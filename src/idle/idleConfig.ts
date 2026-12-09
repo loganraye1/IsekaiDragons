@@ -2,7 +2,7 @@
 // change enemy growth, upgrade cost growth, or the Evolve threshold
 // independently. No global multipliers.
 
-export type UpgradeId = "claws" | "quickening" | "plunder";
+export type UpgradeId = "claws" | "tail" | "breath" | "quickening" | "plunder";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
 export type EggBoostId = "warmth" | "gilding";
@@ -37,20 +37,38 @@ export const IDLE_CONFIG = {
   },
 
   upgrades: {
-    // +1 damage per hit per level
+    // +1 Claw damage per level (the basic attack: hits the front enemy)
     claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 1 },
+    // Tail Swipe damage per level: every few attacks, hits the front enemies (0 = not learned)
+    tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.16, effectPerLevel: 2.5 },
+    // Breath damage per level: opens each wave and repeats, hitting every enemy (0 = not learned)
+    breath: { name: "Breath", baseCost: 150, costGrowth: 1.18, effectPerLevel: 2 },
     // +5% attack speed per level (additive on base speed)
     quickening: { name: "Quickening", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
     // +10% gold per kill per level (additive)
     plunder: { name: "Plunder", baseCost: 150, costGrowth: 1.25, effectPerLevel: 0.1 }
   } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
 
-  upgradeOrder: ["claws", "quickening", "plunder"] as UpgradeId[],
+  upgradeOrder: ["claws", "tail", "breath", "quickening", "plunder"] as UpgradeId[],
+
+  // Enemies charge in as waves; the dragon's attacks follow a fixed rotation
+  // that restarts each wave (attack 1 is the first of the wave):
+  //   Breath  on attacks 1, 1 + breathEvery, ...  (every enemy in the wave)
+  //   Tail    on every tailEvery-th attack         (the front tailTargets enemies)
+  //   Claw    otherwise                            (the front enemy)
+  // Companions add their damage to the front enemy on every attack. All
+  // enemies in a stage have the same HP, so they always fall front to back.
+  combat: {
+    waveSize: 5,
+    breathEvery: 8,
+    tailEvery: 4,
+    tailTargets: 3
+  },
 
   enemy: {
     baseHp: 5,
     hpGrowthPerStage: 1.1,
-    baseGoldPerKill: 3,
+    baseGoldPerKill: 2.5,
     goldGrowthPerStage: 1.08,
     killsPerStage: 10
   },
@@ -199,7 +217,7 @@ export const IDLE_CONFIG = {
     hpGrowthPerDepth: 2.75,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
-    thresholdGrowthPerDepth: 6
+    thresholdGrowthPerDepth: 5.5
   },
 
   // Warden's Vault floor per tier, shifted one floor per depth and cycling
@@ -220,8 +238,9 @@ export const IDLE_CONFIG = {
   // Saves are throttled to at most one per this many ms while playing (plus on background).
   saveThrottleMs: 3000,
 
-  // The visual fight never shows a kill faster than this; extra kills pay out in a batch.
-  minVisualKillSeconds: 0.4
+  // The visual fight never shows attacks closer together than this; faster
+  // attacks are paid out in a batch (same math either way).
+  minVisualAttackSeconds: 0.3
 } as const;
 
 export const MAX_TIER = IDLE_CONFIG.tiers.length - 1;

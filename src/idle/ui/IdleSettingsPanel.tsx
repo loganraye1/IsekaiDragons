@@ -13,7 +13,7 @@ import {
   evolveThreshold,
   goldMultiplier,
   killReward,
-  killTime,
+  waveTime,
   soulfireMultiplier,
   starscaleMultiplier,
   type IdleState
@@ -146,7 +146,7 @@ export default function IdleSettingsPanel({
           <Text style={styles.cardTitle}>Dev readout</Text>
           <Row label="Damage / hit" value={damagePerHit(state).toFixed(2)} />
           <Row label="Attacks / s" value={attacksPerSecond(state).toFixed(3)} />
-          <Row label="Kill time" value={`${killTime(state).toFixed(2)} s`} />
+          <Row label="Wave time (5 enemies)" value={`${waveTime(state).toFixed(2)} s`} />
           <Row label="Gold / kill" value={`${killReward(state).toFixed(2)} (×${goldMultiplier(state).toFixed(2)})`} />
           <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveThreshold(state.tier, state.depth))}`} />
           <Row label="Stage / kills" value={`${state.stage} / ${state.killsInStage}`} />

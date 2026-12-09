@@ -11,7 +11,7 @@ import { soulfireMultiplier, type IdleState } from "../idleState";
 import { dragonElement, tierArt } from "../idleVisuals";
 import { formatNumber } from "../formatNumber";
 import { perkText } from "./CompanionList";
-import { rowStyles } from "./DragonTab";
+import { rowStyles } from "./rowStyles";
 import GameIcon from "./GameIcon";
 
 const KIND_LABEL: Record<FormOption["kind"], string> = { branch: "", deepen: "Deepen", broaden: "Broaden" };

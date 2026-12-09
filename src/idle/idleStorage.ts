@@ -108,6 +108,18 @@ export function parseSave(raw: unknown): IdleState | null {
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements.filter((a) => typeof a === "string") : [],
       stats: loadStats(parsed, Date.now())
     } as IdleState;
+    // Wave fight progress: saves from before waves had one enemy's damage
+    // (enemyDamageTaken); it becomes the front enemy's.
+    const W = IDLE_CONFIG.combat.waveSize;
+    const rawWave = parsed.waveDamage as unknown;
+    const okWave = Array.isArray(rawWave) && rawWave.length === W && rawWave.every((d) => Number.isFinite(d) && d >= 0);
+    loaded.waveDamage = okWave ? (rawWave as number[]) : new Array<number>(W).fill(0);
+    if (!okWave) {
+      const old = (parsed as { enemyDamageTaken?: unknown }).enemyDamageTaken;
+      if (typeof old === "number" && Number.isFinite(old) && old > 0) loaded.waveDamage[loaded.killsInStage % W] = old;
+    }
+    loaded.waveAttacks = Number.isInteger(parsed.waveAttacks) && (parsed.waveAttacks as number) >= 0 ? (parsed.waveAttacks as number) : 0;
+    delete (loaded as { enemyDamageTaken?: unknown }).enemyDamageTaken;
     // Saves from before tips existed skip the tips for what they've already reached.
     // Evolution forms: keep a valid saved path; saves from before forms (or a
     // damaged path) get the default path for their tier, which keeps their old look.

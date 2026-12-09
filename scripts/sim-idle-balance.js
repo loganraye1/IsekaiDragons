@@ -196,13 +196,13 @@ for (let t = 0; t < tiersToRun; t += 1) {
 }
 
 let total = 0;
-console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder  companions" + (useRelics ? "  relics equipped (share of runs)" : ""));
+console.log("tier  ->  next          minutes  total  stage  claw/tail/breath/quick/plunder  companions" + (useRelics ? "  relics equipped (share of runs)" : ""));
 rows.forEach((row, t) => {
   total += row.minutes;
   const u = row.upgrades;
   const relics = Object.entries(row.relics).map(([id, n]) => `${id} ${Math.round((n / SEEDS) * 100)}%`).join(", ");
   console.log(
-    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}  ${row.companions.padEnd(10)}${useRelics ? "  " + relics : ""}`
+    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${[u.claws, u.tail, u.breath, u.quickening, u.plunder].map((x) => Math.round(x ?? 0)).join("/").padEnd(16)}  ${row.companions.padEnd(10)}${useRelics ? "  " + relics : ""}`
   );
 });
 

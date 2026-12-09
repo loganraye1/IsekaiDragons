@@ -35,9 +35,10 @@ Every push to `drake-production-integration` builds the web version and publishe
 ## How the game works
 
 - **Egg:** pick an element (fire, water, earth, light, dark), warm the egg with taps and time, buy egg boosts, then hatch.
-- **Fighting:** the dragon attacks on its own. Each stage has 10 enemies and ends with a tougher one. Gold buys three upgrades: Claws (damage), Quickening (attack speed) and Plunder (gold).
+- **Fighting:** enemies charge in as waves of 5, two waves per stage, the last ending with a stage boss. The dragon attacks on its own in a fixed rotation: **Breath** opens each wave and repeats every 8 attacks, hitting every enemy; **Tail Swipe** hits the front 3 on every 4th attack; **Claw** hits the front enemy the rest of the time. Companions add their damage to the front enemy on every attack. Gold buys five upgrades: Claws, Tail Swipe and Breath (each attack's damage; Tail Swipe and Breath start unlearned), Quickening (attack speed) and Plunder (gold). The rules are in `src/idle/idleCombat.ts`.
+- **Floor 1** of every life (the Hatchling run) has small, cute critters instead of the fierce Vault monsters.
 - **Evolve** (prestige layer 1): earn enough gold in a run to evolve, from Hatchling to Drake, Young Dragon, Dragon and Ancient. Each Evolve resets the run and gives soulfire (more gold) and a choice of 1 of 3 relics.
-- **Evolution forms**: at each Evolve you choose what your dragon becomes. First one of three Drake branches per element (Flame, Smoke or Magma for fire), each leaning into one stat. Then at each later Evolve you choose to deepen that stat or broaden into another. That gives 45 forms per element, such as Inferno Sovereign Dragon or Primordial Ashen Avatar. The path lasts until Rebirth. The tree is in `src/idle/formTree.ts` and the rules are in `src/idle/idleForms.ts`.
+- **Evolution forms**: at each Evolve you choose what your dragon becomes. First one of three Drake branches per element (Flame, Smoke or Magma for fire), each leaning into one attack or stat (Flame: Breath, Smoke: Claw, Magma: Tail Swipe). Then at each later Evolve you choose to deepen that stat or broaden into another. That gives 45 forms per element, such as Inferno Sovereign Dragon or Primordial Ashen Avatar. The path lasts until Rebirth. The tree is in `src/idle/formTree.ts` and the rules are in `src/idle/idleForms.ts`.
 - **Relics:** nine of them, from the Vault's five floors. Three can be equipped; finding one again levels it up (max 5).
 - **Rebirth** (prestige layer 2): at Ancient, push to the Rebirth stage, then start over as a Hatchling one depth deeper. Rebirth pays Starscale, a permanent boost to damage and gold. Egg, relics and achievements are kept.
 - **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
@@ -74,7 +75,7 @@ node scripts/sim-idle-balance.js --no-achievements # leave the achievement bonus
 SIM_SEEDS=6 node scripts/sim-idle-balance.js --lives 10   # fewer seeds, faster
 ```
 
-Current targets: about 11 to 13 minutes per Evolve in the first life (about 46 minutes to Ancient). Later lives get shorter, settling around 10 to 12 minutes. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
+Current targets: about 9 to 15 minutes per Evolve in the first life (about 46 minutes to Ancient). Later lives get shorter, settling around 8 to 11 minutes. The sim picks the evolution form that gives the most gold per second; `--form N` forces option N instead.
 
 ## Sound effects
 

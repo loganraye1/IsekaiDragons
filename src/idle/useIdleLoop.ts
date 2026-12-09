@@ -20,7 +20,7 @@ import {
   evolve,
   rebirth,
   hatch,
-  killTime,
+  attacksPerSecond,
   maxAffordable,
   offlineEarnings,
   tapEgg,
@@ -32,9 +32,12 @@ import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
+import type { AttackKind } from "./idleCombat";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
-export type KillBatch = { id: number; kills: number; gold: number };
+// What the last fight step did, for the battle view: attacks landed (the last
+// one's kind picks the animation), kills and the gold they paid.
+export type KillBatch = { id: number; kills: number; gold: number; attacks: number; lastAttack: AttackKind | null };
 export type AchievementBatch = { id: number; ids: string[] };
 
 export function useIdleLoop() {
@@ -105,25 +108,26 @@ export function useIdleLoop() {
     pendingSecondsRef.current += dt;
 
     const current = stateRef.current;
-    // Fast enough that kills would blur: hold time until a whole visual kill has passed,
+    // Attacks fast enough to blur: hold time until a whole visual beat has passed,
     // then pay the batch. Same math either way.
-    const fast = killTime(current) < IDLE_CONFIG.minVisualKillSeconds;
-    if (!fast || pendingSecondsRef.current >= IDLE_CONFIG.minVisualKillSeconds) {
+    const beat = IDLE_CONFIG.minVisualAttackSeconds;
+    const fast = current.phase === "fight" && 1 / attacksPerSecond(current) < beat;
+    if (!fast || pendingSecondsRef.current >= beat) {
       const result = advance(current, pendingSecondsRef.current);
       pendingSecondsRef.current = 0;
       const next = result.state;
       const changed =
         result.kills > 0 ||
-        next.enemyDamageTaken !== current.enemyDamageTaken ||
+        result.attacks > 0 ||
         next.stage !== current.stage ||
         // Egg phase: essence grows every frame; re-render once per whole point.
         Math.floor(next.essenceEarned) !== Math.floor(current.essenceEarned);
       // attackTimer moves every frame; only re-render when a hit or kill actually happened.
       stateRef.current = next;
       if (changed) commit(next);
-      if (result.kills > 0) {
+      if (result.kills > 0 || result.attacks > 0) {
         batchIdRef.current += 1;
-        setLastKills({ id: batchIdRef.current, kills: result.kills, gold: result.goldGained });
+        setLastKills({ id: batchIdRef.current, kills: result.kills, gold: result.goldGained, attacks: result.attacks, lastAttack: result.lastAttack });
       }
     }
     frameRef.current = requestAnimationFrame(tick);

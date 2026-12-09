@@ -22,14 +22,15 @@ import {
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
 import type { BuyMode } from "./DragonTab";
-import { rowStyles } from "./DragonTab";
+import type { FormStat } from "../idleForms";
+import { rowStyles } from "./rowStyles";
 import GameIcon from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 import { FLOOR_COLOR } from "./relicUi";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function perkText(stat: RelicStat, amount: number) {
+export function perkText(stat: RelicStat | FormStat, amount: number) {
   switch (stat) {
     case "damage":
       return `+${pct(amount)} damage`;
@@ -43,6 +44,12 @@ export function perkText(stat: RelicStat, amount: number) {
       return `Upgrades & companions ${pct(amount)} cheaper`;
     case "offline":
       return `Offline earns +${pct(amount)} more`;
+    case "claw":
+      return `+${pct(amount)} Claw damage`;
+    case "tail":
+      return `+${pct(amount)} Tail Swipe damage`;
+    case "breath":
+      return `+${pct(amount)} Breath damage`;
     default:
       return "";
   }

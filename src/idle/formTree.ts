@@ -6,7 +6,7 @@
 
 import type { IdleElement } from "./idleConfig";
 
-export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount";
+export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount" | "claw" | "tail" | "breath";
 export type ArtClass = "guardian" | "raider" | "mystic";
 
 export type YoungForm = { name: string; mastery: "Sovereign" | "Warden"; forbidden: "Avatar" | "Ravager" };
@@ -17,7 +17,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Flame",
       idea: "pure damage / burn tempo",
-      stat: "damage",
+      stat: "breath",
       artClass: "raider",
       color: "#ff6a3d",
       young: [
@@ -36,7 +36,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Smoke",
       idea: "evasion / ambush",
-      stat: "speed",
+      stat: "claw",
       artClass: "mystic",
       color: "#c9b8b0",
       young: [
@@ -55,7 +55,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Magma",
       idea: "armor / heavy hits",
-      stat: "bossGold",
+      stat: "tail",
       artClass: "guardian",
       color: "#ff9a2e",
       young: [
@@ -76,7 +76,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Tide",
       idea: "flow sustain",
-      stat: "offline",
+      stat: "breath",
       artClass: "mystic",
       color: "#4fc3f7",
       young: [
@@ -95,7 +95,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Frost",
       idea: "block / slow control",
-      stat: "discount",
+      stat: "tail",
       artClass: "guardian",
       color: "#b3ecff",
       young: [
@@ -135,7 +135,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Stone",
       idea: "defense / guard",
-      stat: "bossGold",
+      stat: "tail",
       artClass: "guardian",
       color: "#c4a46b",
       young: [
@@ -154,7 +154,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Thorn",
       idea: "counter / bleed",
-      stat: "damage",
+      stat: "claw",
       artClass: "raider",
       color: "#8bc34a",
       young: [
@@ -194,7 +194,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Radiant",
       idea: "balanced radiant growth",
-      stat: "gold",
+      stat: "breath",
       artClass: "mystic",
       color: "#ffe082",
       young: [
@@ -253,7 +253,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Shadow",
       idea: "dodge / execute",
-      stat: "damage",
+      stat: "claw",
       artClass: "raider",
       color: "#8c7bff",
       young: [
@@ -291,7 +291,7 @@ export const FORM_TREE: Record<IdleElement, [FormBranch, FormBranch, FormBranch]
     {
       name: "Curse",
       idea: "debuff / doom marks",
-      stat: "discount",
+      stat: "breath",
       artClass: "mystic",
       color: "#ce93d8",
       young: [
