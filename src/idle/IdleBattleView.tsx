@@ -15,6 +15,8 @@ import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type VaultFloor } from "./idleConfig";
 import {
   attacksPerSecond,
+  clutchMates,
+  companionLevel,
   currentEnemyHp,
   currentFloor,
   damagePerHit,
@@ -59,6 +61,9 @@ export default function IdleBattleView({
   const groundHeight = height * 0.08;
   const fightHeight = height * 0.62; // room below the HUD
   const dragonSize = Math.min(fightHeight * 0.95, width * 0.46) * art.scale;
+  // Companions: small hatchlings at the dragon's feet, only once they have a level.
+  const companionSize = Math.min(fightHeight * 0.95, width * 0.46) * 0.34;
+  const fighters = clutchMates(state.element).filter((el) => companionLevel(state, el) > 0);
 
   // The enemy on screen lags the state by one death animation, so the
   // dying sprite isn't swapped for the next one mid-fall.
@@ -264,6 +269,39 @@ export default function IdleBattleView({
           <Image source={breath} resizeMode="stretch" style={styles.fill} />
         </Animated.View>
       ) : null}
+
+      {/* Companions: front row at the dragon's feet, hop forward with each attack (staggered) */}
+      {fighters.map((el, i) => {
+        const peak = 0.3 + i * 0.08;
+        const hopX = attack.interpolate({ inputRange: [0, peak, 1], outputRange: [0, width * 0.06, 0] });
+        const hopY = attack.interpolate({ inputRange: [0, peak, 1], outputRange: [0, -companionSize * 0.12, 0] });
+        return (
+          <Animated.View
+            key={el}
+            pointerEvents="none"
+            style={[
+              styles.sprite,
+              {
+                left: sideMargin + i * companionSize * 0.62,
+                bottom: groundHeight * 0.2 + (i % 2 === 0 ? 0 : companionSize * 0.08),
+                width: companionSize,
+                height: companionSize,
+                zIndex: 4
+              },
+              { transform: [{ translateX: hopX }, { translateY: hopY }] }
+            ]}
+          >
+            <DragonImage
+              element={el}
+              stage="hatchling"
+              dragonClass={IDLE_DRAGON_LOOK.dragonClass}
+              path={IDLE_DRAGON_LOOK.path}
+              size={companionSize}
+              style={styles.faceRight}
+            />
+          </Animated.View>
+        );
+      })}
 
       {/* Dragon (faces right, like BattleScreen) */}
       <Animated.View

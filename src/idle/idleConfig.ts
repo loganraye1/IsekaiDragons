@@ -57,7 +57,7 @@ export const IDLE_CONFIG = {
 
   evolve: {
     // Gold EARNED this run needed to Evolve.
-    baseThreshold: 6000,
+    baseThreshold: 9000,
     thresholdGrowthPerTier: 3,
     soulfirePerEvolve: 1
   },
@@ -131,22 +131,50 @@ export const IDLE_CONFIG = {
     ] as RelicId[]
   },
 
+  // Companions: the four clutch-mates (hatchlings of the elements the player
+  // didn't pick). Each adds its own damage to every one of the dragon's attacks.
+  // Levels are bought with gold and reset on Evolve; a slot unlocks for good
+  // once the player has ever reached its stage.
+  companions: {
+    // Slot order = unlock order. A player's clutch-mates fill the slots in
+    // egg.elements order, skipping their own element.
+    slots: [
+      { unlockStage: 5, baseCost: 40, damagePerLevel: 1 },
+      { unlockStage: 10, baseCost: 250, damagePerLevel: 6 },
+      { unlockStage: 18, baseCost: 1200, damagePerLevel: 30 },
+      { unlockStage: 26, baseCost: 3000, damagePerLevel: 120 }
+    ],
+    costGrowth: 1.15,
+    // Each milestone level reached doubles that companion's damage.
+    milestones: [10, 25, 50, 100],
+    // At this level a companion's bond perk turns on (for the rest of the run).
+    bondLevel: 25,
+    // Name and bond perk per element. Perk stats add to the relic stats of the same name.
+    roster: {
+      fire: { name: "Cinder", stat: "damage", amount: 0.15 },
+      water: { name: "Ripple", stat: "speed", amount: 0.1 },
+      earth: { name: "Pebble", stat: "bossGold", amount: 1 },
+      light: { name: "Glimmer", stat: "gold", amount: 0.1 },
+      dark: { name: "Murk", stat: "discount", amount: 0.1 }
+    } satisfies Record<IdleElement, { name: string; stat: RelicStat; amount: number }>
+  },
+
   // Rebirth (prestige layer 2): from Ancient, start a new life as a Hatchling one
   // depth deeper. Keeps the egg and relics; soulfire, tier and the run reset.
   // Pays Starscale, a permanent boost to damage and gold.
   rebirth: {
     // Ancient-run stage needed before Rebirth unlocks, +minStagePerDepth per depth
     // (deeper lives Evolve faster, so their Ancient push goes further).
-    minStage: 40,
-    minStagePerDepth: 3,
+    minStage: 70,
+    minStagePerDepth: 5,
     // Starscale for reaching minStage, then +1 per this many stages beyond it.
-    baseStarscale: 4,
-    stagesPerStarscale: 4,
+    baseStarscale: 3,
+    stagesPerStarscale: 15,
     // Each Starscale multiplies damage per hit and gold per kill by (1 + this): compounds.
     damagePerStarscale: 0.25,
     goldPerStarscale: 0.25,
     // Enemy HP multiplier per depth. Depth also cycles the floors (see floors).
-    hpGrowthPerDepth: 3,
+    hpGrowthPerDepth: 2.75,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
     thresholdGrowthPerDepth: 3

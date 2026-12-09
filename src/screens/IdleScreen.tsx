@@ -71,7 +71,7 @@ export default function IdleScreen() {
           ) : tab === "stats" ? (
             <StatsTab state={idle.state} />
           ) : (
-            <DragonTab idle={idle} mode={mode} onMode={setMode} />
+            <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
           )}
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} />

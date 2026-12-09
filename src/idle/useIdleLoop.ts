@@ -10,6 +10,8 @@ import {
   advance,
   buyEggBoost,
   buyUpgrade,
+  buyCompanion,
+  companionMaxAffordable,
   chooseEgg,
   chooseRelic,
   costDiscount,
@@ -178,6 +180,15 @@ export function useIdleLoop() {
     cue("buy");
   }, [commit]);
 
+  const buyCompanionLevels = useCallback((element: IdleElement, count: number | "max" = 1) => {
+    const current = stateRef.current;
+    const n = count === "max" ? companionMaxAffordable(current, element) : count;
+    const next = buyCompanion(current, element, n);
+    if (next === current) return;
+    commit(next);
+    cue("buy");
+  }, [commit]);
+
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
@@ -267,6 +278,7 @@ export function useIdleLoop() {
     },
     lastKills,
     buy,
+    buyCompanion: buyCompanionLevels,
     pickEgg,
     tapEgg: tap,
     buyEggBoost: buyBoost,

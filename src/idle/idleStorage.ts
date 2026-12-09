@@ -24,6 +24,16 @@ function loadStats(parsed: Partial<IdleState>, now: number): IdleStats {
   };
 }
 
+function cleanCompanions(parsed: Partial<IdleState>) {
+  const out: IdleState["companions"] = {};
+  for (const [el, level] of Object.entries(parsed.companions ?? {})) {
+    if ((IDLE_CONFIG.egg.elements as string[]).includes(el) && typeof level === "number" && level > 0) {
+      out[el as keyof IdleState["companions"]] = Math.floor(level);
+    }
+  }
+  return out;
+}
+
 /** Keep only relic ids this build knows, so a renamed or removed relic can't break a save. */
 function cleanRelics(parsed: Partial<IdleState>) {
   const relics: Partial<Record<RelicId, number>> = {};
@@ -76,6 +86,7 @@ export async function loadIdleState(): Promise<IdleState | null> {
       version: 2,
       upgrades: { ...fresh.upgrades, ...parsed.upgrades },
       eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts },
+      companions: cleanCompanions(parsed),
       ...cleanRelics(parsed),
       stats: loadStats(parsed, Date.now())
     } as IdleState;

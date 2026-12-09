@@ -75,6 +75,8 @@ export type IdleState = {
   stage: number; // starts at 1
   killsInStage: number; // 0..killsPerStage-1
   upgrades: Record<UpgradeId, number>;
+  // Companion levels this run, by element (reset on Evolve).
+  companions: Partial<Record<IdleElement, number>>;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -113,6 +115,7 @@ export function createIdleState(now = Date.now()): IdleState {
     stage: 1,
     killsInStage: 0,
     upgrades: { claws: 0, quickening: 0, plunder: 0 },
+    companions: {},
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -125,15 +128,22 @@ export function createIdleState(now = Date.now()): IdleState {
 
 // ---------- Derived stats ----------
 
+/** Multipliers that apply to every point of damage (dragon and companions alike). */
+function damageMultiplier(state: IdleState) {
+  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale);
+}
+
+/** The dragon's own share of a hit (Claws), after multipliers. */
+export function dragonDamage(state: IdleState) {
+  const { dragon, upgrades } = IDLE_CONFIG;
+  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * damageMultiplier(state);
+}
+
+/** Total damage per attack: the dragon plus every companion's assist. */
 export function damagePerHit(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
   const base = dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
-  return (
-    base *
-    eggBoostMultiplier(state, "warmth") *
-    (1 + relicBonus(state, "damage")) *
-    starscaleDamageMultiplier(state.starscale)
-  );
+  return (base + companionBaseDamage(state)) * damageMultiplier(state);
 }
 
 /** 1 + level * effect for an egg boost. */
@@ -146,7 +156,7 @@ export function attacksPerSecond(state: IdleState) {
   return (
     dragon.baseAttacksPerSecond *
     (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
-    (1 + relicBonus(state, "speed"))
+    (1 + statBonus(state, "speed"))
   );
 }
 
@@ -157,7 +167,7 @@ export function soulfireMultiplier(soulfire: number) {
 export function goldMultiplier(state: IdleState) {
   const plunder = 1 + state.upgrades.plunder * IDLE_CONFIG.upgrades.plunder.effectPerLevel;
   const relics =
-    (1 + relicBonus(state, "gold")) *
+    (1 + statBonus(state, "gold")) *
     (1 + relicBonus(state, "soulfireGold") * state.soulfire) *
     (1 + relicBonus(state, "depthGold") * state.depth);
   const starscale = starscaleMultiplier(state.starscale);
@@ -207,7 +217,7 @@ export function currentEnemyHp(state: IdleState) {
 function applyKills(state: IdleState, n: number): IdleState {
   // The kill that finishes a stage is the stage-end enemy: Granite Heart pays extra for it.
   const stageEnd = state.killsInStage + n >= IDLE_CONFIG.enemy.killsPerStage;
-  const reward = killReward(state) * (n + (stageEnd ? relicBonus(state, "bossGold") : 0));
+  const reward = killReward(state) * (n + (stageEnd ? statBonus(state, "bossGold") : 0));
   let stage = state.stage;
   let killsInStage = state.killsInStage + n;
   if (killsInStage >= IDLE_CONFIG.enemy.killsPerStage) {
@@ -319,7 +329,22 @@ export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResu
 
 /** Fraction knocked off every upgrade price (Coral Ledger). */
 export function costDiscount(state: IdleState) {
-  return Math.min(0.9, relicBonus(state, "discount"));
+  return Math.min(0.9, statBonus(state, "discount"));
+}
+
+/** Sum of n prices growing by g from `first`. */
+function geometricSum(first: number, g: number, n: number) {
+  return n <= 0 ? 0 : (first * (Math.pow(g, n) - 1)) / (g - 1);
+}
+
+/** Most levels affordable with `gold` when prices start at `first` and grow by g. */
+function geometricMax(first: number, g: number, gold: number) {
+  if (gold + EPSILON < first) return 0;
+  let n = Math.floor(Math.log((gold * (g - 1)) / first + 1) / Math.log(g));
+  // Correct float drift at the edge.
+  while (geometricSum(first, g, n + 1) <= gold + EPSILON) n += 1;
+  while (n > 0 && geometricSum(first, g, n) > gold + EPSILON) n -= 1;
+  return n;
 }
 
 export function upgradeCost(id: UpgradeId, level: number, discount = 0) {
@@ -329,21 +354,12 @@ export function upgradeCost(id: UpgradeId, level: number, discount = 0) {
 
 /** Total cost of buying n levels starting at `level` (geometric sum of upgradeCost). */
 export function bulkCost(id: UpgradeId, level: number, n: number, discount = 0) {
-  if (n <= 0) return 0;
-  const g = IDLE_CONFIG.upgrades[id].costGrowth;
-  return (upgradeCost(id, level, discount) * (Math.pow(g, n) - 1)) / (g - 1);
+  return geometricSum(upgradeCost(id, level, discount), IDLE_CONFIG.upgrades[id].costGrowth, n);
 }
 
 /** Most levels affordable with `gold`, starting at `level`. */
 export function maxAffordable(id: UpgradeId, level: number, gold: number, discount = 0) {
-  const g = IDLE_CONFIG.upgrades[id].costGrowth;
-  const first = upgradeCost(id, level, discount);
-  if (gold + EPSILON < first) return 0;
-  let n = Math.floor(Math.log((gold * (g - 1)) / first + 1) / Math.log(g));
-  // Correct float drift at the edge.
-  while (bulkCost(id, level, n + 1, discount) <= gold + EPSILON) n += 1;
-  while (n > 0 && bulkCost(id, level, n, discount) > gold + EPSILON) n -= 1;
-  return n;
+  return geometricMax(upgradeCost(id, level, discount), IDLE_CONFIG.upgrades[id].costGrowth, gold);
 }
 
 /** Buy n levels at once. Buys nothing if the whole batch isn't affordable. */
@@ -356,6 +372,105 @@ export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
     gold: Math.max(0, state.gold - cost),
     upgrades: { ...state.upgrades, [id]: state.upgrades[id] + n }
   };
+}
+
+// ---------- Companions ----------
+
+/** The player's four clutch-mates, in slot (unlock) order. */
+export function clutchMates(element: IdleElement | null): IdleElement[] {
+  return IDLE_CONFIG.egg.elements.filter((e) => e !== (element ?? "fire"));
+}
+
+export function companionSlot(state: IdleState, element: IdleElement) {
+  return clutchMates(state.element).indexOf(element);
+}
+
+/** A slot opens for good once any run has reached its stage. */
+export function companionUnlocked(state: IdleState, element: IdleElement) {
+  const slot = companionSlot(state, element);
+  if (slot < 0) return false;
+  return Math.max(state.stats.bestStage, state.stage) >= IDLE_CONFIG.companions.slots[slot].unlockStage;
+}
+
+export function companionLevel(state: IdleState, element: IdleElement) {
+  // ?. : a state held in memory across a dev hot reload can predate companions.
+  return state.companions?.[element] ?? 0;
+}
+
+/** x2 for every milestone level reached. */
+export function companionMilestoneMultiplier(level: number) {
+  return Math.pow(2, IDLE_CONFIG.companions.milestones.filter((m) => level >= m).length);
+}
+
+/** Next milestone level above `level`, or null past the last one. */
+export function nextCompanionMilestone(level: number) {
+  return IDLE_CONFIG.companions.milestones.find((m) => m > level) ?? null;
+}
+
+/** One companion's assist before global damage multipliers. */
+function companionBase(state: IdleState, element: IdleElement, level = companionLevel(state, element)) {
+  const slot = companionSlot(state, element);
+  if (slot < 0 || level <= 0) return 0;
+  return IDLE_CONFIG.companions.slots[slot].damagePerLevel * level * companionMilestoneMultiplier(level);
+}
+
+function companionBaseDamage(state: IdleState) {
+  let total = 0;
+  for (const el of clutchMates(state.element)) total += companionBase(state, el);
+  return total;
+}
+
+/** A companion's damage added to each attack, after global multipliers. */
+export function companionDamage(state: IdleState, element: IdleElement, level?: number) {
+  return companionBase(state, element, level) * damageMultiplier(state);
+}
+
+export function companionBonded(state: IdleState, element: IdleElement) {
+  return companionLevel(state, element) >= IDLE_CONFIG.companions.bondLevel;
+}
+
+export function companionCost(state: IdleState, element: IdleElement, level: number) {
+  const slot = companionSlot(state, element);
+  const def = IDLE_CONFIG.companions.slots[slot];
+  // Prices scale with this run's Evolve target, so a companion costs the same share
+  // of a run's gold at every tier and depth (otherwise each Evolve makes them cheaper).
+  const runScale = evolveThreshold(state.tier, state.depth) / IDLE_CONFIG.evolve.baseThreshold;
+  return def.baseCost * Math.pow(IDLE_CONFIG.companions.costGrowth, level) * runScale * (1 - costDiscount(state));
+}
+
+export function companionBulkCost(state: IdleState, element: IdleElement, n: number) {
+  return geometricSum(companionCost(state, element, companionLevel(state, element)), IDLE_CONFIG.companions.costGrowth, n);
+}
+
+export function companionMaxAffordable(state: IdleState, element: IdleElement) {
+  return geometricMax(companionCost(state, element, companionLevel(state, element)), IDLE_CONFIG.companions.costGrowth, state.gold);
+}
+
+/** Buy n companion levels at once. Buys nothing if locked or the batch isn't affordable. */
+export function buyCompanion(state: IdleState, element: IdleElement, n = 1): IdleState {
+  if (n <= 0 || state.phase !== "fight" || !companionUnlocked(state, element)) return state;
+  const cost = companionBulkCost(state, element, n);
+  if (state.gold + EPSILON < cost) return state;
+  return {
+    ...state,
+    gold: Math.max(0, state.gold - cost),
+    companions: { ...state.companions, [element]: companionLevel(state, element) + n }
+  };
+}
+
+/** Bond perks of companions at or past the bond level this run. */
+function companionPerkBonus(state: IdleState, stat: RelicStat) {
+  let total = 0;
+  for (const el of clutchMates(state.element)) {
+    const perk = IDLE_CONFIG.companions.roster[el];
+    if (perk.stat === stat && companionBonded(state, el)) total += perk.amount;
+  }
+  return total;
+}
+
+/** Relics plus companion bond perks: the total bonus for a stat. */
+export function statBonus(state: IdleState, stat: RelicStat) {
+  return relicBonus(state, stat) + companionPerkBonus(state, stat);
 }
 
 // ---------- Evolve (prestige layer 1) ----------
@@ -389,7 +504,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     depth: state.depth,
     starscale: state.starscale,
     tier: state.tier + 1,
-    stats: { ...state.stats, evolves: state.stats.evolves + 1 }
+    // bestStage also keeps companion slots open after the reset to stage 1.
+    stats: { ...state.stats, evolves: state.stats.evolves + 1, bestStage: Math.max(state.stats.bestStage, state.stage) }
   };
 }
 
@@ -439,6 +555,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     stats: {
       ...state.stats,
       rebirths: state.stats.rebirths + 1,
+      bestStage: Math.max(state.stats.bestStage, state.stage),
       starscaleEarned: state.stats.starscaleEarned + starscaleGain(state),
       deepestDepth: Math.max(state.stats.deepestDepth, state.depth + 1),
       fastestLifeSeconds: Math.min(lifeSeconds, state.stats.fastestLifeSeconds ?? Infinity),

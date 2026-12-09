@@ -1,11 +1,11 @@
-// Bottom tab bar. Companions is a locked placeholder until that system exists;
-// the other tabs work. The Dragon tab's icon is the
+// Bottom tab bar. Companions stays locked until the first clutch-mate joins
+// (its unlock stage); the other tabs are always open. The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
-import type { IdleState } from "../idleState";
+import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
 import GameIcon, { type IconName } from "./GameIcon";
 import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
 
@@ -13,7 +13,7 @@ export type IdleTab = "dragon" | "companions" | "relics" | "stats" | "settings";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
-  { key: "companions", label: "Companions", icon: "companions", locked: true },
+  { key: "companions", label: "Companions", icon: "companions", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },
   { key: "settings", label: "Settings", icon: "settings", locked: false }
@@ -22,7 +22,8 @@ const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: 
 export default function IdleTabBar({ tab, onTab, state }: { tab: IdleTab; onTab: (tab: IdleTab) => void; state: IdleState }) {
   return (
     <View style={styles.bar}>
-      {TABS.map((t) => {
+      {TABS.map((tabDef) => {
+        const t = tabDef.key === "companions" ? { ...tabDef, locked: !companionUnlocked(state, clutchMates(state.element)[0]) } : tabDef;
         const active = t.key === tab;
         return (
           <Pressable

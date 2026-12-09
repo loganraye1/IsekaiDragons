@@ -8,8 +8,8 @@ import { createIdleState, type IdleState } from "./idleState";
 export type DevSaveId = "ancientReady" | "ancientNear";
 
 export const DEV_SAVES: Array<{ id: DevSaveId; label: string; note: string }> = [
-  { id: "ancientReady", label: "Ancient, Rebirth ready", note: "Stage 40: Rebirth is available now." },
-  { id: "ancientNear", label: "Ancient, stage 36", note: "A few stages short: watch Rebirth unlock." }
+  { id: "ancientReady", label: "Ancient, Rebirth ready", note: "Stage 70: Rebirth is available now." },
+  { id: "ancientNear", label: "Ancient, stage 66", note: "A few stages short: watch Rebirth unlock." }
 ];
 
 export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
@@ -22,8 +22,9 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     eggBoosts: current.eggBoosts,
     tier: MAX_TIER,
     soulfire: 4,
-    stage: id === "ancientReady" ? 40 : 36,
-    upgrades: { claws: 24, quickening: 30, plunder: 24 },
+    stage: id === "ancientReady" ? 70 : 66,
+    upgrades: { claws: 15, quickening: 36, plunder: 29 },
+    companions: {},
     gold: 3_200_000,
     goldEarnedThisRun: 80_000_000,
     relics: { wardensCoin: 2, sunstoneFang: 1, graniteHeart: 1, coralLedger: 1 },

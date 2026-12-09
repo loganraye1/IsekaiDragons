@@ -61,17 +61,39 @@ function goldRate(state) {
   return S.killReward(state) / S.killTime(state);
 }
 
-// Greedy: buy whichever affordable upgrade adds the most gold/sec per gold spent.
+// Greedy: buy whichever option adds the most gold/sec per gold spent. Options are
+// one level of each upgrade, and for each unlocked companion either one level or
+// all levels up to its next milestone (so the x2 jump is seen ahead of time).
 function bestBuy(state) {
   const base = goldRate(state);
   let best = null;
+  const consider = (opt, next) => {
+    const value = (goldRate(next) - base) / opt.cost;
+    if (!best || value > best.value) best = { ...opt, value };
+  };
   for (const id of IDLE_CONFIG.upgradeOrder) {
     const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
-    const next = { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } };
-    const value = (goldRate(next) - base) / cost;
-    if (!best || value > best.value) best = { id, cost, value };
+    consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
+  }
+  for (const el of S.clutchMates(state.element)) {
+    if (!S.companionUnlocked(state, el)) continue;
+    const level = S.companionLevel(state, el);
+    const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
+    for (const n of new Set([1, toMilestone])) {
+      const cost = S.companionBulkCost(state, el, n);
+      consider({ kind: "companion", id: el, n, cost }, { ...state, companions: { ...state.companions, [el]: level + n } });
+    }
   }
   return best;
+}
+
+function applyBuy(state, b) {
+  return b.kind === "companion" ? S.buyCompanion(state, b.id, b.n) : S.buyUpgrade(state, b.id, b.n);
+}
+
+// Bought levels of each companion, as "a/b/c/d" in slot order.
+function companionLevels(state) {
+  return S.clutchMates(state.element).map((el) => S.companionLevel(state, el)).join("/");
 }
 
 // Live-pace value of a state: gold/sec, with a discount counted as gold saved.
@@ -126,7 +148,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
   while (!S.canEvolve(state)) {
     // Buy the best upgrade whenever it's affordable (waiting for it, not cheaper ones).
     for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) {
-      state = S.buyUpgrade(state, b.id);
+      state = applyBuy(state, b);
     }
     state = S.advance(state, STEP).state;
     runTime += STEP;
@@ -139,6 +161,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
   row.minutes += runTime / 60 / SEEDS;
   row.stage += state.stage / SEEDS;
   row.upgrades = state.upgrades;
+  row.companions = companionLevels(state);
   for (const id of state.equippedRelics) row.relics[id] = (row.relics[id] ?? 0) + 1;
   const midRun = state;
   state = S.evolve(state, rng);
@@ -148,20 +171,20 @@ for (let t = 0; t < tiersToRun; t += 1) {
 }
 
 let total = 0;
-console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder" + (useRelics ? "  relics equipped (share of runs)" : ""));
+console.log("tier  ->  next          minutes  total  stage  claws/quick/plunder  companions" + (useRelics ? "  relics equipped (share of runs)" : ""));
 rows.forEach((row, t) => {
   total += row.minutes;
   const u = row.upgrades;
   const relics = Object.entries(row.relics).map(([id, n]) => `${id} ${Math.round((n / SEEDS) * 100)}%`).join(", ");
   console.log(
-    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}${useRelics ? "  " + relics : ""}`
+    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}  ${row.companions.padEnd(10)}${useRelics ? "  " + relics : ""}`
   );
 });
 
 // ---------- Lives (Rebirth) ----------
 
 function buyAll(state) {
-  for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) state = S.buyUpgrade(state, b.id);
+  for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) state = applyBuy(state, b);
   return state;
 }
 

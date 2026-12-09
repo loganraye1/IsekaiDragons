@@ -31,6 +31,7 @@ import type { IdleLoop } from "../useIdleLoop";
 import { IDLE_DRAGON_LOOK, dragonElement, tierArt } from "../idleVisuals";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
+import CompanionList from "./CompanionList";
 
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
@@ -49,7 +50,18 @@ function upgradeEffect(id: UpgradeId, level: number) {
   }
 }
 
-export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode: BuyMode; onMode: (m: BuyMode) => void }) {
+export default function DragonTab({
+  idle,
+  mode,
+  onMode,
+  view = "upgrades"
+}: {
+  idle: IdleLoop;
+  mode: BuyMode;
+  onMode: (m: BuyMode) => void;
+  // The Companions tab shares this header (stats, gold, buy mode) and swaps the list.
+  view?: "upgrades" | "companions";
+}) {
   const { state } = idle;
   const evolveReady = canEvolve(state);
   const rebirthReady = canRebirth(state);
@@ -101,11 +113,17 @@ export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode
 
       {/* 4. Upgrade list */}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-        {evolveReady ? <EvolveRow state={state} onEvolve={idle.evolve} /> : null}
-        {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
-        {IDLE_CONFIG.upgradeOrder.map((id) => (
-          <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
-        ))}
+        {view === "companions" ? (
+          <CompanionList idle={idle} mode={mode} />
+        ) : (
+          <>
+            {evolveReady ? <EvolveRow state={state} onEvolve={idle.evolve} /> : null}
+            {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
+            {IDLE_CONFIG.upgradeOrder.map((id) => (
+              <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
+            ))}
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -276,7 +294,8 @@ function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleStat
 }
 
 const c = uiTheme.colors;
-const styles = StyleSheet.create({
+// Shared with CompanionList so its rows match the upgrade rows.
+export const rowStyles = StyleSheet.create({
   root: { flex: 1 },
   statStrip: {
     flexDirection: "row",
@@ -348,3 +367,4 @@ const styles = StyleSheet.create({
   costCount: { color: c.goldDark, fontSize: 11, fontWeight: "800" },
   costValue: { color: c.goldDark, fontSize: 14, fontWeight: "900" }
 });
+const styles = rowStyles;
