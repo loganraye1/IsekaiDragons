@@ -1,6 +1,7 @@
 // Dragon tab, below the battle stage: stat strip + buy selector, currency row,
 // and the upgrade list (Evolve appears as a highlighted row at the top when
-// it's available). Reads state and calls actions only; all math is in idleState.
+// it's available; at Ancient, Rebirth takes its place). Reads state and calls
+// actions only; all math is in idleState.
 
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,12 +12,17 @@ import {
   attacksPerSecond,
   bulkCost,
   canEvolve,
+  canRebirth,
   costDiscount,
   damagePerHit,
   evolveThreshold,
   killReward,
   maxAffordable,
+  nextStarscaleStage,
+  rebirthMinStage,
   soulfireMultiplier,
+  starscaleGain,
+  starscaleMultiplier,
   tierName,
   type IdleState
 } from "../idleState";
@@ -46,6 +52,7 @@ function upgradeEffect(id: UpgradeId, level: number) {
 export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode: BuyMode; onMode: (m: BuyMode) => void }) {
   const { state } = idle;
   const evolveReady = canEvolve(state);
+  const rebirthReady = canRebirth(state);
 
   return (
     <View style={styles.root}>
@@ -73,11 +80,21 @@ export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode
             {formatNumber(state.gold)}
           </Text>
         </View>
-        <View style={styles.inline}>
-          <GameIcon name="soulfire" size={18} />
-          <Text style={styles.soulfire} numberOfLines={1}>
-            {state.soulfire} soulfire · gold ×{formatNumber(soulfireMultiplier(state.soulfire))}
-          </Text>
+        <View style={styles.currencyRight}>
+          <View style={styles.inline}>
+            <GameIcon name="soulfire" size={18} />
+            <Text style={styles.soulfire} numberOfLines={1}>
+              {state.soulfire} soulfire · gold ×{formatNumber(soulfireMultiplier(state.soulfire))}
+            </Text>
+          </View>
+          {state.starscale > 0 ? (
+            <View style={styles.inline}>
+              <GameIcon name="starscale" size={16} />
+              <Text style={styles.starscale} numberOfLines={1}>
+                {state.starscale} starscale · ×{formatNumber(starscaleMultiplier(state.starscale))}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
       <EvolveProgress state={state} />
@@ -85,6 +102,7 @@ export default function DragonTab({ idle, mode, onMode }: { idle: IdleLoop; mode
       {/* 4. Upgrade list */}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {evolveReady ? <EvolveRow state={state} onEvolve={idle.evolve} /> : null}
+        {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
         {IDLE_CONFIG.upgradeOrder.map((id) => (
           <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
         ))}
@@ -109,13 +127,25 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; la
 
 function EvolveProgress({ state }: { state: IdleState }) {
   if (state.tier >= MAX_TIER) {
+    // Ancient: the bar now tracks the stage that unlocks Rebirth, then the next Starscale.
+    const minStage = rebirthMinStage(state.depth);
+    const ready = state.stage >= minStage;
+    const target = nextStarscaleStage(state);
+    const ratio = ready ? 1 : Math.min(1, state.stage / minStage);
     return (
       <View style={styles.evolveProgress}>
-        <Text style={styles.evolveNote}>{tierName(state.tier)}: highest tier reached</Text>
+        <View style={styles.evolveTrack}>
+          <View style={[styles.evolveFill, styles.rebirthFill, { width: `${ratio * 100}%` }]} />
+        </View>
+        <Text style={styles.evolveNote}>
+          {ready
+            ? `Rebirth ready: +${starscaleGain(state)} starscale. Push to stage ${target} for +${starscaleGain(state) + 1}.`
+            : `Rebirth unlocks at stage ${minStage}: stage ${state.stage} / ${minStage}`}
+        </Text>
       </View>
     );
   }
-  const threshold = evolveThreshold(state.tier);
+  const threshold = evolveThreshold(state.tier, state.depth);
   const ratio = Math.min(1, state.goldEarnedThisRun / threshold);
   return (
     <View style={styles.evolveProgress}>
@@ -167,6 +197,49 @@ function EvolveRow({ state, onEvolve }: { state: IdleState; onEvolve: () => void
       >
         <Text style={styles.costCount}>{confirm ? "Sure?" : "Evolve"}</Text>
         {confirm ? <Text style={styles.costValue}>Tap again</Text> : <GameIcon name="evolve" size={20} />}
+      </Pressable>
+    </View>
+  );
+}
+
+function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(false), 3000);
+    return () => clearTimeout(t);
+  }, [confirm]);
+  const gain = starscaleGain(state);
+  const after = state.starscale + gain;
+  return (
+    <View style={[styles.row, styles.rebirthRow]}>
+      <View style={[styles.iconFrame, styles.rebirthIconFrame]}>
+        <DragonImage
+          element={dragonElement(state.element)}
+          stage={tierArt(0).stage}
+          dragonClass={IDLE_DRAGON_LOOK.dragonClass}
+          path={IDLE_DRAGON_LOOK.path}
+          size={40}
+        />
+      </View>
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName}>Rebirth → Depth {state.depth + 1}</Text>
+        <Text style={styles.rowEffect}>
+          +{gain} starscale: damage & gold ×{formatNumber(starscaleMultiplier(state.starscale))} → ×
+          {formatNumber(starscaleMultiplier(after))}. Choose a relic. Back to Hatchling; soulfire resets, egg and relics stay.
+        </Text>
+      </View>
+      <Pressable
+        onPress={() => {
+          if (confirm) {
+            setConfirm(false);
+            onRebirth();
+          } else setConfirm(true);
+        }}
+        style={[styles.costButton, styles.rebirthButton]}
+      >
+        <Text style={[styles.costCount, styles.rebirthText]}>{confirm ? "Sure?" : "Rebirth"}</Text>
+        {confirm ? <Text style={[styles.costValue, styles.rebirthText]}>Tap again</Text> : <GameIcon name="starscale" size={20} />}
       </Pressable>
     </View>
   );
@@ -229,6 +302,13 @@ const styles = StyleSheet.create({
   currency: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 14, paddingTop: 8, gap: 8 },
   goldAmount: { color: c.gold, fontSize: 24, fontWeight: "900", flexShrink: 1 },
   soulfire: { color: "#ffb37a", fontSize: 13, fontWeight: "800", flexShrink: 1 },
+  currencyRight: { alignItems: "flex-end", gap: 2, flexShrink: 1 },
+  starscale: { color: "#9fdcff", fontSize: 12, fontWeight: "800", flexShrink: 1 },
+  rebirthFill: { backgroundColor: "#8fb8ff" },
+  rebirthRow: { borderColor: "#8fb8ff", backgroundColor: "rgba(143,184,255,0.12)" },
+  rebirthIconFrame: { borderColor: "#8fb8ff" },
+  rebirthButton: { backgroundColor: "#8fb8ff" },
+  rebirthText: { color: "#101a3a" },
   evolveProgress: { paddingHorizontal: 14, paddingTop: 4, gap: 3 },
   evolveTrack: { height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.1)", overflow: "hidden" },
   evolveFill: { height: "100%", backgroundColor: c.green },

@@ -23,7 +23,9 @@ export type IconName =
   | "stats"
   | "settings"
   | "defeated"
-  | "hourglass";
+  | "hourglass"
+  | "starscale"
+  | "eye";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -188,6 +190,51 @@ function renderIcon(name: IconName) {
           <Rect x="4.8" y="10.6" width="14.4" height="10.6" rx="2.2" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.3} />
           <Circle cx="12" cy="15" r="1.5" fill="#6b4512" />
           <Rect x="11.35" y="15.2" width="1.3" height="3.2" rx="0.6" fill="#6b4512" />
+        </>
+      );
+
+    // A dragon scale holding a star: Starscale, the Rebirth currency.
+    case "starscale":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-star" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#e9f6ff" />
+              <Stop offset="0.5" stopColor="#8fd8ff" />
+              <Stop offset="1" stopColor="#7a5cff" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M12 1.8 C16.6 4.4 19.6 8.4 19.6 13 C19.6 18 16 21.6 12 22.2 C8 21.6 4.4 18 4.4 13 C4.4 8.4 7.4 4.4 12 1.8 Z"
+            fill="url(#gi-star)"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M12 7 L13.4 11.6 L18 13 L13.4 14.4 L12 19 L10.6 14.4 L6 13 L10.6 11.6 Z"
+            fill="#ffffff"
+            stroke={INK}
+            strokeWidth={0.8}
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
+    // Violet slit-pupil eye: the Dark floor's Umbral Eye.
+    case "eye":
+      return (
+        <>
+          <Path
+            d="M1.8 12 C5 6.4 8.4 4.6 12 4.6 C15.6 4.6 19 6.4 22.2 12 C19 17.6 15.6 19.4 12 19.4 C8.4 19.4 5 17.6 1.8 12 Z"
+            fill="#2a1450"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinejoin="round"
+          />
+          <Circle cx="12" cy="12" r="5.6" fill="#b884ff" stroke={INK} strokeWidth={1} />
+          <Path d="M12 7.2 C13.2 9.4 13.2 14.6 12 16.8 C10.8 14.6 10.8 9.4 12 7.2 Z" fill="#14082b" />
+          <Circle cx="14.2" cy="9.8" r="1.1" fill="#ffffff" />
         </>
       );
 

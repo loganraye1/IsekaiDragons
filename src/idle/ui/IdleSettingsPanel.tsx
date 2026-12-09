@@ -14,6 +14,7 @@ import {
   killReward,
   killTime,
   soulfireMultiplier,
+  starscaleMultiplier,
   tierName,
   type IdleState
 } from "../idleState";
@@ -22,7 +23,7 @@ import GameIcon, { type IconName } from "./GameIcon";
 
 const ICON_NAMES: IconName[] = [
   "claws", "quickening", "plunder", "coin", "soulfire", "evolve", "skull",
-  "lock", "companions", "relics", "stats", "settings", "defeated", "hourglass"
+  "lock", "companions", "relics", "stats", "settings", "defeated", "hourglass", "starscale", "eye"
 ];
 
 export default function IdleSettingsPanel({ state, onReset }: { state: IdleState; onReset: () => void }) {
@@ -38,6 +39,8 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
         <Row label="Hatched from" value={egg?.name ?? "—"} />
         <Row label="Tier" value={tierName(state.tier)} />
         <Row label="Soulfire" value={`${state.soulfire} (gold ×${formatNumber(soulfireMultiplier(state.soulfire))})`} />
+        <Row label="Depth (Rebirths)" value={String(state.depth)} />
+        <Row label="Starscale" value={`${state.starscale} (damage & gold ×${formatNumber(starscaleMultiplier(state.starscale))})`} />
         {IDLE_CONFIG.egg.boostOrder.map((id) => (
           <Row key={id} label={IDLE_CONFIG.egg.boosts[id].name} value={`${state.eggBoosts[id]}/${IDLE_CONFIG.egg.boosts[id].maxLevel}`} />
         ))}
@@ -46,7 +49,7 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Progress</Text>
         <Text style={styles.muted}>
-          Starts a brand-new game: a new egg, tier, soulfire, egg boosts and relics all reset. This can't be undone.
+          Starts a brand-new game: a new egg, tier, soulfire, egg boosts, relics, depth and Starscale all reset. This can't be undone.
         </Text>
         <Pressable
           onPress={() => {
@@ -73,7 +76,7 @@ export default function IdleSettingsPanel({ state, onReset }: { state: IdleState
           <Row label="Attacks / s" value={attacksPerSecond(state).toFixed(3)} />
           <Row label="Kill time" value={`${killTime(state).toFixed(2)} s`} />
           <Row label="Gold / kill" value={`${killReward(state).toFixed(2)} (×${goldMultiplier(state).toFixed(2)})`} />
-          <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveThreshold(state.tier))}`} />
+          <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveThreshold(state.tier, state.depth))}`} />
           <Row label="Stage / kills" value={`${state.stage} / ${state.killsInStage}`} />
           <Text style={styles.muted}>Icon set</Text>
           <View style={styles.iconGrid}>

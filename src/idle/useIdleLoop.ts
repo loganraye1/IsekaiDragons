@@ -16,6 +16,7 @@ import {
   createIdleState,
   equipRelic,
   evolve,
+  rebirth,
   hatch,
   killTime,
   maxAffordable,
@@ -197,6 +198,12 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  const doRebirth = useCallback(() => {
+    pendingSecondsRef.current = 0;
+    commit(rebirth(stateRef.current));
+    persistNow();
+  }, [commit, persistNow]);
+
   const pickRelic = useCallback((id: RelicId) => {
     commit(chooseRelic(stateRef.current, id));
     persistNow();
@@ -226,6 +233,7 @@ export function useIdleLoop() {
     buyEggBoost: buyBoost,
     hatch: doHatch,
     evolve: doEvolve,
+    rebirth: doRebirth,
     pickRelic,
     toggleRelic,
     resetSave

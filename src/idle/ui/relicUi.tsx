@@ -12,7 +12,9 @@ const RELIC_ICON: Record<RelicId, IconName> = {
   tidecallerPearl: "hourglass",
   coralLedger: "plunder",
   graniteHeart: "skull",
-  emberCrown: "soulfire"
+  emberCrown: "soulfire",
+  umbralEye: "eye",
+  voidHourglass: "hourglass"
 };
 
 export const FLOOR_COLOR: Record<VaultFloor, string> = {
@@ -52,6 +54,10 @@ export function relicEffectText(id: RelicId, level: number) {
       return `Stage-end kills pay +${pct(amount)} gold`;
     case "soulfireGold":
       return `+${pct(amount)} gold per soulfire`;
+    case "depthGold":
+      return `+${pct(amount)} gold per depth`;
+    case "offlineCap":
+      return `Offline cap ${IDLE_CONFIG.offline.maxMs / 3_600_000}h → ${IDLE_CONFIG.offline.maxMs / 3_600_000 + amount}h`;
   }
 }
 

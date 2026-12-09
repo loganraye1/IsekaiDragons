@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
 import { uiTheme } from "../constants/theme";
-import { IDLE_CONFIG, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, MAX_TIER, type VaultFloor } from "./idleConfig";
 import {
   attacksPerSecond,
   currentEnemyHp,
@@ -47,9 +47,10 @@ export default function IdleBattleView({
   width: number;
   height: number;
 }) {
-  const floor = currentFloor(state.tier);
-  const floorIndex = IDLE_CONFIG.floors.indexOf(floor);
-  const nextFloor = IDLE_CONFIG.floors[floorIndex + 1];
+  // Floors cycle with depth, so the badge counts floors within this life (one per tier).
+  const floor = currentFloor(state.tier, state.depth);
+  const floorIndex = state.tier;
+  const nextFloor = state.tier < MAX_TIER ? currentFloor(state.tier + 1, state.depth) : null;
   const art = tierArt(state.tier);
   const breath = art.breathes ? dragonBreathArt(state.element) : undefined;
 
@@ -133,7 +134,7 @@ export default function IdleBattleView({
       enemyLife.setValue(1);
       setDying(false);
       setDamageFloats([]);
-      setShownEnemy(enemyFor(currentFloor(state.tier), state.stage, state.killsInStage));
+      setShownEnemy(enemyFor(currentFloor(state.tier, state.depth), state.stage, state.killsInStage));
     } else if (killId !== p.killId && lastKills) {
       playSwing();
       // Kill: the shown enemy falls, then the next one walks in.
@@ -144,7 +145,7 @@ export default function IdleBattleView({
       Animated.timing(enemyLife, { toValue: 0, duration: deathMs, delay: swingMs * 0.3, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
         if (!finished) return;
         const now = latest.current;
-        setShownEnemy(enemyFor(currentFloor(now.tier), now.stage, now.killsInStage));
+        setShownEnemy(enemyFor(currentFloor(now.tier, now.depth), now.stage, now.killsInStage));
         setDying(false);
         Animated.timing(enemyLife, { toValue: 1, duration: walkInMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       });
@@ -182,7 +183,7 @@ export default function IdleBattleView({
   const sideMargin = width * 0.03;
   const gapLeft = sideMargin + dragonSize * 0.7;
   const gapWidth = Math.max(40, width - sideMargin - enemySize * 0.55 - gapLeft);
-  const hpRatio = dying ? 0 : Math.max(0, Math.min(1, currentEnemyHp(state) / enemyHp(state.stage)));
+  const hpRatio = dying ? 0 : Math.max(0, Math.min(1, currentEnemyHp(state) / enemyHp(state.stage, state.depth)));
 
   // Motion curves, same shapes as BattleScreen's dragonLunge / breath / recoil.
   const lungeX = attack.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.1, 0] });
@@ -222,7 +223,7 @@ export default function IdleBattleView({
               <View style={[styles.hpFill, { width: `${hpRatio * 100}%` }]} />
             </View>
             <Text style={styles.hpText}>
-              {dying ? "0" : formatNumber(Math.ceil(currentEnemyHp(state)))} / {formatNumber(Math.ceil(enemyHp(state.stage)))}
+              {dying ? "0" : formatNumber(Math.ceil(currentEnemyHp(state)))} / {formatNumber(Math.ceil(enemyHp(state.stage, state.depth)))}
             </Text>
           </View>
           {nextFloor ? (
@@ -235,13 +236,16 @@ export default function IdleBattleView({
             </View>
           ) : (
             <View style={[styles.badge, styles.badgeLocked]}>
-              <Text style={styles.badgeKicker}>DEEPEST</Text>
-              <Text style={[styles.badgeText, styles.badgeTextLocked]}>Floor</Text>
+              <Text style={styles.badgeKicker}>REBIRTH</Text>
+              <Text style={[styles.badgeText, styles.badgeTextLocked]}>Depth {state.depth + 1}</Text>
             </View>
           )}
         </View>
         <KillRow state={state} />
-        <Text style={styles.stageText}>Stage {state.stage}</Text>
+        <Text style={styles.stageText}>
+          Stage {state.stage}
+          {state.depth > 0 ? `  ·  Depth ${state.depth}` : ""}
+        </Text>
       </View>
 
       {/* Breath, between dragon and enemy */}

@@ -11,9 +11,8 @@ import { useState } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
-import { IDLE_CONFIG } from "../idle/idleConfig";
 import { formatNumber } from "../idle/formatNumber";
-import { offlineRate } from "../idle/idleState";
+import { offlineCapMs, offlineRate } from "../idle/idleState";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
@@ -86,7 +85,7 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
         <Text style={styles.reportTitle}>While you were away</Text>
         <Text style={styles.muted}>
           {formatDuration(r.elapsedMs)}
-          {r.capped ? ` (capped at ${IDLE_CONFIG.offline.maxMs / 3_600_000}h)` : ""}
+          {r.capped ? ` (capped at ${offlineCapMs(idle.state) / 3_600_000}h)` : ""}
         </Text>
         <Text style={styles.muted}>Your dragon fights at {Math.round(offlineRate(idle.state) * 100)}% speed while you're away.</Text>
         <View style={styles.reportGoldRow}>

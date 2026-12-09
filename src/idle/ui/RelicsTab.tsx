@@ -66,7 +66,9 @@ function RelicRow({ id, state, full, onToggle }: { id: RelicId; state: IdleState
           <Text style={styles.lockedName}>Undiscovered</Text>
           <View style={styles.inline}>
             <GameIcon name="lock" size={11} />
-            <Text style={[styles.floorText, { color: FLOOR_COLOR[r.floor] }]}>Drops after the {FLOOR_NAME[r.floor]} floor</Text>
+            <Text style={[styles.floorText, { color: FLOOR_COLOR[r.floor] }]}>
+              {r.floor === "dark" ? "Drops on Rebirth" : `Drops after the ${FLOOR_NAME[r.floor]} floor`}
+            </Text>
           </View>
         </View>
       </View>

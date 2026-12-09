@@ -13,15 +13,18 @@ export default function RelicOffer({ idle }: { idle: IdleLoop }) {
   const { state } = idle;
   const offer = state.relicOffer;
   if (!offer || offer.length === 0) return null;
-  // The offer comes from the run just finished: the floor below the current one.
-  const fromFloor = currentFloor(state.tier - 1);
+  // After an Evolve the offer comes from the run just finished (the previous
+  // tier's floor); after a Rebirth (back at tier 0) it comes from every floor.
+  const reborn = state.tier === 0;
+  const fromFloor = currentFloor(state.tier - 1, state.depth);
 
   return (
     <View style={styles.overlay}>
       <View style={styles.card}>
         <Text style={styles.title}>Choose a relic</Text>
         <Text style={styles.subtitle}>
-          Found in the {FLOOR_NAME[fromFloor]} floor. Keep one; finding it again levels it up.
+          {reborn ? "Reborn deeper in the Vault, with relics from every floor." : `Found in the ${FLOOR_NAME[fromFloor]} floor.`} Keep one; finding
+          it again levels it up.
         </Text>
         {offer.map((id) => {
           const r = IDLE_CONFIG.relics.list[id];

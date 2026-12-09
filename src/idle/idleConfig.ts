@@ -13,9 +13,20 @@ export type RelicId =
   | "tidecallerPearl"
   | "coralLedger"
   | "graniteHeart"
-  | "emberCrown";
+  | "emberCrown"
+  | "umbralEye"
+  | "voidHourglass";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
-export type RelicStat = "damage" | "speed" | "gold" | "offline" | "discount" | "bossGold" | "soulfireGold";
+export type RelicStat =
+  | "damage"
+  | "speed"
+  | "gold"
+  | "offline"
+  | "discount"
+  | "bossGold"
+  | "soulfireGold"
+  | "depthGold"
+  | "offlineCap";
 
 type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
 
@@ -100,13 +111,49 @@ export const IDLE_CONFIG = {
       // The stage-end kill pays +100% gold per level (one kill in ten, so ~+10% gold)
       graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 1 },
       // +5% gold per soulfire point per level
-      emberCrown: { name: "Ember Crown", floor: "fire", stat: "soulfireGold", effectPerLevel: 0.05 }
+      emberCrown: { name: "Ember Crown", floor: "fire", stat: "soulfireGold", effectPerLevel: 0.05 },
+      // Dark relics first drop on Rebirth (the Ancient run is fought on the Dark floor).
+      // +15% gold per depth per level
+      umbralEye: { name: "Umbral Eye", floor: "dark", stat: "depthGold", effectPerLevel: 0.15 },
+      // +2h to the offline cap per level (8h -> 18h at level 5)
+      voidHourglass: { name: "Void Hourglass", floor: "dark", stat: "offlineCap", effectPerLevel: 2 }
     } satisfies Record<RelicId, RelicDef>,
-    order: ["sunstoneFang", "auroraFeather", "wardensCoin", "tidecallerPearl", "coralLedger", "graniteHeart", "emberCrown"] as RelicId[]
+    order: [
+      "sunstoneFang",
+      "auroraFeather",
+      "wardensCoin",
+      "tidecallerPearl",
+      "coralLedger",
+      "graniteHeart",
+      "emberCrown",
+      "umbralEye",
+      "voidHourglass"
+    ] as RelicId[]
   },
 
-  // Warden's Vault floor per tier. Picks enemy pool + background only.
-  // Tiers past the last floor stay on the last floor.
+  // Rebirth (prestige layer 2): from Ancient, start a new life as a Hatchling one
+  // depth deeper. Keeps the egg and relics; soulfire, tier and the run reset.
+  // Pays Starscale, a permanent boost to damage and gold.
+  rebirth: {
+    // Ancient-run stage needed before Rebirth unlocks, +minStagePerDepth per depth
+    // (deeper lives Evolve faster, so their Ancient push goes further).
+    minStage: 40,
+    minStagePerDepth: 3,
+    // Starscale for reaching minStage, then +1 per this many stages beyond it.
+    baseStarscale: 4,
+    stagesPerStarscale: 4,
+    // Each Starscale multiplies damage per hit and gold per kill by (1 + this): compounds.
+    damagePerStarscale: 0.25,
+    goldPerStarscale: 0.25,
+    // Enemy HP multiplier per depth. Depth also cycles the floors (see floors).
+    hpGrowthPerDepth: 3,
+    // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
+    // don't make deeper lives' Evolves instant.
+    thresholdGrowthPerDepth: 3
+  },
+
+  // Warden's Vault floor per tier, shifted one floor per depth and cycling
+  // (depth 1: Hatchling fights on Water ... Ancient on Light). Picks enemy pool + background.
   floors: ["light", "water", "earth", "fire", "dark"] as VaultFloor[],
 
   offline: {

@@ -6,6 +6,9 @@
 //   node scripts/sim-idle-balance.js --egg max  (egg boosts at max level; default 0)
 //   node scripts/sim-idle-balance.js --relics   (pick the best relic on each Evolve;
 //                                                averages minutes over 40 seeded runs)
+//   node scripts/sim-idle-balance.js --lives 4  (whole lives with Rebirth; implies --relics.
+//                                                At Ancient, pushes until the next Starscale
+//                                                is over 2 min away, then Rebirths)
 //
 // Loads the TypeScript sources by transpiling them in memory, so the sim can
 // never drift from the game's math.
@@ -38,8 +41,10 @@ const tiersToRun = tiersArg > 0 ? Number(process.argv[tiersArg + 1]) : MAX_TIER;
 const STEP = 0.1; // seconds
 const eggArg = process.argv.indexOf("--egg");
 const eggLevel = eggArg > 0 ? process.argv[eggArg + 1] : "0";
-const useRelics = process.argv.includes("--relics");
-const SEEDS = useRelics ? 40 : 1;
+const livesArg = process.argv.indexOf("--lives");
+const lives = livesArg > 0 ? Number(process.argv[livesArg + 1]) : 0;
+const useRelics = process.argv.includes("--relics") || lives > 0;
+const SEEDS = Number(process.env.SIM_SEEDS ?? (useRelics ? 40 : 1));
 
 // Small seeded RNG (mulberry32) so relic offers repeat run to run.
 function seeded(seed) {
@@ -107,6 +112,11 @@ const hatched = S.hatch({
 });
 if (hatched.phase !== "fight") throw new Error("sim could not hatch the egg");
 console.log(`egg boosts: ${JSON.stringify(boostLevels)}${useRelics ? `, relics: best pick, average of ${SEEDS} runs` : ""}`);
+if (lives > 0) {
+  runLives();
+  process.exit(0);
+}
+
 const rows = [];
 for (let seed = 1; seed <= SEEDS; seed += 1) {
 const rng = seeded(seed);
@@ -147,3 +157,61 @@ rows.forEach((row, t) => {
     `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${u.claws}/${u.quickening}/${u.plunder}${useRelics ? "  " + relics : ""}`
   );
 });
+
+// ---------- Lives (Rebirth) ----------
+
+function buyAll(state) {
+  for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) state = S.buyUpgrade(state, b.id);
+  return state;
+}
+
+function runLives() {
+  const PUSH_LIMIT = 120; // seconds without a Starscale gain before Rebirthing
+  const results = [];
+  for (let seed = 1; seed <= SEEDS; seed += 1) {
+    const rng = seeded(seed);
+    let state = hatched;
+    for (let life = 0; life < lives; life += 1) {
+      const r = (results[life] ??= { evolveMin: 0, ancientMin: 0, stage: 0, gain: 0, starscale: 0 });
+      let time = 0;
+      // Evolves up to Ancient.
+      while (state.tier < MAX_TIER) {
+        while (!S.canEvolve(state)) {
+          state = S.advance(buyAll(state), STEP).state;
+          time += STEP;
+          if (time > 12 * 3600) throw new Error(`life ${life + 1}: stuck at tier ${state.tier} stage ${state.stage}`);
+        }
+        const midRun = state;
+        state = S.evolve(state, rng);
+        if (state.relicOffer) state = pickRelic(state, midRun);
+      }
+      r.evolveMin += time / 60 / SEEDS;
+      // Ancient: push for Starscale.
+      let ancient = 0;
+      let sinceGain = 0;
+      let lastGain = 0;
+      while (true) {
+        state = S.advance(buyAll(state), STEP).state;
+        ancient += STEP;
+        sinceGain += STEP;
+        const gain = S.starscaleGain(state);
+        if (gain > lastGain) { lastGain = gain; sinceGain = 0; }
+        if (S.canRebirth(state) && sinceGain > PUSH_LIMIT) break;
+        if (ancient > 12 * 3600) throw new Error(`life ${life + 1}: Ancient never reached Rebirth (stage ${state.stage})`);
+      }
+      r.ancientMin += ancient / 60 / SEEDS;
+      r.stage += state.stage / SEEDS;
+      r.gain += S.starscaleGain(state) / SEEDS;
+      const midRun = state;
+      state = S.rebirth(state, rng);
+      if (state.relicOffer) state = pickRelic(state, midRun);
+      r.starscale += state.starscale / SEEDS;
+    }
+  }
+  console.log("life  depth  to Ancient  at Ancient  life total  rebirth stage  +starscale  starscale after");
+  results.forEach((r, i) => {
+    console.log(
+      `${String(i + 1).padStart(4)}  ${String(i).padStart(5)}  ${r.evolveMin.toFixed(1).padStart(10)}  ${r.ancientMin.toFixed(1).padStart(10)}  ${(r.evolveMin + r.ancientMin).toFixed(1).padStart(10)}  ${r.stage.toFixed(0).padStart(13)}  ${r.gain.toFixed(1).padStart(10)}  ${r.starscale.toFixed(1).padStart(15)}`
+    );
+  });
+}

@@ -26,6 +26,9 @@ export type IdleState = {
   gold: number;
   goldEarnedThisRun: number;
   soulfire: number;
+  // Rebirths so far (0 in the first life) and Starscale banked from them.
+  depth: number;
+  starscale: number;
   tier: number; // 0..MAX_TIER
   stage: number; // starts at 1
   killsInStage: number; // 0..killsPerStage-1
@@ -61,6 +64,8 @@ export function createIdleState(now = Date.now()): IdleState {
     gold: 0,
     goldEarnedThisRun: 0,
     soulfire: 0,
+    depth: 0,
+    starscale: 0,
     tier: 0,
     stage: 1,
     killsInStage: 0,
@@ -79,7 +84,12 @@ export function createIdleState(now = Date.now()): IdleState {
 export function damagePerHit(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
   const base = dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel;
-  return base * eggBoostMultiplier(state, "warmth") * (1 + relicBonus(state, "damage"));
+  return (
+    base *
+    eggBoostMultiplier(state, "warmth") *
+    (1 + relicBonus(state, "damage")) *
+    starscaleDamageMultiplier(state.starscale)
+  );
 }
 
 /** 1 + level * effect for an egg boost. */
@@ -102,15 +112,20 @@ export function soulfireMultiplier(soulfire: number) {
 
 export function goldMultiplier(state: IdleState) {
   const plunder = 1 + state.upgrades.plunder * IDLE_CONFIG.upgrades.plunder.effectPerLevel;
-  const relics = (1 + relicBonus(state, "gold")) * (1 + relicBonus(state, "soulfireGold") * state.soulfire);
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics;
+  const relics =
+    (1 + relicBonus(state, "gold")) *
+    (1 + relicBonus(state, "soulfireGold") * state.soulfire) *
+    (1 + relicBonus(state, "depthGold") * state.depth);
+  const starscale = starscaleMultiplier(state.starscale);
+  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale;
 }
 
 // ---------- Enemies ----------
 
-export function enemyHp(stage: number) {
+/** Enemy HP at a stage; each depth (Rebirth) multiplies it. */
+export function enemyHp(stage: number, depth = 0) {
   const { baseHp, hpGrowthPerStage } = IDLE_CONFIG.enemy;
-  return baseHp * Math.pow(hpGrowthPerStage, stage - 1);
+  return baseHp * Math.pow(hpGrowthPerStage, stage - 1) * Math.pow(IDLE_CONFIG.rebirth.hpGrowthPerDepth, depth);
 }
 
 /** Base gold for a kill at this stage, before Plunder and soulfire. */
@@ -125,7 +140,7 @@ export function killReward(state: IdleState) {
 }
 
 export function hitsToKill(state: IdleState) {
-  return Math.max(1, Math.ceil(enemyHp(state.stage) / damagePerHit(state) - EPSILON));
+  return Math.max(1, Math.ceil(enemyHp(state.stage, state.depth) / damagePerHit(state) - EPSILON));
 }
 
 /** Seconds to kill a fresh enemy at the current stage. */
@@ -139,7 +154,7 @@ export function visualKillTime(state: IdleState) {
 }
 
 export function currentEnemyHp(state: IdleState) {
-  return Math.max(0, enemyHp(state.stage) - state.enemyDamageTaken);
+  return Math.max(0, enemyHp(state.stage, state.depth) - state.enemyDamageTaken);
 }
 
 // ---------- Kills ----------
@@ -187,7 +202,7 @@ export function advance(state: IdleState, seconds: number): AdvanceResult {
     const dmg = damagePerHit(s);
 
     // 1. Finish the current (possibly part-damaged) enemy.
-    const hitsLeft = Math.max(1, Math.ceil((enemyHp(s.stage) - s.enemyDamageTaken) / dmg - EPSILON));
+    const hitsLeft = Math.max(1, Math.ceil((enemyHp(s.stage, s.depth) - s.enemyDamageTaken) / dmg - EPSILON));
     // attackTimer can exceed a new, shorter interval right after a Quickening buy.
     const timeToKill = Math.max(0, hitsLeft * interval - s.attackTimer);
     if (t + EPSILON < timeToKill) {
@@ -227,16 +242,22 @@ export function offlineRate(state: IdleState) {
   return Math.min(1, IDLE_CONFIG.offline.rateMultiplier + relicBonus(state, "offline"));
 }
 
+/** Longest absence that counts (Void Hourglass adds hours). */
+export function offlineCapMs(state: IdleState) {
+  return IDLE_CONFIG.offline.maxMs + relicBonus(state, "offlineCap") * 3_600_000;
+}
+
 export function offlineEarnings(state: IdleState, now = Date.now()): OfflineResult {
   const rawElapsed = Math.max(0, now - state.lastSeenAt);
-  const elapsedMs = Math.min(rawElapsed, IDLE_CONFIG.offline.maxMs);
+  const cap = offlineCapMs(state);
+  const elapsedMs = Math.min(rawElapsed, cap);
   // Same rules as live play, over a shortened stretch of time.
   const result = advance(state, (elapsedMs / 1000) * offlineRate(state));
   return {
     ...result,
     state: { ...result.state, lastSeenAt: now },
     elapsedMs,
-    capped: rawElapsed > IDLE_CONFIG.offline.maxMs
+    capped: rawElapsed > cap
   };
 }
 
@@ -285,20 +306,21 @@ export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
 
 // ---------- Evolve (prestige layer 1) ----------
 
-export function evolveThreshold(tier: number) {
+export function evolveThreshold(tier: number, depth = 0) {
   const { baseThreshold, thresholdGrowthPerTier } = IDLE_CONFIG.evolve;
-  return baseThreshold * Math.pow(thresholdGrowthPerTier, tier);
+  return baseThreshold * Math.pow(thresholdGrowthPerTier, tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
 }
 
 export function canEvolve(state: IdleState) {
-  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveThreshold(state.tier);
+  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveThreshold(state.tier, state.depth);
 }
 
 /** `rng` returns [0, 1); pass a seeded one for repeatable relic offers (the sim does). */
 export function evolve(state: IdleState, rng: () => number = Math.random): IdleState {
   if (!canEvolve(state)) return state;
   const fresh = createIdleState(state.lastSeenAt);
-  const offer = rollRelicOffer(state, state.tier, rng);
+  // Past the first life every floor has been fought on, so the whole pool is open.
+  const offer = rollRelicOffer(state, state.depth > 0 ? IDLE_CONFIG.floors.length - 1 : state.tier, rng);
   return {
     ...fresh,
     // The egg is hatched once per game: element and egg boosts carry through every Evolve.
@@ -310,8 +332,64 @@ export function evolve(state: IdleState, rng: () => number = Math.random): IdleS
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
+    depth: state.depth,
+    starscale: state.starscale,
     tier: state.tier + 1
   };
+}
+
+// ---------- Rebirth (prestige layer 2) ----------
+
+/** Ancient-run stage at which Rebirth unlocks for this depth. */
+export function rebirthMinStage(depth: number) {
+  return IDLE_CONFIG.rebirth.minStage + depth * IDLE_CONFIG.rebirth.minStagePerDepth;
+}
+
+export function canRebirth(state: IdleState) {
+  return state.phase === "fight" && state.tier >= MAX_TIER && state.stage >= rebirthMinStage(state.depth);
+}
+
+/** Starscale a Rebirth would pay now: more the further the Ancient run has pushed. */
+export function starscaleGain(state: IdleState) {
+  if (!canRebirth(state)) return 0;
+  const { baseStarscale, stagesPerStarscale } = IDLE_CONFIG.rebirth;
+  return baseStarscale + Math.floor((state.stage - rebirthMinStage(state.depth)) / stagesPerStarscale);
+}
+
+/** Stage at which the Rebirth payout next goes up by one. */
+export function nextStarscaleStage(state: IdleState) {
+  const { stagesPerStarscale } = IDLE_CONFIG.rebirth;
+  const minStage = rebirthMinStage(state.depth);
+  if (state.stage < minStage) return minStage;
+  return minStage + (Math.floor((state.stage - minStage) / stagesPerStarscale) + 1) * stagesPerStarscale;
+}
+
+/** New life: Hatchling one depth deeper, with Starscale. Keeps egg and relics; offers a relic from every floor. */
+export function rebirth(state: IdleState, rng: () => number = Math.random): IdleState {
+  if (!canRebirth(state)) return state;
+  const fresh = createIdleState(state.lastSeenAt);
+  const offer = rollRelicOffer(state, IDLE_CONFIG.floors.length - 1, rng);
+  return {
+    ...fresh,
+    phase: "fight",
+    element: state.element,
+    eggBoosts: state.eggBoosts,
+    relics: state.relics,
+    equippedRelics: state.equippedRelics,
+    relicOffer: offer.length > 0 ? offer : null,
+    depth: state.depth + 1,
+    starscale: state.starscale + starscaleGain(state),
+    tier: 0
+  };
+}
+
+/** Gold multiplier from Starscale. Compounds, so it keeps pace with deeper enemies. */
+export function starscaleMultiplier(starscale: number) {
+  return Math.pow(1 + IDLE_CONFIG.rebirth.goldPerStarscale, starscale);
+}
+
+export function starscaleDamageMultiplier(starscale: number) {
+  return Math.pow(1 + IDLE_CONFIG.rebirth.damagePerStarscale, starscale);
 }
 
 // ---------- Relics ----------
@@ -335,15 +413,15 @@ export function relicFloorIndex(id: RelicId) {
   return IDLE_CONFIG.floors.indexOf(IDLE_CONFIG.relics.list[id].floor);
 }
 
-/** Relics an Evolve from `tier` can offer: reached floors only, and not already at max level. */
-export function relicPool(state: IdleState, tier: number) {
+/** Relics from floors up to `maxFloorIndex` that aren't at max level yet. */
+export function relicPool(state: IdleState, maxFloorIndex: number) {
   return IDLE_CONFIG.relics.order.filter(
-    (id) => relicFloorIndex(id) <= tier && relicLevel(state, id) < IDLE_CONFIG.relics.maxLevel
+    (id) => relicFloorIndex(id) <= maxFloorIndex && relicLevel(state, id) < IDLE_CONFIG.relics.maxLevel
   );
 }
 
-export function rollRelicOffer(state: IdleState, tier: number, rng: () => number = Math.random): RelicId[] {
-  const pool = [...relicPool(state, tier)];
+export function rollRelicOffer(state: IdleState, maxFloorIndex: number, rng: () => number = Math.random): RelicId[] {
+  const pool = [...relicPool(state, maxFloorIndex)];
   // Fisher-Yates, then take the first few.
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
@@ -382,9 +460,10 @@ export function tierName(tier: number) {
   return IDLE_CONFIG.tiers[Math.min(Math.max(0, tier), MAX_TIER)];
 }
 
-export function currentFloor(tier: number): VaultFloor {
+/** Floor fought on at this tier and depth: each depth shifts one floor along, cycling. */
+export function currentFloor(tier: number, depth = 0): VaultFloor {
   const floors = IDLE_CONFIG.floors;
-  return floors[Math.min(Math.max(0, tier), floors.length - 1)];
+  return floors[(Math.max(0, tier) + Math.max(0, depth)) % floors.length];
 }
 
 // ---------- Egg phase ----------
