@@ -74,6 +74,14 @@ export function rarityColor(r: number) {
 export default function GearTab({ idle }: { idle: IdleLoop }) {
   const state = idle.state;
   const [open, setOpen] = useState<GearSlot | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const bulk = Math.floor(state.forge.ore / forgeCost());
+  const runForgeAll = () => {
+    const r = idle.forgeAll();
+    if (!r) return;
+    const kept = r.equipped.map((p) => `${rarityName(p.rarity)} ${G.slots[p.slot].name}`).join(", ");
+    setSummary(`Forged ${r.forged}: best ${rarityName(r.best)}. ${kept ? `Equipped ${kept}.` : "Nothing beat your gear."} Salvaged ${r.salvaged} for ${formatNumber(r.shards)} Shards.`);
+  };
   const f = state.forge;
   const level = forgeLevel(state);
   const atMax = level >= G.forge.maxLevel;
@@ -110,14 +118,16 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
             <Text style={styles.ore}>{formatNumber(Math.floor(f.ore))}</Text> Ore · <Text style={styles.shards}>{formatNumber(f.shards)}</Text> Shards
           </Text>
           <Pressable
-            onPress={idle.forgeGear}
+            onPress={runForgeAll}
             disabled={!canForge(state)}
             style={({ pressed }) => [styles.button, !canForge(state) && styles.buttonOff, pressed && styles.pressed]}
             accessibilityRole="button"
           >
-            <Text style={[styles.buttonText, !canForge(state) && styles.buttonTextOff]}>Forge · {forgeCost()} Ore</Text>
+            <Text style={[styles.buttonText, !canForge(state) && styles.buttonTextOff]}>{bulk > 1 ? `Forge all · ${bulk}` : "Forge all"}</Text>
           </Pressable>
         </View>
+        <Text style={styles.small}>Forge one at the anvil above: strike in the glow and Perfect strikes raise its stats up to +{Math.round(G.strikes.strikeBonus * 100)}%. Forge all makes every piece you can afford with plain strikes, keeps what beats your gear and salvages the rest.</Text>
+        {summary ? <Text style={styles.summary}>{summary}</Text> : null}
         <Text style={styles.small}>Ore comes from stage bosses ({G.ore.boss}), elite waves ({G.ore.elite}), bounties ({G.ore.bounty}) and the daily gift, also while you're away.</Text>
       </View>
 
@@ -245,6 +255,7 @@ function PieceDetail({ piece, shards, onUpgrade }: { piece: GearPiece; shards: n
 }
 
 const styles = StyleSheet.create({
+  summary: { color: c.text, fontSize: 12, fontWeight: "700", backgroundColor: "rgba(255,210,94,0.1)", borderRadius: 8, padding: 8 },
   content: { padding: 12, gap: 10, paddingBottom: 24 },
   card: { backgroundColor: c.panelRaised, borderColor: c.border, borderWidth: 1, borderRadius: uiTheme.radius.sm, padding: 12, gap: 8 },
   offer: { borderWidth: 2, backgroundColor: "rgba(255,255,255,0.12)" },

@@ -67,20 +67,21 @@ function pick<T>(items: T[], weights: number[], rng: () => number): T {
   return items[items.length - 1];
 }
 
-function rollValue(range: readonly [number, number], rarity: number, rng: () => number) {
+function rollValue(range: readonly [number, number], rarity: number, rng: () => number, quality = 0) {
   const [lo, hi] = range;
-  const v = (lo + (hi - lo) * rng()) * G().rarities[rarity].statMultiplier;
+  const v = (lo + (hi - lo) * rng()) * G().rarities[rarity].statMultiplier * (1 + G().strikes.strikeBonus * quality);
   return Math.round(v * 10000) / 10000;
 }
 
 /** Make a random piece at the given Forge level. */
-export function rollPiece(level: number, id: number, rng: () => number): GearPiece {
+export function rollPiece(level: number, id: number, rng: () => number, quality = 0): GearPiece {
+  const q = Math.min(1, Math.max(0, quality));
   const { slots, extras, extraTiers } = G();
   const slotIds = Object.keys(slots) as GearSlot[];
   const slot = slotIds[Math.floor(rng() * slotIds.length) % slotIds.length];
   const rarity = pick([0, 1, 2, 3, 4], rarityOdds(level), rng);
   const mainStat = slots[slot].main;
-  const main = { stat: mainStat, value: rollValue(slots[slot].range, rarity, rng) };
+  const main = { stat: mainStat, value: rollValue(slots[slot].range, rarity, rng, q) };
   const rolls: GearRoll[] = [];
   const count = G().rarities[rarity].extras;
   for (let n = 0; n < count; n += 1) {
@@ -91,7 +92,7 @@ export function rollPiece(level: number, id: number, rng: () => number): GearPie
     if (pool.length === 0) pool = (Object.keys(extras) as GearStat[]).filter((s) => !taken.has(s));
     if (pool.length === 0) break;
     const stat = pool[Math.floor(rng() * pool.length) % pool.length];
-    rolls.push({ stat, value: rollValue(extras[stat].range, rarity, rng) });
+    rolls.push({ stat, value: rollValue(extras[stat].range, rarity, rng, q) });
   }
   return { id, slot, rarity, level: 1, main, extras: rolls };
 }
@@ -140,12 +141,19 @@ export function canForge(state: IdleState) {
   return !state.forge?.offer && (state.forge?.ore ?? 0) >= forgeCost();
 }
 
-/** Spend Ore on a random piece; it waits as the offer until equipped or salvaged. */
-export function forgeGear(state: IdleState, rng: () => number = Math.random): IdleState {
+/** Strike quality (0..1) from the minigame's strikes ("perfect" | "good" | "miss"). */
+export function strikeQuality(strikes: Array<"perfect" | "good" | "miss">) {
+  const { count, perfect, good } = G().strikes;
+  const score = strikes.slice(0, count).reduce((a, s) => a + (s === "perfect" ? perfect : s === "good" ? good : 0), 0);
+  return score / count;
+}
+
+/** Spend Ore on a random piece; it waits as the offer until equipped or salvaged. `quality` is the minigame's strike quality. */
+export function forgeGear(state: IdleState, rng: () => number = Math.random, quality = 0): IdleState {
   if (!canForge(state)) return state;
   const f = state.forge;
   const level = forgeLevel(state);
-  const piece = rollPiece(level, f.nextId, rng);
+  const piece = rollPiece(level, f.nextId, rng, quality);
   return {
     ...state,
     forge: { ...f, ore: f.ore - forgeCost(), xp: f.xp + forgeCost(), offer: piece, nextId: f.nextId + 1 },
@@ -170,6 +178,35 @@ export function equipOffer(state: IdleState): IdleState {
     gear: { ...state.gear, [f.offer.slot]: f.offer },
     forge: { ...f, offer: null, shards: f.shards + (old ? salvageValue(old) : 0) }
   };
+}
+
+export type ForgeAllResult = { forged: number; equipped: GearPiece[]; salvaged: number; shards: number; best: number };
+
+/**
+ * Forge every piece the Ore pays for (no strike bonus). Each is kept when it
+ * can become better than the piece in its slot (gearPotential), which is then
+ * salvaged; otherwise it's salvaged. Waits for a pending offer to be decided.
+ */
+export function forgeAll(state: IdleState, rng: () => number = Math.random): { state: IdleState; result: ForgeAllResult } {
+  let s = state;
+  const result: ForgeAllResult = { forged: 0, equipped: [], salvaged: 0, shards: 0, best: -1 };
+  const shards0 = s.forge?.shards ?? 0;
+  while (canForge(s)) {
+    s = forgeGear(s, rng);
+    const offer = s.forge.offer!;
+    const current = s.gear?.[offer.slot];
+    result.forged += 1;
+    result.best = Math.max(result.best, offer.rarity);
+    if (!current || gearPotential(offer) > gearPotential(current)) {
+      s = equipOffer(s);
+      result.equipped = [...result.equipped.filter((p) => p.slot !== offer.slot), offer];
+    } else {
+      s = salvageOffer(s);
+      result.salvaged += 1;
+    }
+  }
+  result.shards = (s.forge?.shards ?? 0) - shards0;
+  return { state: s, result };
 }
 
 /** Salvage the offer for Shards. */

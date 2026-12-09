@@ -199,6 +199,44 @@ const SOUNDS = {
     return finish(o, 0.6);
   },
 
+  // Forge: a hammer on the anvil. A metallic clang (inharmonic, quick decay) over a knock.
+  clang() {
+    const o = buf(0.7);
+    noise(o, { amp: 0.6, attack: 0.001, decay: 0.012, length: 0.05, lowpass: 0.7, highpass: 0.6 });
+    tone(o, { f0: 180, f1: 120, glide: 0.04, amp: 0.5, attack: 0.001, decay: 0.05, length: 0.15 });
+    [[1, 0.35, 0.35], [2.32, 0.22, 0.22], [3.71, 0.14, 0.16], [5.13, 0.08, 0.1]].forEach(([r, a, d]) =>
+      tone(o, { f0: 820 * r, amp: a, attack: 0.001, decay: d, length: d * 5 }));
+    soften(o, 0.6);
+    return finish(o, 0.55);
+  },
+  // A perfect strike: a brighter, longer ring with a little chime on top.
+  clangPerfect() {
+    const o = buf(1.1);
+    noise(o, { amp: 0.6, attack: 0.001, decay: 0.012, length: 0.05, lowpass: 0.75, highpass: 0.6 });
+    tone(o, { f0: 200, f1: 130, glide: 0.04, amp: 0.5, attack: 0.001, decay: 0.05, length: 0.15 });
+    [[1, 0.4, 0.6], [2.32, 0.26, 0.4], [3.71, 0.18, 0.3], [5.13, 0.1, 0.2]].forEach(([r, a, d]) =>
+      tone(o, { f0: 980 * r, amp: a, attack: 0.001, decay: d, length: d * 5 }));
+    bell(o, { start: 0.06, f: E6, amp: 0.22, decay: 0.5, bright: 0.5 });
+    soften(o, 0.62);
+    return finish(o, 0.6);
+  },
+  // A missed strike: a dull knock, no ring.
+  clangMiss() {
+    const o = buf(0.25);
+    noise(o, { amp: 0.5, attack: 0.002, decay: 0.03, length: 0.12, lowpass: 0.15 });
+    tone(o, { f0: 150, f1: 90, glide: 0.05, amp: 0.6, attack: 0.002, decay: 0.05, length: 0.15 });
+    soften(o, 0.4);
+    return finish(o, 0.45);
+  },
+  // A piece comes out of the forge: a rising shimmer.
+  forgeReveal() {
+    const o = buf(1.2);
+    [B5, E6, G6, B6, E6 * 2].forEach((f, i) => bell(o, { start: i * 0.07, f, amp: 0.26, decay: 0.45, bright: 0.7 }));
+    noise(o, { amp: 0.15, attack: 0.25, decay: 0.3, length: 0.8, lowpass: 0.5, highpass: 0.9 });
+    soften(o, 0.55);
+    return finish(o, 0.6);
+  },
+
   // Claw: a quick, airy scratch. Plays often (throttled), so it is tiny and quiet.
   claw() {
     const o = buf(0.12);

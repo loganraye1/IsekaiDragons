@@ -123,6 +123,10 @@ export const IDLE_CONFIG = {
     // (fractions add up: the Forge counts whole Ore)
     ore: { boss: 0.05, elite: 1, bounty: 2 },
     forge: { oreCost: 5, maxLevel: 20, levelXpBase: 25, levelXpGrowth: 1.3 },
+    // Forge minigame: three hammer strikes, Perfect 1 / Good 0.5 / Miss 0;
+    // their average (the strike quality, 0..1) raises every roll on the piece
+    // by up to strikeBonus. Rarity never changes. Forge all uses quality 0.
+    strikes: { count: 3, strikeBonus: 0.15, perfect: 1, good: 0.5 },
     rarities: [
       { name: "Common", color: "#c9c3dc", weight: 80, perLevel: -3.5, fromLevel: 1, statMultiplier: 1, extras: 0, maxLevel: 10, salvage: 1, upgradeCostMultiplier: 1 },
       { name: "Uncommon", color: "#7fe08a", weight: 18, perLevel: 0.7, fromLevel: 1, statMultiplier: 1.4, extras: 1, maxLevel: 15, salvage: 3, upgradeCostMultiplier: 1.5 },

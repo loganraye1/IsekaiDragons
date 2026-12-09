@@ -11,7 +11,8 @@ import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
 type SfxName = "kill" | "stageClear" | "stageClear2" | "stageClear3" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect" | "achievement"
-  | "claw" | "claw2" | "tail" | "breath" | "frenzy" | "inferno" | "goldRush";
+  | "claw" | "claw2" | "tail" | "breath" | "frenzy" | "inferno" | "goldRush"
+  | "clang" | "clangPerfect" | "clangMiss" | "forgeReveal";
 type HapticKind = "light" | "select" | "medium" | "success" | "rebirth";
 
 const SOURCES: Record<SfxName, number> = {
@@ -29,6 +30,10 @@ const SOURCES: Record<SfxName, number> = {
   collect: require("../../assets/sfx/collect.wav"),
   claw: require("../../assets/sfx/claw.wav"),
   claw2: require("../../assets/sfx/claw2.wav"),
+  clang: require("../../assets/sfx/clang.wav"),
+  clangPerfect: require("../../assets/sfx/clangPerfect.wav"),
+  clangMiss: require("../../assets/sfx/clangMiss.wav"),
+  forgeReveal: require("../../assets/sfx/forgeReveal.wav"),
   tail: require("../../assets/sfx/tail.wav"),
   breath: require("../../assets/sfx/breath.wav"),
   frenzy: require("../../assets/sfx/frenzy.wav"),
@@ -63,6 +68,11 @@ const CUES = {
   eggBoost: { sfx: "buy", volume: 0.6, haptic: "select", minGapMs: 60 },
   hatch: { sfx: "hatch", volume: 0.9, haptic: "success", minGapMs: 0 },
   collect: { sfx: "collect", volume: 0.7, haptic: "light", minGapMs: 0 },
+  // Forge minigame
+  strikeGood: { sfx: "clang", volume: 0.7, haptic: "light", minGapMs: 0 },
+  strikePerfect: { sfx: "clangPerfect", volume: 0.8, haptic: "medium", minGapMs: 0 },
+  strikeMiss: { sfx: "clangMiss", volume: 0.6, haptic: "select", minGapMs: 0 },
+  forgeReveal: { sfx: "forgeReveal", volume: 0.75, haptic: "success", minGapMs: 0 },
   achievement: { sfx: "achievement", volume: 0.6, haptic: "light", minGapMs: 400 }
 } satisfies Record<string, CueDef>;
 

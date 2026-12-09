@@ -36,7 +36,7 @@ import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
 import { claimDaily, dayKey } from "./idleDaily";
-import { equipOffer, forgeGear, salvageOffer, upgradeGear } from "./idleGear";
+import { equipOffer, forgeAll, forgeGear, salvageOffer, upgradeGear, type ForgeAllResult } from "./idleGear";
 import type { GearSlot } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 
@@ -263,7 +263,22 @@ export function useIdleLoop() {
     persistNow();
     cue(sound);
   }, [commit, persistNow]);
-  const forge = useCallback(() => gearAction((s) => forgeGear(s), "collect"), [gearAction]);
+  // quality: the Forge minigame's strike quality (0..1); the scene plays its own sounds.
+  const forge = useCallback((quality = 0) => {
+    const current = stateRef.current;
+    const next = forgeGear(current, Math.random, quality);
+    if (next === current) return;
+    commit(next);
+    persistNow();
+  }, [commit, persistNow]);
+  const forgeEverything = useCallback((): ForgeAllResult | null => {
+    const { state: next, result } = forgeAll(stateRef.current);
+    if (result.forged === 0) return null;
+    commit(next);
+    persistNow();
+    cue("forgeReveal");
+    return result;
+  }, [commit, persistNow]);
   const equipGear = useCallback(() => gearAction(equipOffer, "buy"), [gearAction]);
   const salvageGear = useCallback(() => gearAction(salvageOffer, "buy"), [gearAction]);
   const upgradeGearAt = useCallback((slot: GearSlot) => gearAction((s) => upgradeGear(s, slot), "buy"), [gearAction]);
@@ -383,6 +398,7 @@ export function useIdleLoop() {
     claimBounty: claimBountyAt,
     claimDaily: claimDailyGift,
     forgeGear: forge,
+    forgeAll: forgeEverything,
     equipGear,
     salvageGear,
     upgradeGear: upgradeGearAt,

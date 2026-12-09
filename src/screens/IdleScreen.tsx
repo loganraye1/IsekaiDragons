@@ -11,6 +11,10 @@ import { useEffect, useState } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
+import ForgeScene from "../idle/scenes/ForgeScene";
+import DenScene from "../idle/scenes/DenScene";
+import VaultScene from "../idle/scenes/VaultScene";
+import HallScene from "../idle/scenes/HallScene";
 import AbilityBar from "../idle/ui/AbilityBar";
 import { claimableBounties } from "../idle/idleBounties";
 import { dailyReady, dayKey } from "../idle/idleDaily";
@@ -88,14 +92,23 @@ export default function IdleScreen() {
   // Phones only: cap the stage on wide windows (web/tablet) so it stays portrait-shaped.
   const stageWidth = Math.min(width, 560);
   const stageHeight = Math.round(height * BATTLE_SHARE);
+  // Each tab but Dragon and Settings has its own scene in the battle's place; its chip goes back to the fight.
+  const toBattle = () => setTab("dragon");
+  const sceneProps = { idle, width: stageWidth, height: stageHeight, onBattle: toBattle };
+  const scene =
+    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : null;
 
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
       <View style={[styles.column, { width: stageWidth }]}>
-        <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
-        {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). */}
-        <AbilityBar idle={idle} top={58} />
+        <View style={{ width: stageWidth, height: stageHeight }}>
+          {/* The fight keeps running (and stays mounted) under a tab's scene. */}
+          <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
+          {scene ? <View style={StyleSheet.absoluteFill}>{scene}</View> : null}
+        </View>
+        {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). Battle only. */}
+        {scene ? null : <AbilityBar idle={idle} top={58} />}
         <View style={styles.body}>
           {tab === "settings" ? (
             <IdleSettingsPanel
@@ -119,7 +132,7 @@ export default function IdleScreen() {
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />
         {/* Toast sits under the stage line, clear of the HP bar and the companions; below a tip if one is up. */}
-        <AchievementToast batch={idle.lastAchievements} top={hint ? stageHeight - 64 : Math.round(stageHeight * 0.3) + 18} />
+        <AchievementToast batch={idle.lastAchievements} top={hint ? stageHeight - 64 : scene ? 50 : Math.round(stageHeight * 0.3) + 18} />
         {hint ? (
           <HintBanner
             hint={hint}
