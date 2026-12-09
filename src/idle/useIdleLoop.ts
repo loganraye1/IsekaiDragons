@@ -33,6 +33,7 @@ import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
+import { claimBounty, refreshBounties } from "./idleBounties";
 import type { AttackKind } from "./idleCombat";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean };
@@ -70,8 +71,9 @@ export function useIdleLoop() {
   }, []);
 
   const commit = useCallback((incoming: IdleState) => {
-    // Every committed state is checked for newly met achievements (cheap: ~40 checks).
-    const { state: next, earned } = claimAchievements(incoming);
+    // Every committed state refills due bounty slots and is checked for newly
+    // met achievements (cheap: ~40 checks).
+    const { state: next, earned } = claimAchievements(refreshBounties(incoming));
     if (earned.length > 0 && loadedRef.current) {
       achievementBatchRef.current += 1;
       setLastAchievements({ id: achievementBatchRef.current, ids: earned });
@@ -217,6 +219,15 @@ export function useIdleLoop() {
     cue("relic");
   }, [commit, persistNow]);
 
+  const claimBountyAt = useCallback((index: number) => {
+    const current = stateRef.current;
+    const next = claimBounty(current, index);
+    if (next === current) return;
+    commit(next);
+    persistNow();
+    cue("collect");
+  }, [commit, persistNow]);
+
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
     persistNow();
@@ -329,6 +340,7 @@ export function useIdleLoop() {
     buy,
     buyCompanion: buyCompanionLevels,
     triggerAbility: activateAbility,
+    claimBounty: claimBountyAt,
     pickEgg,
     tapEgg: tap,
     buyEggBoost: buyBoost,

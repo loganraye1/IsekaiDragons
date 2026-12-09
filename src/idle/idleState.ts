@@ -13,6 +13,7 @@ import {
   type UpgradeId,
   type VaultFloor
 } from "./idleConfig";
+import type { BountySlot } from "./idleBounties";
 import { attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
@@ -38,6 +39,9 @@ export type IdleStats = {
   lifeStartSeconds: number; // fightSeconds when the current life began
   fastestLifeSeconds: number | null; // shortest life from hatch/Rebirth to Rebirth
   formsSeen: string[]; // every evolution form ever reached (idleForms formId)
+  levelsBought: number; // upgrade + companion levels bought
+  abilityUses: number;
+  bountiesClaimed: number;
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -58,7 +62,10 @@ export function createStats(now = Date.now()): IdleStats {
     awayMs: 0,
     lifeStartSeconds: 0,
     fastestLifeSeconds: null,
-    formsSeen: []
+    formsSeen: [],
+    levelsBought: 0,
+    abilityUses: 0,
+    bountiesClaimed: 0
   };
 }
 
@@ -91,6 +98,9 @@ export type IdleState = {
   // Active abilities unlocked so far, with their timers in fight seconds
   // (stats.fightSeconds). Kept through every reset once unlocked.
   abilities: Partial<Record<AbilityId, AbilityTimer>>;
+  // Bounty slots (idleBounties) and the counter that seeds the next roll. Kept through every reset.
+  bounties: BountySlot[];
+  bountySeed: number;
   // Relics: owned levels (kept for the whole game), which are equipped, and an
   // Evolve offer still waiting for the player's pick (null when none).
   relics: Partial<Record<RelicId, number>>;
@@ -141,6 +151,8 @@ export function createIdleState(now = Date.now()): IdleState {
     evolvePath: [],
     achievements: [],
     abilities: {},
+    bounties: [],
+    bountySeed: 0,
     relics: {},
     equippedRelics: [],
     relicOffer: null,
@@ -488,7 +500,8 @@ export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
   return {
     ...state,
     gold: Math.max(0, state.gold - cost),
-    upgrades: { ...state.upgrades, [id]: state.upgrades[id] + n }
+    upgrades: { ...state.upgrades, [id]: state.upgrades[id] + n },
+    stats: { ...state.stats, levelsBought: (state.stats.levelsBought ?? 0) + n }
   };
 }
 
@@ -585,7 +598,8 @@ export function buyCompanion(state: IdleState, element: IdleElement, n = 1): Idl
   return {
     ...state,
     gold: Math.max(0, state.gold - cost),
-    companions: { ...state.companions, [element]: companionLevel(state, element) + n }
+    companions: { ...state.companions, [element]: companionLevel(state, element) + n },
+    stats: { ...state.stats, levelsBought: (state.stats.levelsBought ?? 0) + n }
   };
 }
 
@@ -641,6 +655,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     seenHints: state.seenHints,
     achievements: state.achievements,
     abilities: unlockAbilities(state.abilities, state.tier + 1),
+    bounties: state.bounties ?? [],
+    bountySeed: state.bountySeed ?? 0,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -699,6 +715,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     seenHints: state.seenHints,
     achievements: state.achievements,
     abilities: state.abilities ?? {},
+    bounties: state.bounties ?? [],
+    bountySeed: state.bountySeed ?? 0,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,
@@ -775,7 +793,11 @@ export function abilityCooldown(state: IdleState, id: AbilityId) {
 export function triggerAbility(state: IdleState, id: AbilityId): IdleState {
   if (state.phase !== "fight" || !abilityUnlocked(state, id) || abilityReadyIn(state, id) > EPSILON) return state;
   const now = state.stats.fightSeconds;
-  return { ...state, abilities: { ...state.abilities, [id]: { activeUntil: now + abilityDuration(state, id), readyAt: now + abilityCooldown(state, id) } } };
+  return {
+    ...state,
+    abilities: { ...state.abilities, [id]: { activeUntil: now + abilityDuration(state, id), readyAt: now + abilityCooldown(state, id) } },
+    stats: { ...state.stats, abilityUses: (state.stats.abilityUses ?? 0) + 1 }
+  };
 }
 
 /** Gold multiplier from Starscale. Compounds, so it keeps pace with deeper enemies. */

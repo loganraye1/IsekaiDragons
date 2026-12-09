@@ -56,6 +56,23 @@ export const IDLE_CONFIG = {
 
   upgradeOrder: ["claws", "tail", "breath", "quickening", "plunder"] as UpgradeId[],
 
+  // Bounties: a few short goals at a time. Progress counts from lifetime
+  // counters, so it carries through Evolve and Rebirth. Claiming pays a gold
+  // burst worth rewardSeconds of the current idle gold rate; the slot then
+  // refills after refreshSeconds of fight time (time away counts too).
+  bounties: {
+    slots: 3,
+    refreshSeconds: 600,
+    kinds: {
+      kills: { target: 150, rewardSeconds: 120 },
+      stages: { target: 10, rewardSeconds: 120 },
+      // target = this many seconds of the idle gold rate when the bounty is rolled
+      gold: { target: 180, rewardSeconds: 150 },
+      abilities: { target: 2, rewardSeconds: 120 },
+      levels: { target: 20, rewardSeconds: 90 }
+    }
+  },
+
   // Active abilities: tap for a short burst, then they recharge. Timers run on
   // fight time (stats.fightSeconds), so time away recharges them too (at the
   // offline rate). Each unlocks the first time the dragon reaches its tier and

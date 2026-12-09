@@ -1,4 +1,4 @@
-// Stats tab: a Stats | Achievements switch. Stats shows the current life,
+// Stats tab: a Bounties | Stats | Achievements switch. Bounties is in BountyList. Stats shows the current life,
 // all-time totals, records and time from state.stats (kept through Evolve and
 // Rebirth; only a full reset clears it). Achievements is in AchievementList.
 
@@ -12,8 +12,11 @@ import { perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 import AchievementList from "./AchievementList";
+import BountyList from "./BountyList";
 
-export type StatsView = "stats" | "achievements";
+export type StatsView = "bounties" | "stats" | "achievements";
+
+const VIEW_LABEL: Record<StatsView, string> = { bounties: "Bounties", stats: "Stats", achievements: "Achievements" };
 
 /** 1h 05m / 12m 30s / 45s */
 export function formatSeconds(totalSeconds: number) {
@@ -29,17 +32,27 @@ function formatDate(ms: number) {
   return new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-export default function StatsTab({ state, view, onView }: { state: IdleState; view: StatsView; onView: (v: StatsView) => void }) {
+export default function StatsTab({
+  state,
+  view,
+  onView,
+  onClaim
+}: {
+  state: IdleState;
+  view: StatsView;
+  onView: (v: StatsView) => void;
+  onClaim: (index: number) => void;
+}) {
   return (
     <View style={styles.root}>
       <View style={styles.switch}>
-        {(["stats", "achievements"] as const).map((v) => (
+        {(["bounties", "stats", "achievements"] as const).map((v) => (
           <Pressable key={v} onPress={() => onView(v)} style={[styles.switchButton, view === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: view === v }}>
-            <Text style={[styles.switchText, view === v && styles.switchTextActive]}>{v === "stats" ? "Stats" : "Achievements"}</Text>
+            <Text style={[styles.switchText, view === v && styles.switchTextActive]}>{VIEW_LABEL[v]}</Text>
           </Pressable>
         ))}
       </View>
-      {view === "achievements" ? <AchievementList state={state} /> : <StatsView state={state} />}
+      {view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? <BountyList state={state} onClaim={onClaim} /> : <StatsView state={state} />}
     </View>
   );
 }

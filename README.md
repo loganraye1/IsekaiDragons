@@ -43,6 +43,7 @@ Every push to `drake-production-integration` builds the web version and publishe
 - **Relics:** eleven of them, from the Vault's five floors. Three can be equipped; finding one again levels it up (max 5).
 - **Rebirth** (prestige layer 2): at Ancient, push to the Rebirth stage, then start over as a Hatchling one depth deeper. Rebirth pays Starscale, a permanent boost to damage and gold. Egg, relics and achievements are kept.
 - **Companions:** the four elements you didn't pick, joining at stages 5, 10, 18 and 26. They add damage to every attack, bond at Lv 25 for a perk, and grow into drakes (depth 1) and young dragons (depth 3).
+- **Bounties:** three short goals at a time in the Stats tab (defeat enemies, clear stages, earn gold, use abilities, buy levels). Claiming one pays about two minutes of your current idle gold, which counts toward Evolve; a new bounty arrives 10 minutes later, also while you're away. Rules in `src/idle/idleBounties.ts`.
 - **Achievements:** 35 goals, each worth +2% gold forever.
 - **Also:** offline progress (half speed, up to 8 hours; relics can raise both), first-time tips, a Stats tab, synthesized sound effects, haptics, and save backup codes.
 

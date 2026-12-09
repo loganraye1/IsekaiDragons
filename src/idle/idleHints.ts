@@ -4,6 +4,7 @@
 // dismissed, or skipped by an old save, never comes back on its own.
 
 import { MAX_TIER } from "./idleConfig";
+import { claimableBounties } from "./idleBounties";
 import { IDLE_CONFIG as CFG } from "./idleConfig";
 import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, type IdleState } from "./idleState";
 
@@ -22,10 +23,11 @@ export type HintId =
   | "growYoung"
   | "abilityFrenzy"
   | "abilityInferno"
-  | "abilityGoldRush";
+  | "abilityGoldRush"
+  | "firstBounty";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
-export type HintTab = "dragon" | "companions" | "relics" | null;
+export type HintTab = "dragon" | "companions" | "relics" | "stats" | null;
 
 const companionJoined = (slot: number) => (s: IdleState) => companionUnlocked(s, clutchMates(s.element)[slot]);
 
@@ -42,6 +44,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
+  { id: "firstBounty", tab: "stats", when: (s) => (s.stats.bountiesClaimed ?? 0) > 0 || claimableBounties(s) > 0 },
   { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },
   { id: "ancient", tab: "dragon", when: (s) => s.tier >= MAX_TIER || s.depth > 0 },
   { id: "rebirthReady", tab: "dragon", when: (s) => canRebirth(s) || s.stats.rebirths > 0 },

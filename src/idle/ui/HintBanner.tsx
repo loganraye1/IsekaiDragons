@@ -96,6 +96,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Tap Gold Rush for triple gold from every kill while it lasts. Save it for when you're about to Evolve, or use it whenever it's ready.",
         icon: "coin"
       };
+    case "firstBounty":
+      return {
+        title: "Bounty complete",
+        body: "Bounties are short goals in the Stats tab. Claim this one for a burst of gold; a new bounty takes its place a little later.",
+        icon: "coin"
+      };
     case "rebirthReady":
       return {
         title: "Rebirth is ready",

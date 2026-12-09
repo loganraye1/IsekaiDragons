@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
+import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
 import { createIdleState, createStats, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
@@ -111,6 +112,9 @@ export function parseSave(raw: unknown): IdleState | null {
     // Abilities: keep valid timers; unlock whatever the save's progress has
     // reached (a save past its first life has been to Ancient).
     loaded.abilities = unlockAbilities(cleanAbilities(parsed.abilities), loaded.depth > 0 ? MAX_TIER : loaded.tier);
+    // Bounties: keep well-formed slots (refreshBounties fills the rest on load).
+    loaded.bounties = cleanBounties(parsed.bounties);
+    loaded.bountySeed = Number.isInteger(parsed.bountySeed) && (parsed.bountySeed as number) >= 0 ? (parsed.bountySeed as number) : 0;
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.
     const W = IDLE_CONFIG.combat.waveSize;
@@ -139,6 +143,16 @@ export function parseSave(raw: unknown): IdleState | null {
   } catch {
     return null;
   }
+}
+
+function cleanBounties(raw: unknown): BountySlot[] {
+  if (!Array.isArray(raw)) return [];
+  const kinds = Object.keys(IDLE_CONFIG.bounties.kinds);
+  return raw.slice(0, IDLE_CONFIG.bounties.slots).filter((s): s is BountySlot => {
+    if (!s || typeof s !== "object") return false;
+    if (s.kind === null) return Number.isFinite(s.readyAt);
+    return kinds.includes(s.kind) && Number.isFinite(s.target) && s.target > 0 && Number.isFinite(s.base) && s.base >= 0;
+  });
 }
 
 function cleanAbilities(raw: unknown): IdleState["abilities"] {

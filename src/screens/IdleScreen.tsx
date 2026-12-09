@@ -12,6 +12,7 @@ import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } 
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import AbilityBar from "../idle/ui/AbilityBar";
+import { claimableBounties } from "../idle/idleBounties";
 import { formatNumber } from "../idle/formatNumber";
 import { offlineCapMs, offlineRate } from "../idle/idleState";
 import { dueHint } from "../idle/idleHints";
@@ -43,7 +44,15 @@ export default function IdleScreen() {
     setTabState(t);
     setDots((d) => d.filter((x) => x !== t));
   };
-  const [statsView, setStatsView] = useState<StatsView>("stats");
+  const [statsView, setStatsView] = useState<StatsView>("bounties");
+  // A bounty ready to claim while elsewhere: dot the Stats tab and open it on Bounties.
+  const claimable = idle.ready ? claimableBounties(idle.state) : 0;
+  useEffect(() => {
+    if (claimable === 0 || tab === "stats") return;
+    setDots((d) => (d.includes("stats") ? d : [...d, "stats"]));
+    setStatsView("bounties");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claimable]);
   // New achievement while elsewhere: dot the Stats tab and open it on Achievements next time.
   useEffect(() => {
     if (!idle.lastAchievements || tab === "stats") return;
@@ -98,7 +107,7 @@ export default function IdleScreen() {
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
           ) : tab === "stats" ? (
-            <StatsTab state={idle.state} view={statsView} onView={setStatsView} />
+            <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} />
           ) : (
             <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
           )}
