@@ -7,6 +7,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints, upgradeHints } from "./idleHints";
+import { cleanStory, upgradeStory } from "./idleStory";
 import { cleanForge, cleanGear, loadoutGear } from "./idleGear";
 import { createIdleState, createStats, eggSpent, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
@@ -150,6 +151,9 @@ export function parseSave(raw: unknown): IdleState | null {
     if (event) loaded.event = event;
     else delete loaded.event;
     loaded.cosmetics = cleanCosmetics(parsed.cosmetics);
+    const story = cleanStory(parsed.story);
+    if (story) loaded.story = story;
+    else delete loaded.story;
     const arena = cleanArena(parsed.arena, Date.now());
     if (arena) loaded.arena = arena;
     else delete loaded.arena;
@@ -197,7 +201,7 @@ export function parseSave(raw: unknown): IdleState | null {
       loaded.stats.guardiansBeaten = keys(loaded.stats.guardiansBeaten);
       loaded.stats.elitesSeen = Array.isArray(loaded.stats.elitesSeen) ? loaded.stats.elitesSeen.filter((t) => traits.includes(t)) : [];
     }
-    const hinted = Array.isArray(parsed.seenHints) ? upgradeHints(loaded) : markReachedHints(loaded);
+    const hinted = upgradeStory(Array.isArray(parsed.seenHints) ? upgradeHints(loaded) : markReachedHints(loaded));
     // Saves from before achievements existed get what they've already earned, quietly.
     const full = Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
     return isSane(full) ? full : null;

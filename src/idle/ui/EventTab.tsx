@@ -13,6 +13,8 @@ import { IDLE_CONFIG } from "../idleConfig";
 import { SIGNATURE } from "../idleElements";
 import {
   EVENT_THEMES,
+  auraColor,
+  auraName,
   buyEventItem,
   cantBuy,
   currentEvent,
@@ -217,9 +219,9 @@ export default function EventTab({ idle }: { idle: IdleLoop }) {
           <Text style={styles.section}>Auras</Text>
           <View style={styles.auraRow}>
             {["", ...cosm.auras].map((a) => (
-              <Pressable key={a || "none"} onPress={() => idle.updateArena((s) => setAura(s, a))} style={[styles.auraChip, cosm.aura === a && { borderColor: a ? EVENT_THEMES[a as ThemeId].color : c.gold }]} accessibilityRole="button">
-                <View style={[styles.auraDot, { backgroundColor: a ? EVENT_THEMES[a as ThemeId].color : "transparent" }]} />
-                <Text style={styles.auraText}>{a ? EVENT_THEMES[a as ThemeId].aura : "None"}</Text>
+              <Pressable key={a || "none"} onPress={() => idle.updateArena((s) => setAura(s, a))} style={[styles.auraChip, cosm.aura === a && { borderColor: auraColor(a) ?? c.gold }]} accessibilityRole="button">
+                <View style={[styles.auraDot, { backgroundColor: auraColor(a) ?? "transparent" }]} />
+                <Text style={styles.auraText}>{a ? auraName(a) : "None"}</Text>
               </Pressable>
             ))}
           </View>

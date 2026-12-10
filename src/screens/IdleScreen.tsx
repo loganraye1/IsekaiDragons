@@ -43,6 +43,8 @@ import EventTab from "../idle/ui/EventTab";
 import EventBanner from "../idle/ui/EventBanner";
 import TemperamentPrompt from "../idle/ui/TemperamentPrompt";
 import IntroFlow from "../idle/ui/IntroFlow";
+import StoryScene from "../idle/ui/StoryScene";
+import { dueChapter, type ChapterId } from "../idle/idleStory";
 import CloudConflict from "../idle/ui/CloudConflict";
 
 const BATTLE_SHARE = 0.45;
@@ -53,6 +55,8 @@ export default function IdleScreen() {
   // The opening (title + comic): once per device before the egg; Settings can replay the comic.
   const [replayIntro, setReplayIntro] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
+  // A chapter read again from the Journal.
+  const [reading, setReading] = useState<ChapterId | null>(null);
   useEffect(() => initFeedback(), []);
   const [tab, setTabState] = useState<IdleTab>("dragon");
   // Tabs a tip pointed at that haven't been visited since (dot on the tab bar).
@@ -81,7 +85,9 @@ export default function IdleScreen() {
   // One tip at a time, and never on top of the away report or a relic choice.
   // Also waits while the temperament prompt is up (after a Rebirth, or once for older saves).
   const choosingTemperament = idle.state.phase === "fight" && !idle.state.temperament;
-  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament ? dueHint(idle.state) : null;
+  // A story chapter plays when reached (after the away report and a relic pick); tips and the temperament prompt wait for it.
+  const chapter = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueChapter(idle.state) : null;
+  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueHint(idle.state) : null;
   useEffect(() => {
     const t = hint?.tab;
     if (t && t !== tab) setDots((d) => (d.includes(t) ? d : [...d, t]));
@@ -161,7 +167,7 @@ export default function IdleScreen() {
           ) : tab === "event" ? (
             <EventTab idle={idle} />
           ) : tab === "stats" ? (
-            <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} onClaimDaily={idle.claimDaily} />
+            <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} onClaimDaily={idle.claimDaily} onRead={setReading} />
           ) : (
             <>
               {tab === "dragon" ? <EventBanner state={idle.state} onOpen={() => setTab("event")} /> : null}
@@ -188,6 +194,7 @@ export default function IdleScreen() {
         <TemperamentPrompt idle={idle} />
         <CloudConflict idle={idle} />
       </View>
+      {reading ? <StoryScene key={`read-${reading}`} idle={idle} chapter={reading} replay onClose={() => setReading(null)} /> : chapter ? <StoryScene key={chapter.id} idle={idle} chapter={chapter.id} /> : null}
     </SafeAreaView>
   );
 }

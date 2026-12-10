@@ -14,11 +14,13 @@ import GoldIcon from "./GoldIcon";
 import AchievementList from "./AchievementList";
 import BountyList from "./BountyList";
 import CodexList from "./CodexList";
+import JournalList from "./JournalList";
+import type { ChapterId } from "../idleStory";
 import DailyCard from "./DailyCard";
 
-export type StatsView = "bounties" | "stats" | "achievements" | "codex";
+export type StatsView = "bounties" | "stats" | "achievements" | "codex" | "journal";
 
-const VIEW_LABEL: Record<StatsView, string> = { bounties: "Bounties", stats: "Stats", achievements: "Awards", codex: "Codex" };
+const VIEW_LABEL: Record<StatsView, string> = { bounties: "Bounties", stats: "Stats", achievements: "Awards", codex: "Codex", journal: "Journal" };
 
 /** 1h 05m / 12m 30s / 45s */
 export function formatSeconds(totalSeconds: number) {
@@ -39,24 +41,26 @@ export default function StatsTab({
   view,
   onView,
   onClaim,
-  onClaimDaily
+  onClaimDaily,
+  onRead
 }: {
   state: IdleState;
   view: StatsView;
   onView: (v: StatsView) => void;
   onClaim: (index: number) => void;
   onClaimDaily: () => void;
+  onRead: (id: ChapterId) => void;
 }) {
   return (
     <View style={styles.root}>
       <View style={styles.switch}>
-        {(["bounties", "stats", "achievements", "codex"] as const).map((v) => (
+        {(["bounties", "journal", "achievements", "codex", "stats"] as const).map((v) => (
           <Pressable key={v} onPress={() => onView(v)} style={[styles.switchButton, view === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: view === v }}>
             <Text style={[styles.switchText, view === v && styles.switchTextActive]}>{VIEW_LABEL[v]}</Text>
           </Pressable>
         ))}
       </View>
-      {view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? (
+      {view === "journal" ? <JournalList state={state} onRead={onRead} /> : view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? (
         <View style={styles.root}>
           <DailyCard state={state} onClaim={onClaimDaily} />
           <BountyList state={state} onClaim={onClaim} />

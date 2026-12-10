@@ -7,6 +7,7 @@ export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
 export type EggBoostId = "might" | "vitality" | "swiftness" | "fortune" | "instinct";
 export type TemperamentId = "striker" | "guardian" | "hoarder" | "tempest" | "mystic";
+export type DestinyId = "hero" | "demon";
 export type RelicId =
   | "sunstoneFang"
   | "auroraFeather"
@@ -307,6 +308,15 @@ export const IDLE_CONFIG = {
   // bossScale and bossHp more HP). Clearing a stage pays base + perStage x n of
   // the event currency (bosses x bossMultiplier); leftover currency turns into
   // leftoverShards Shards each when the month ends.
+  // Story (idleStory): the destiny chosen at the first Ancient, switchable at each Rebirth.
+  // Bonuses are fractions like relics; the title goes to the Arena titles, the aura to cosmetics.
+  story: {
+    destinies: {
+      hero: { name: "Hero", title: "Hero of the Vault", color: "#ffd86b", blurb: "Seal the Rift and shield the realm.", bonuses: { hp: 0.2, dodge: 0.03, gold: 0.05 } },
+      demon: { name: "Demon Lord", title: "Demon Lord of the Rift", color: "#a35cff", blurb: "Command the Rift and rule what it touches.", bonuses: { damage: 0.12, critChance: 0.03 } }
+    }
+  },
+
   events: {
     startScale: 0.55,
     stageGrowth: 1.05,

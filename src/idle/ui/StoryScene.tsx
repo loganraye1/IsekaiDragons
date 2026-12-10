@@ -1,0 +1,142 @@
+// A story chapter, played over the game: the chapter's floor art behind a
+// dialogue box, one line per tap (Kindle and the story's people speak; the
+// narrator has no portrait). "Two Offers" ends with the destiny choice the
+// first time. Playing or skipping files the chapter in the Journal.
+
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { uiTheme } from "../../constants/theme";
+import { elementTheme } from "../../content";
+import { IDLE_CONFIG, type DestinyId } from "../idleConfig";
+import { CHAPTERS, SPEAKER_NAME, canChooseDestiny, chapterLines, chooseDestiny, contextOf, destinyReply, markChapterSeen, storyOf, type ChapterId, type Line } from "../idleStory";
+import { floorBackground } from "../idleVisuals";
+import type { IdleLoop } from "../useIdleLoop";
+import StoryPortrait, { SPEAKER_COLOR } from "./StoryPortrait";
+
+export default function StoryScene({ idle, chapter, replay = false, onClose }: { idle: IdleLoop; chapter: ChapterId; replay?: boolean; onClose?: () => void }) {
+  const { state } = idle;
+  const index = CHAPTERS.findIndex((c) => c.id === chapter);
+  const info = CHAPTERS[index];
+  // The script is fixed when the scene opens (a destiny chosen mid-scene doesn't rewrite it).
+  const [lines] = useState(() => chapterLines(chapter, contextOf(state)));
+  const [i, setI] = useState(0);
+  const [reply, setReply] = useState<Line | null>(null);
+  const fade = useRef(new Animated.Value(0)).current;
+  const offerChoice = chapter === "offers" && !replay && storyOf(state).destiny === null && canChooseDestiny(state);
+  const choosing = offerChoice && i >= lines.length && !reply;
+  const line: Line | null = reply ?? (i < lines.length ? lines[i] : null);
+
+  useEffect(() => {
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [i, reply, fade]);
+
+  const finish = () => {
+    if (!replay) idle.updateArena((s) => markChapterSeen(s, chapter));
+    onClose?.();
+  };
+  const next = () => {
+    if (reply) return finish();
+    if (i < lines.length - 1) return setI(i + 1);
+    if (offerChoice) return setI(lines.length);
+    finish();
+  };
+  const choose = (id: DestinyId) => {
+    idle.updateArena((s) => chooseDestiny(s, id, Date.now()));
+    setReply(destinyReply(id));
+  };
+  // Skip: the destiny still has to be chosen, so skipping "Two Offers" jumps to the choice.
+  const skip = () => (offerChoice && !reply ? setI(lines.length) : finish());
+
+  const kindleColor = state.element ? elementTheme[state.element].primary : undefined;
+  const eye = state.element ? elementTheme[state.element].primary : undefined;
+  const color = line ? (line.who === "kindle" && kindleColor ? kindleColor : SPEAKER_COLOR[line.who]) : "#cdb6ff";
+  const D = IDLE_CONFIG.story.destinies;
+
+  return (
+    <View style={styles.overlay}>
+      <Image source={floorBackground(info.floor)} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} resizeMode="cover" blurRadius={1} />
+      <View style={styles.shade} />
+      <View style={styles.top}>
+        <View>
+          <Text style={styles.kicker}>CHAPTER {index + 1}</Text>
+          <Text style={styles.title}>{info.title}</Text>
+        </View>
+        {!choosing ? (
+          <Pressable onPress={skip} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.skip}>{replay ? "Close" : "Skip"}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {choosing ? (
+        <View style={styles.choice}>
+          <Text style={styles.choiceTitle}>Choose your destiny</Text>
+          <Text style={styles.choiceSub}>A title, an aura and a bonus, and the story follows your road. You can switch at the start of each new life.</Text>
+          {(Object.keys(D) as DestinyId[]).map((id) => {
+            const d = D[id];
+            const bonus = Object.entries(d.bonuses)
+              .map(([k, v]) => `+${Math.round((v as number) * 100)}% ${BONUS_NAME[k] ?? k}`)
+              .join(" · ");
+            return (
+              <Pressable key={id} onPress={() => choose(id)} style={[styles.destiny, { borderColor: d.color }]} accessibilityRole="button" accessibilityLabel={`Choose ${d.name}`}>
+                <StoryPortrait who={id === "hero" ? "seraphine" : "vesper"} size={52} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.destinyName, { color: d.color }]}>{d.name}</Text>
+                  <Text style={styles.destinyText}>{d.blurb}</Text>
+                  <Text style={[styles.destinyBonus, { color: d.color }]}>{bonus}</Text>
+                  <Text style={styles.destinyFaint}>Title "{d.title}" · {d.name} aura</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : line ? (
+        <Pressable style={styles.bottom} onPress={next} accessibilityRole="button" accessibilityLabel="Next line">
+          <Animated.View style={[styles.box, { borderColor: color, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
+            {line.who !== "narrator" ? (
+              <View style={styles.portrait}>
+                <StoryPortrait who={line.who} size={64} mood={line.mood} kindleColor={kindleColor} eyeColor={eye} />
+              </View>
+            ) : null}
+            <View style={{ flex: 1, gap: 4 }}>
+              {line.who !== "narrator" ? <Text style={[styles.name, { color }]}>{SPEAKER_NAME[line.who]}</Text> : null}
+              <Text style={line.who === "narrator" ? styles.narration : styles.text}>{line.text}</Text>
+            </View>
+          </Animated.View>
+          <View style={styles.progress}>
+            <Text style={styles.tap}>{reply || (i >= lines.length - 1 && !offerChoice) ? (replay ? "Tap to close" : "Tap to finish: saved in your Journal (Stats)") : "Tap to continue"}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const BONUS_NAME: Record<string, string> = { hp: "HP", dodge: "dodge", gold: "gold", damage: "damage", critChance: "crit chance" };
+
+const c = uiTheme.colors;
+const styles = StyleSheet.create({
+  overlay: { ...StyleSheet.absoluteFill, zIndex: 40, backgroundColor: "#07050d" },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(7,5,13,0.35)" },
+  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", padding: 16, paddingTop: 22 },
+  kicker: { color: "#cdb6ff", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
+  title: { color: "#fff", fontSize: 24, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 8 },
+  skip: { color: c.text, fontSize: 14, fontWeight: "800", backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, overflow: "hidden" },
+  bottom: { flex: 1, justifyContent: "flex-end", padding: 12, paddingBottom: 24 },
+  box: { flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: "rgba(14,10,26,0.94)", borderWidth: 1.5, borderRadius: 16, padding: 14, minHeight: 120 },
+  portrait: { marginTop: 2 },
+  name: { fontSize: 12, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase" },
+  text: { color: c.text, fontSize: 15.5, lineHeight: 22 },
+  narration: { color: "#ece6ff", fontSize: 15.5, lineHeight: 23, fontStyle: "italic" },
+  progress: { alignItems: "center", marginTop: 10 },
+  tap: { color: "rgba(255,255,255,0.6)", fontSize: 12, fontWeight: "700" },
+  choice: { flex: 1, justifyContent: "flex-end", padding: 12, paddingBottom: 24, gap: 10 },
+  choiceTitle: { color: c.gold, fontSize: 22, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 8 },
+  choiceSub: { color: c.text, fontSize: 13, textShadowColor: "#000", textShadowRadius: 6 },
+  destiny: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "rgba(14,10,26,0.95)", borderWidth: 1.5, borderRadius: 16, padding: 12 },
+  destinyName: { fontSize: 18, fontWeight: "900" },
+  destinyText: { color: c.text, fontSize: 13 },
+  destinyBonus: { fontSize: 12.5, fontWeight: "800" },
+  destinyFaint: { color: c.faint, fontSize: 11 }
+});

@@ -271,7 +271,13 @@ export function buyEventItem(state: IdleState, item: EventShopItem, now: number)
 // ---------- Cosmetics ----------
 
 export function auraColor(id: string | undefined | null) {
+  if (id && id in IDLE_CONFIG.story.destinies) return IDLE_CONFIG.story.destinies[id as keyof typeof IDLE_CONFIG.story.destinies].color;
   return id && id in EVENT_THEMES ? EVENT_THEMES[id as ThemeId].color : null;
+}
+
+export function auraName(id: string) {
+  if (id in IDLE_CONFIG.story.destinies) return `${IDLE_CONFIG.story.destinies[id as keyof typeof IDLE_CONFIG.story.destinies].name} aura`;
+  return id in EVENT_THEMES ? EVENT_THEMES[id as ThemeId].aura : id;
 }
 
 /** Wear one of your auras ("" for none). */
@@ -300,7 +306,7 @@ export function cleanEvent(raw: unknown, readSnap: (x: unknown) => DragonSnapsho
 
 export function cleanCosmetics(raw: unknown): { auras: string[]; aura: string } {
   const o = raw as { auras?: unknown; aura?: unknown } | null;
-  const auras = Array.isArray(o?.auras) ? [...new Set((o!.auras as unknown[]).filter((a): a is string => typeof a === "string" && a in EVENT_THEMES))] : [];
+  const auras = Array.isArray(o?.auras) ? [...new Set((o!.auras as unknown[]).filter((a): a is string => typeof a === "string" && (a in EVENT_THEMES || a in IDLE_CONFIG.story.destinies)))] : [];
   const aura = typeof o?.aura === "string" && auras.includes(o.aura) ? o.aura : "";
   return { auras, aura };
 }

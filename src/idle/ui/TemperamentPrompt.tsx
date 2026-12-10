@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { elementTheme } from "../../content";
-import type { TemperamentId } from "../idleConfig";
+import { IDLE_CONFIG, type DestinyId, type TemperamentId } from "../idleConfig";
+import { canChooseDestiny, chooseDestiny, dueChapter, storyOf } from "../idleStory";
 import type { IdleLoop } from "../useIdleLoop";
 import { TemperamentChoices } from "../../screens/IdleEggScreen";
 import KindleSays from "./KindleSays";
@@ -14,7 +15,10 @@ import KindleSays from "./KindleSays";
 export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
   const { state } = idle;
   const [pick, setPick] = useState<TemperamentId | null>(null);
-  if (state.phase !== "fight" || state.temperament || (state.relicOffer?.length ?? 0) > 0 || !state.element) return null;
+  if (state.phase !== "fight" || state.temperament || (state.relicOffer?.length ?? 0) > 0 || !state.element || dueChapter(state)) return null;
+  // A new life is also when the destiny can be switched.
+  const destiny = storyOf(state).destiny;
+  const showDestiny = destiny !== null && canChooseDestiny(state);
   const color = elementTheme[state.element].primary;
   const reborn = state.depth > 0;
   return (
@@ -26,6 +30,23 @@ export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
             {`${reborn && (state.stats.rebirths ?? 0) > 0 && state.tier === 0 ? "A new life, a new role! " : "Something new: "}pick a temperament, a role that shapes how your dragon fights. It stays through every Evolve, and you can pick again after each Rebirth.`}
           </KindleSays>
           <TemperamentChoices value={pick} color={color} onPick={setPick} />
+          {showDestiny ? (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.section}>Destiny</Text>
+              <View style={styles.destinyRow}>
+                {(Object.keys(IDLE_CONFIG.story.destinies) as DestinyId[]).map((id) => {
+                  const d = IDLE_CONFIG.story.destinies[id];
+                  const on = destiny === id;
+                  return (
+                    <Pressable key={id} onPress={() => idle.updateArena((s) => chooseDestiny(s, id, Date.now()))} style={[styles.destiny, on && { borderColor: d.color, backgroundColor: `${d.color}22` }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                      <Text style={[styles.destinyName, on && { color: d.color }]}>{d.name}</Text>
+                      <Text style={styles.destinyText}>{on ? "Your road" : "Switch to this road"}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
           <Pressable
             disabled={!pick}
             onPress={() => pick && idle.setTemperament(pick)}
@@ -46,6 +67,11 @@ const styles = StyleSheet.create({
   card: { width: "100%", maxWidth: 420, maxHeight: "92%", backgroundColor: c.panel, borderRadius: 16, borderWidth: 1, borderColor: c.borderStrong, padding: 14 },
   title: { color: c.gold, fontSize: 20, fontWeight: "900" },
   subtitle: { color: c.muted, fontSize: 13 },
+  section: { color: c.text, fontSize: 14, fontWeight: "900" },
+  destinyRow: { flexDirection: "row", gap: 8 },
+  destiny: { flex: 1, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 10, gap: 2 },
+  destinyName: { color: c.text, fontSize: 14, fontWeight: "900" },
+  destinyText: { color: c.muted, fontSize: 11 },
   button: { borderRadius: 12, paddingVertical: 12, alignItems: "center" },
   off: { opacity: 0.45 },
   buttonText: { color: "#1a1030", fontSize: 15, fontWeight: "900" }

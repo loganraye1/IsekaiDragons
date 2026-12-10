@@ -25,6 +25,7 @@ import { signatureMods, signatureStrength } from "./idleElements";
 import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
+import type { StoryState } from "./idleStory";
 import { attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
@@ -129,7 +130,8 @@ export type IdleState = {
   spiritEssence: number; // spendable spirit essence (fractional)
   arena?: ArenaState; // the Arena record (trophies, glory, fights); kept forever
   event?: EventState; // this month's seasonal event (idleEvents); kept through resets
-  cosmetics?: { auras: string[]; aura: string }; // event auras owned and the one worn; kept forever
+  cosmetics?: { auras: string[]; aura: string }; // event (and destiny) auras owned and the one worn; kept forever
+  story?: StoryState; // story chapters seen and the destiny (idleStory); kept forever
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
   // Evolution form choices this life, one index per Evolve (idleForms; reset on Rebirth).
@@ -206,6 +208,7 @@ export function createIdleState(now = Date.now()): IdleState {
     companions: {},
     spiritEssence: 0,
     seenHints: ["kindleHello"], // new games meet Kindle in the intro
+    story: { seen: [], destiny: null },
     evolvePath: [],
     achievements: [],
     abilities: {},
@@ -1023,7 +1026,7 @@ const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = {
 
 export function statBonus(state: IdleState, stat: RelicStat) {
   const gear = GEAR_SHARED[stat];
-  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0) + eggStatBonus(state, stat) + temperamentBonus(state, stat);
+  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0) + eggStatBonus(state, stat) + temperamentBonus(state, stat) + destinyStatBonus(state, stat);
 }
 
 /** Egg stats that add to a stat bonus (Might and Fortune multiply instead; see eggBoostMultiplier). */
@@ -1039,6 +1042,12 @@ function eggStatBonus(state: IdleState, stat: RelicStat) {
 export function temperamentBonus(state: Pick<IdleState, "temperament">, stat: RelicStat) {
   const t = state.temperament ? IDLE_CONFIG.egg.temperaments[state.temperament] : null;
   return (t?.bonuses as Partial<Record<RelicStat, number>> | undefined)?.[stat] ?? 0;
+}
+
+/** The destiny's bonus (Hero or Demon Lord, idleStory). Read from the config here to keep idleState free of idleStory. */
+export function destinyStatBonus(state: Pick<IdleState, "story">, stat: RelicStat) {
+  const d = state.story?.destiny;
+  return d && d in IDLE_CONFIG.story.destinies ? ((IDLE_CONFIG.story.destinies[d].bonuses as Partial<Record<RelicStat, number>>)[stat] ?? 0) : 0;
 }
 
 /** Ore income multiplier (Hoarder). */
@@ -1124,6 +1133,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     arena: state.arena,
     event: state.event,
     cosmetics: state.cosmetics,
+    story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -1208,6 +1218,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     arena: state.arena,
     event: state.event,
     cosmetics: state.cosmetics,
+    story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,
