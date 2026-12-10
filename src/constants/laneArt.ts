@@ -42,8 +42,12 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
  * shows above the path. wide: the image is that many strips wide (the path's
  * strip in the middle, its scenery carried out each side by ground-fit.js
  * --wide), so the distance shows one path in a wide field, not a row of paths.
+ * props: landmarks standing beside the path (rocks, trees: cut-out PNGs), set
+ * out along both sides; they pass by as the dragon flies on. size: its height
+ * in strip widths.
  */
-export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean; wide?: number; horizon?: ImageSourcePropType }>> = {
+export type LaneProp = { image: ImageSourcePropType; size: number; aspect: number };
+export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean; wide?: number; horizon?: ImageSourcePropType; props?: LaneProp[] }>> = {
   light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4e724b", full: true, wide: 7, horizon: require("../../assets/backgrounds/scroll/light-horizon.jpg") },
   water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236" },
   earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a" },

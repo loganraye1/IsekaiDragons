@@ -28,7 +28,7 @@ const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light:
 import { gearStat } from "./idleGear";
 import { arriveTime, breathEveryOf, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES } from "./idleRoster";
-import { laneGroundArt } from "../constants/laneArt";
+import { type LaneProp, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
 import {
   waveAt,
@@ -116,6 +116,8 @@ const STRIDE_MS = 900;
 const RUSH_KILL_SECONDS = 0.45;
 // The ones arriving within this many seconds are already walking down to the dragon (the rest wait in the pack).
 const WALK_SECONDS = 2.6;
+// The landmarks beside the path repeat every this many ground strips.
+const LANDMARK_LOOP = 6;
 
 export default function IdleBattleView({
   state,
@@ -175,7 +177,8 @@ export default function IdleBattleView({
   {
     // eta: ms until it reaches its spot by the dragon (null: already there, or waiting in the pack).
     // stage: the next stage's first crowd, already coming over the hill while the last one is fought.
-    type Spot = { i: number; cx: number; feet: number; around: "melee" | "ranged" | null; d: number; eta: number | null; stage: number };
+    // s: its size, where it isn't simply its distance down the path (d).
+    type Spot = { i: number; cx: number; feet: number; around: "melee" | "ranged" | null; d: number; eta: number | null; stage: number; s?: number };
     const spots: Spot[] = [];
     const around = crowdAround(state);
     const ring = IDLE_CONFIG.combat.tailTargets;
@@ -221,9 +224,11 @@ export default function IdleBattleView({
     }
     // The rest of the stage is coming too, all at once: the whole stage comes
     // over the crest together and walks slowly down the path, each later crowd
-    // a clump of its own, heading for a line just behind the fight (they only
-    // stop if they get there before their turn). On the stage's last crowd the
-    // next stage's first crowd is already on its way.
+    // a clump of its own, and keeps coming till it has the dragon surrounded:
+    // each later crowd a ring further out round the heap being fought, every
+    // enemy on its own side. On the stage's last crowd the next stage's first
+    // crowd is already in sight, waiting further up the path where the dragon
+    // flies on to meet it.
     const coming: Array<{ i: number; stage: number }> = [];
     for (let j = wave.start + k; j < stageKills(state.stage, state.depth, state.tier); j += 1) coming.push({ i: j, stage: state.stage });
     if (wave.index === stageWaves(state.stage, state.depth, state.tier).length - 1) {
@@ -241,25 +246,38 @@ export default function IdleBattleView({
       groups[groups.length - 1].push(c);
       groupKey = gk;
     }
-    const holdAt = around > ring ? 0.34 : 0.26;
-    groups.forEach((members, g) => {
-      const base = Math.min(0.96, holdAt + g * 0.13);
+    // How many rows of the heap being fought are still standing: the outer rings start beyond them.
+    const heapRows = Math.max(1, Math.ceil(wave.size / blob("", 0, wave.size).wide) - Math.floor(front / blob("", 0, wave.size).wide));
+    let ringOut = 0;
+    groups.forEach((members) => {
+      const nextStage = members[0].stage !== state.stage;
       members.forEach(({ i, stage }) => {
         // A loose blob, not a parade (the same every time for the same enemy).
         const key = keyAt(stage, i);
         const w = waveAt(stage, state.depth, i, state.tier);
         const b = blob(key, i - w.start, w.size);
-        const dd = Math.min(0.98, base + (b.row - (b.rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
-        spots.push({ i, cx: laneCx + b.across * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
+        if (nextStage) {
+          const dd = Math.min(0.98, 0.62 + (b.row - (b.rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
+          spots.push({ i, cx: laneCx + b.across * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
+          return;
+        }
+        // Round the heap, on its own side, a ring further out per crowd (and per row of its crowd).
+        const side = Math.max(-1, Math.min(1, b.across / 1.3));
+        const ang = ((90 - side * 115) * Math.PI) / 180;
+        const out = heapRows + ringOut + b.row * 0.7;
+        const r = 0.52 + out * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
+        const feet = ringCy + ringRy * 0.8 * r * Math.sin(ang) + out * height * 0.035;
+        spots.push({ i, cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet, around: null, d: 0.15, eta: null, stage, s: Math.min(1.2, 1 + (frontFeet - feet) / height) });
       });
+      if (!nextStage) ringOut += Math.max(1, members.length > 4 ? 1.4 : 1);
     });
-    for (const { i, cx, feet, around: near, d: dd, eta, stage } of spots) {
+    for (const { i, cx, feet, around: near, d: dd, eta, stage, s: size } of spots) {
       const here = stage === state.stage;
       const w = waveAt(stage, state.depth, i, state.tier);
       const inWave = here && w.start === wave.start;
       const stageLast = stageKills(stage, state.depth, state.tier) - 1;
       // Nearer than the lane's front (the ring's low sides) is bigger still.
-      const s = near || eta !== null ? Math.min(1.25, 1 + (frontFeet - feet) / height) : scaleAt(dd);
+      const s = size ?? (near || eta !== null ? Math.min(1.25, 1 + (frontFeet - feet) / height) : scaleAt(dd));
       const look = enemyFor(floor, stage, i, state.tier, i === stageLast);
       // Floor 1 critters are small (the boss a bit bigger); a Giant or Zone Guardian is one big enemy.
       const big = w.guardian ? 1.35 : w.trait === "giant" ? 1.15 : 1;
@@ -357,6 +375,9 @@ export default function IdleBattleView({
   // The scrolling ground (where the floor has the art): how far it has scrolled, in px of the flat strip.
   const groundScroll = useRef(new Animated.Value(0)).current;
   const groundOffset = useRef(0);
+  // The landmarks beside the path move with the ground, but repeat much less often (LANDMARK_LOOP strips).
+  const propScroll = useRef(new Animated.Value(0)).current;
+  const propOffset = useRef(0);
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, kills: state.killsInStage, slots });
@@ -465,6 +486,13 @@ export default function IdleBattleView({
               groundOffset.current = to % groundTileH;
               groundScroll.setValue(groundOffset.current);
             });
+            const pFrom = propOffset.current;
+            const pTo = pFrom + groundTileH * 0.5;
+            propScroll.setValue(pFrom);
+            Animated.timing(propScroll, { toValue: pTo, duration: 1800, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
+              propOffset.current = pTo % (groundTileH * LANDMARK_LOOP);
+              propScroll.setValue(propOffset.current);
+            });
           }
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
@@ -562,8 +590,9 @@ export default function IdleBattleView({
   const bgTopY = advance.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.12] });
   const bgTopOpacity = advance.interpolate({ inputRange: [0, 0.55, 0.95, 1], outputRange: [1, 1, 0, 0] });
   // The dragon flies on while the path moves: it lifts off (a little bigger, as if nearer the camera), glides, and settles back down.
-  const walkY = advance.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [0, -height * 0.05, -height * 0.05, 0] });
-  const glideScale = advance.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [1, 1.06, 1.06, 1] });
+  // It crouches, hops up, flies on (riding a little higher, as if nearer the camera) and lands.
+  const walkY = advance.interpolate({ inputRange: [0, 0.08, 0.22, 0.45, 0.75, 0.94, 1], outputRange: [0, height * 0.015, -height * 0.08, -height * 0.06, -height * 0.07, 0, 0] });
+  const glideScale = advance.interpolate({ inputRange: [0, 0.08, 0.22, 0.75, 0.94, 0.97, 1], outputRange: [1, 0.95, 1.08, 1.07, 1, 0.97, 1] });
   const stageBeatOpacity = stageBeat.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const stageBeatScale = stageBeat.interpolate({ inputRange: [0, 0.12, 0.22, 1], outputRange: [0.6, 1.12, 1, 1.04] });
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
@@ -623,6 +652,21 @@ export default function IdleBattleView({
             top={groundTop}
             scroll={groundScroll}
           />
+          {ground.props?.length ? (
+            <Landmarks
+              key={`lm${floor}`}
+              props={ground.props}
+              width={width}
+              height={height}
+              laneCx={laneCx}
+              stripW={groundStripW}
+              tileH={groundTileH}
+              planeH={groundPlaneH}
+              perspective={groundPerspective}
+              tilt={GROUND_TILT}
+              scroll={propScroll}
+            />
+          ) : null}
         </>
       ) : (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: bgTopOpacity, transform: [{ translateY: bgTopY }, { scale: bgTopScale }] }]}>
@@ -1209,6 +1253,101 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
  * fade out in steps and its far part fades out, into the zone's painted
  * background behind.
  */
+/**
+ * Landmarks standing beside the path (rocks, trees), set out along both sides
+ * of the ground and drawn in the same perspective: tiny up the path, big
+ * near. They stand still during a fight and pass by as the dragon flies on
+ * (scroll, in strip units, repeating every LANDMARK_LOOP strips); one passing
+ * the camera slides out past the side of the screen.
+ */
+function Landmarks({ props, width, height, laneCx, stripW, tileH, planeH, perspective: p, tilt, scroll }: {
+  props: LaneProp[];
+  width: number;
+  height: number;
+  laneCx: number;
+  stripW: number;
+  tileH: number;
+  planeH: number;
+  perspective: number;
+  tilt: number;
+  scroll: Animated.Value;
+}) {
+  const cos = Math.cos((tilt * Math.PI) / 180);
+  const sin = Math.sin((tilt * Math.PI) / 180);
+  const P = tileH * LANDMARK_LOOP;
+  // Behind the camera it's gone (faded out) before it wraps round to the far end.
+  const L = p * 0.3;
+  const COUNT = 12;
+  const items = Array.from({ length: COUNT }, (_, n) => {
+    const j = jitter(`lm${n}`);
+    const side = n % 2 === 0 ? -1 : 1;
+    const prop = props[(n * 7 + Math.floor(j * 10)) % props.length];
+    const y0 = ((n + 0.5) / COUNT) * P + (j - 1) * (P / COUNT) * 0.6;
+    const xoff = side * (0.4 + (jitter(`lmx${n}`) - 0.85) * 1.4) * stripW;
+    const h0 = prop.size * stripW * (0.8 + (jitter(`lms${n}`) - 0.85) * 1.3);
+    const w0 = h0 * prop.aspect;
+    // Sampled along the scroll (the wrap a sharp step), for the native driver.
+    const input: number[] = [];
+    const tx: number[] = [];
+    const ty: number[] = [];
+    const sc: number[] = [];
+    const op: number[] = [];
+    const at = (a: number) => {
+      const k = p / (p + a * sin);
+      const Y = (a * cos * p) / (p + a * sin);
+      return { tx: xoff * k, ty: (h0 / 2) * (1 - k) - Y, k, o: Math.max(0, Math.min(1, Math.min((a + L) / L, (planeH * 0.9 - a) / (planeH * 0.2)))) };
+    };
+    const push = (sv: number, a: number) => {
+      const v = at(a);
+      input.push(sv);
+      tx.push(v.tx);
+      ty.push(v.ty);
+      sc.push(v.k);
+      op.push(v.o);
+    };
+    const end = P + tileH;
+    const STEP = tileH / 10;
+    for (let sv = 0; sv <= end + 0.001; sv += STEP) {
+      const a = ((((y0 - sv + L) % P) + P) % P) - L;
+      // A wrap between this sample and the next: step across it sharply.
+      const aNext = ((((y0 - (sv + STEP) + L) % P) + P) % P) - L;
+      push(sv, a);
+      if (aNext > a) {
+        const sw = sv + (a + L);
+        if (sw - 0.01 > sv) push(sw - 0.01, -L);
+        push(sw, P - L);
+      }
+    }
+    return { n, prop, w0, h0, sideX: laneCx - w0 / 2, input, tx, ty, sc, op, near: at(((((y0 + L) % P) + P) % P) - L).k };
+  });
+  // Far ones first, so near ones stand in front.
+  items.sort((u, v) => u.near - v.near);
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height }}>
+      {items.map((it) => (
+        <Animated.Image
+          key={it.n}
+          source={it.prop.image}
+          resizeMode="contain"
+          style={{
+            position: "absolute",
+            left: it.sideX,
+            bottom: 0,
+            width: it.w0,
+            height: it.h0,
+            opacity: scroll.interpolate({ inputRange: it.input, outputRange: it.op }),
+            transform: [
+              { translateX: scroll.interpolate({ inputRange: it.input, outputRange: it.tx }) },
+              { translateY: scroll.interpolate({ inputRange: it.input, outputRange: it.ty }) },
+              { scale: scroll.interpolate({ inputRange: it.input, outputRange: it.sc }) }
+            ]
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** Every floor's ground and horizon, fetched once ahead of need, so a new floor's path is ready when the dragon gets there. */
 let groundPreloaded = false;
 function preloadGround() {

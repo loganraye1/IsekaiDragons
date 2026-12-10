@@ -726,3 +726,28 @@ a rich purple amethyst, a single faceted gemstone, game item icon, bright sparkl
 ```
 a brilliant round-cut sparkling diamond, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
 ```
+
+
+### 4c. Landmarks beside the path (per floor)
+
+Rocks, trees and the like that stand beside the path and pass by as the dragon
+flies to the next fight. One object per image, whole, on plain white (it gets
+cut out), seen from slightly above and in front, like the path. Make 3 to 5 per
+floor; put them in the Art Inbox.
+
+Light:
+```
+single large mossy grey boulder with daisies and grass tufts at its base, seen from slightly above and in front, isolated object on a plain pure white background, whole object in frame with space around it, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading --ar 1:1 --style raw --v 7 --no ground, shadow on background, text, characters, frame
+```
+```
+single small leafy oak tree with a round sunlit crown, seen from slightly above and in front, isolated object on a plain pure white background, whole tree in frame with space around it, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading --ar 2:3 --style raw --v 7 --no ground, shadow on background, text, characters, frame
+```
+```
+single broken ancient white stone pillar overgrown with ivy and flowers, seen from slightly above and in front, isolated object on a plain pure white background, whole object in frame with space around it, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading --ar 2:3 --style raw --v 7 --no ground, shadow on background, text, characters, frame
+```
+
+Other floors, same wording with the object swapped: Water (coral-crusted rock,
+driftwood arch, tall seashell spire), Earth (huge mushroom, moss-covered stump,
+crystal cluster), Fire (cracked basalt spire with lava seams, charred dead tree,
+smouldering obsidian rock), Dark (twisted dead tree, cracked gravestone, glowing
+violet crystal).
