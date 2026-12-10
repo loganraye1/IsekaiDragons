@@ -37,6 +37,7 @@ import {
   companionLevel,
   currentEnemyHp,
   waveEnemyHp,
+  killTime,
   currentFloor,
   critMultiplier,
   currentWave,
@@ -81,7 +82,27 @@ type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit
 type Place = { cx: number; feet: number; box: number; s: number };
 type Ghost = Place & { key: string; look: IdleEnemyLook };
 // One enemy in the lane: in the wave being fought (rank 0 = the front one), or marching up behind.
-type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean };
+// d: how far up the lane (0 = front, 1 = the far end); heavy: a stage boss, Zone Guardian or Giant (stomps).
+type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean; d: number; heavy: boolean };
+
+// How each enemy moves on the march (pure look; the fight doesn't care).
+type Gait = "walk" | "hop" | "fly" | "stomp";
+const FLYERS = new Set(["gleam-moth", "willow-wisp", "sky-manta", "shade-wisp", "ashwing-phoenix"]);
+function gaitOf(look: IdleEnemyLook, heavy: boolean): Gait {
+  if (look.cute || look.key === "bouncy-slime") return "hop";
+  if (FLYERS.has(look.key)) return "fly";
+  return heavy ? "stomp" : "walk";
+}
+/** A steady 0.85..1.15 per enemy, so a group doesn't move in lockstep. */
+function jitter(key: string) {
+  let h = 0;
+  for (let k = 0; k < key.length; k += 1) h = (h * 31 + key.charCodeAt(k)) | 0;
+  return 0.85 + ((h >>> 0) % 1000) / 1000 * 0.3;
+}
+// One stride of the march clock (two steps of a walk, one hop, one stomp).
+const STRIDE_MS = 900;
+// Below this many seconds per kill, waves fall faster than anyone could walk in: they rush in instead.
+const RUSH_KILL_SECONDS = 0.45;
 
 export default function IdleBattleView({
   state,
@@ -164,7 +185,9 @@ export default function IdleBattleView({
             s,
             hpRatio: inWave ? Math.max(0, Math.min(1, currentEnemyHp(state, i - wave.start) / maxHp)) : 1,
             elite: w.trait,
-            inWave
+            inWave,
+            d,
+            heavy: !!(w.guardian || w.trait === "giant" || look.stageEnd)
           };
           marchers.push(slot);
           if (inWave) slots.push(slot);
@@ -318,6 +341,34 @@ export default function IdleBattleView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastKills?.id, state.tier, state.stage, state.killsInStage]);
 
+  // ---- The march clock: one stride every STRIDE_MS, shared by every enemy (half a stride apart on alternate ones) ----
+  const stride = useRef(new Animated.Value(0)).current;
+  const strideA = useRef(stride.interpolate({ inputRange: [0, 1], outputRange: [0, 1] })).current;
+  const strideB = useRef(stride.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [0.5, 1, 0, 0.5] })).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(stride, { toValue: 1, duration: STRIDE_MS, easing: Easing.linear, useNativeDriver: true }));
+    if (AppState.currentState !== "background") loop.start();
+    const sub = AppState.addEventListener("change", (s) => (s === "active" ? loop.start() : loop.stop()));
+    return () => {
+      sub.remove();
+      loop.stop();
+    };
+  }, [stride]);
+  // Fights faster than a walk: enemies rush in from just up the lane instead of marching from the top.
+  const rush = killTime(state) < RUSH_KILL_SECONDS;
+  // A boss (stage boss, Zone Guardian, Giant) reaching the front lands with a thump.
+  const frontKey = frontSlot?.key;
+  const frontHeavy = !!frontSlot?.heavy;
+  useEffect(() => {
+    if (!frontHeavy || rush) return;
+    const t = setTimeout(() => {
+      shake.setValue(0);
+      Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
+    }, 420);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frontKey]);
+
   // ---- Idle bob; paused while the app is backgrounded ----
   useEffect(() => {
     const loop = Animated.loop(
@@ -368,7 +419,6 @@ export default function IdleBattleView({
   const frontSize = frontSlot ? sizeOf(frontSlot) : baseSize * 0.6;
   const frontX = frontSlot ? frontSlot.cx - frontSize / 2 : laneCx - frontSize / 2;
   const frontFeetY = frontSlot?.feet ?? frontFeet;
-  const marchY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -1] });
 
   return (
     <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
@@ -441,8 +491,12 @@ export default function IdleBattleView({
         <LaneEnemy
           key={m.key}
           slot={m}
-          moveMs={clampMs(attackIntervalMs * 0.9, 220, 520)}
-          march={marchY}
+          dueMs={marchers.indexOf(m) * killTime(state) * 1000}
+          moveMs={rush ? clampMs(attackIntervalMs * 0.9, 160, 360) : clampMs(attackIntervalMs * 1.2, 380, 900)}
+          clock={m.i % 2 ? strideB : strideA}
+          rush={rush}
+          stageH={height}
+          laneCx={laneCx}
           hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.rank < IDLE_CONFIG.combat.tailTargets) || m.rank === 0) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
@@ -579,45 +633,94 @@ function placeTransform(p: Place) {
 }
 
 /**
- * One enemy in the lane: marches in from the top when it first comes into
- * view, steps down as the ones ahead fall, bobs as it marches, flinches when
- * hit. Only the wave being fought shows HP and takes hits.
+ * One enemy in the lane. When it first comes into view it marches in from the
+ * top of the stage with its group (rows a moment apart, bosses slower); it
+ * steps down as the ones ahead fall, keeps marching in place while it waits,
+ * and plants its feet once its wave is being fought. Its gait follows what it
+ * is: a walk, a slime's hop, a flyer's float or a boss's stomp. In a fast
+ * fight (rush) it only steps in from just up the lane. Flinches when hit; only
+ * the wave being fought shows HP and takes hits.
  */
 function LaneEnemy({
   slot,
+  dueMs,
   moveMs,
-  march,
+  clock,
+  rush,
+  stageH,
+  laneCx,
   hit,
   hitKind,
   shield
 }: {
   slot: Slot;
+  dueMs: number;
   moveMs: number;
-  march: Animated.AnimatedInterpolation<number>;
+  clock: Animated.AnimatedInterpolation<number>;
+  rush: boolean;
+  stageH: number;
+  laneCx: number;
   hit: number;
   hitKind: AttackKind;
   shield: boolean;
 }) {
   const at = placeTransform(slot);
-  const x = useRef(new Animated.Value(at.x)).current;
-  const y = useRef(new Animated.Value(at.y - slot.box * 0.5)).current;
-  const sc = useRef(new Animated.Value(slot.s * 0.8)).current;
+  const gait = gaitOf(slot.look, slot.heavy);
+  // Where it first appears: in a rush, a little up the lane; otherwise just past
+  // the top of the stage, small and toward the middle (the far end of the lane).
+  const spawn = rush || slot.inWave
+    ? { x: at.x, y: at.y - slot.box * (rush ? 0.5 : 1.2), s: slot.s * 0.8 }
+    : { x: laneCx + (at.x + slot.box / 2 - laneCx) * 0.4 - slot.box / 2, y: -(stageH * 0.98) - slot.box * 0.2, s: 0.34 };
+  const x = useRef(new Animated.Value(spawn.x)).current;
+  const y = useRef(new Animated.Value(spawn.y)).current;
+  const sc = useRef(new Animated.Value(spawn.s)).current;
   const fadeIn = useRef(new Animated.Value(0)).current;
   const flinch = useRef(new Animated.Value(0)).current;
+  const dust = useRef(new Animated.Value(0)).current;
   const mounted = useRef(false);
 
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
-    const ms = first ? moveMs * 1.8 : moveMs;
+    if (first && !rush && !slot.inWave) {
+      // The march in: groups set off one after another (farther rows later), at a walking pace.
+      const pace = (gait === "stomp" ? 0.42 : gait === "fly" ? 0.7 : 0.58) * stageH * jitter(slot.key); // px per second
+      // It has to be in place before its turn at the front (dueMs away): a quick fight hurries the march.
+      const fullWalk = Math.min(2600, (Math.abs(at.y - spawn.y) / pace) * 1000);
+      const fullDelay = slot.d * 1900 + (slot.i % 3) * 90;
+      const hurry = Math.min(1, (dueMs * 0.8) / (fullWalk + fullDelay));
+      const walkMs = Math.max(260, fullWalk * hurry);
+      const delay = fullDelay * hurry;
+      const ease = Easing.inOut(Easing.sin);
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.parallel([
+          Animated.timing(x, { toValue: at.x, duration: walkMs, easing: ease, useNativeDriver: true }),
+          Animated.timing(y, { toValue: at.y, duration: walkMs, easing: ease, useNativeDriver: true }),
+          Animated.timing(sc, { toValue: slot.s, duration: walkMs, easing: ease, useNativeDriver: true }),
+          Animated.timing(fadeIn, { toValue: 1, duration: walkMs * 0.3, useNativeDriver: true })
+        ])
+      ]).start();
+      return;
+    }
+    const ms = first ? moveMs * 1.6 : moveMs;
     Animated.parallel([
       Animated.timing(x, { toValue: at.x, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(y, { toValue: at.y, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.timing(sc, { toValue: slot.s, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(fadeIn, { toValue: 1, duration: first ? ms : 1, useNativeDriver: true })
+      Animated.timing(fadeIn, { toValue: 1, duration: first ? ms : 120, useNativeDriver: true })
     ]).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at.x, at.y, slot.s]);
+
+  // A boss reaching the front kicks up dust as it lands.
+  const landed = slot.heavy && slot.rank === 0;
+  useEffect(() => {
+    if (!landed || rush) return;
+    dust.setValue(0);
+    Animated.sequence([Animated.delay(380), Animated.timing(dust, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true })]).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landed]);
 
   // The kind of the hit being played (kept until the next hit, so a re-render doesn't swap it).
   const [shownKind, setShownKind] = useState<AttackKind>(hitKind);
@@ -642,10 +745,12 @@ function LaneEnemy({
   const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
   const slashOpacity = flinch.interpolate({ inputRange: [0, 0.08, 0.5, 1], outputRange: [0, 1, 0.6, 0] });
   const slashScale = flinch.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.2, 1, 1.05] });
-  // Marching: alternate enemies bob on opposite beats (critters hop higher).
-  const bobAmp = size * (slot.look.cute ? 0.07 : 0.035) * (slot.i % 2 ? 1 : -1);
-  const bob = Animated.multiply(march, bobAmp);
-  const opacity = slot.inWave ? fadeIn : Animated.multiply(fadeIn, 0.9);
+  // The gait. Waiting ones march in place; the wave being fought plants its feet (smaller moves); flyers keep floating.
+  const amp = size * jitter(slot.key) * (slot.inWave && gait !== "fly" ? 0.4 : 1);
+  const g = gaitCurves(clock, gait, amp);
+  const opacity = slot.inWave ? fadeIn : Animated.multiply(fadeIn, 0.92);
+  const dustOpacity = dust.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.75, 0] });
+  const dustScale = dust.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] });
 
   return (
     <Animated.View
@@ -653,16 +758,21 @@ function LaneEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: 0, width: size, height: size, zIndex: 2, opacity },
-        { transform: [{ translateX: x }, { translateY: y }, { translateY: recoil }, { translateX: side }, { translateY: bob }, { rotate: tilt }, { scale: sc }] }
+        { transform: [{ translateX: x }, { translateY: y }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
       ]}
     >
-      {/* A soft shadow on the ground under it */}
+      {/* A soft shadow on the ground under it (it stays down while the body moves) */}
       <View style={[styles.groundShadow, { width: size * 0.62, height: size * 0.12, borderRadius: size * 0.31 }]} />
+      {slot.heavy ? (
+        <Animated.View style={[styles.dust, { width: size * 0.9, height: size * 0.2, borderRadius: size * 0.45, opacity: dustOpacity, transform: [{ scaleX: dustScale }] }]} />
+      ) : null}
+      <Animated.View style={[styles.fill, { transform: [{ translateY: g.lift }, { rotate: g.sway }, { scaleX: g.sx }, { scaleY: g.sy }] }]}>
       {/* Elite: a ring in the trait's color under the enemy; Shielded adds a bubble until broken */}
       {slot.elite && slot.inWave ? (
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
       <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />
+      </Animated.View>
       {slot.elite === "shielded" && shield && slot.inWave ? (
         <View style={[styles.shield, { width: size * 0.9, height: size * 0.9, borderRadius: size * 0.45 }]} />
       ) : null}
@@ -693,6 +803,48 @@ function LaneEnemy({
       ) : null}
     </Animated.View>
   );
+}
+
+/** The body's motion over one stride, for each gait (amp: the enemy's size, already toned down when planted). */
+function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, amp: number) {
+  const steps = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+  const still = { inputRange: [0, 1], outputRange: [1, 1] };
+  if (gait === "hop") {
+    // One hop a stride: squash on landing, stretch on the way up.
+    const t = [0, 0.1, 0.3, 0.5, 0.6, 0.72, 1];
+    return {
+      lift: clock.interpolate({ inputRange: t, outputRange: [0, -amp * 0.05, -amp * 0.13, -amp * 0.05, 0, 0, 0] }),
+      sway: clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["-2deg", "2deg", "-2deg"] }),
+      sx: clock.interpolate({ inputRange: t, outputRange: [1.1, 0.95, 0.97, 0.98, 1.14, 1.02, 1.1] }),
+      sy: clock.interpolate({ inputRange: t, outputRange: [0.9, 1.07, 1.03, 1.02, 0.86, 0.98, 0.9] })
+    };
+  }
+  if (gait === "fly") {
+    // Hovers a little off the ground and drifts up and down, banking gently.
+    return {
+      lift: clock.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [-amp * 0.1, -amp * 0.14, -amp * 0.1, -amp * 0.06, -amp * 0.1] }),
+      sway: clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["-4deg", "4deg", "-4deg"] }),
+      sx: clock.interpolate(still),
+      sy: clock.interpolate(still)
+    };
+  }
+  if (gait === "stomp") {
+    // One heavy step a stride: a slow rise, a sharp drop, a lean into it.
+    const t = [0, 0.35, 0.5, 0.56, 0.62, 1];
+    return {
+      lift: clock.interpolate({ inputRange: t, outputRange: [0, -amp * 0.035, -amp * 0.04, 0, amp * 0.006, 0] }),
+      sway: clock.interpolate({ inputRange: [0, 0.5, 0.56, 1], outputRange: ["-2.5deg", "2.5deg", "2deg", "-2.5deg"] }),
+      sx: clock.interpolate({ inputRange: t, outputRange: [1, 0.99, 0.99, 1.04, 1.01, 1] }),
+      sy: clock.interpolate({ inputRange: t, outputRange: [1, 1.01, 1.01, 0.96, 0.99, 1] })
+    };
+  }
+  // Walk: two steps a stride, a bounce on each and a sway from side to side.
+  return {
+    lift: clock.interpolate({ inputRange: steps, outputRange: [0, -0.7, -1, -0.7, 0, -0.7, -1, -0.7, 0].map((k) => k * amp * 0.04) }),
+    sway: clock.interpolate({ inputRange: steps, outputRange: [-3, -2.1, 0, 2.1, 3, 2.1, 0, -2.1, -3].map((k) => `${k}deg`) }),
+    sx: clock.interpolate(still),
+    sy: clock.interpolate(still)
+  };
 }
 
 /** An enemy that just fell: drops, shrinks and fades where it stood. */
@@ -867,6 +1019,7 @@ const styles = StyleSheet.create({
   miniFill: { height: "100%", backgroundColor: "#ff7d93" },
   miniFillBoss: { backgroundColor: "#ff3d5e" },
   groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
+  dust: { position: "absolute", bottom: "-2%", alignSelf: "center", backgroundColor: "rgba(214,196,160,0.55)" },
   breath: { position: "absolute", zIndex: 4 },
   swoosh: {
     position: "absolute",
