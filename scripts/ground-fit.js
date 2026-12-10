@@ -5,12 +5,19 @@
 //
 //   node scripts/ground-fit.js <in.png> <out.png> [--bg white|black|none] [--width 512]
 //                              [--soft 18] [--hard 60] [--fill #rrggbb] [--all]
+//                              [--wide 7 --side 0.3]
 //
 // --bg: the background to fill (found by flooding in from the image edges, so
 // white petals inside the scenery are kept; --all fills every background-colored
 // speck, for strips with nothing white or black worth keeping). --fill: the ground color to use
 // (default: the average of the scenery along the strip's sides, a bit darker).
 // The result stays seamless top to bottom: the fill is one color plus fine grain.
+// --wide N: for a strip whose path runs up the middle with scenery to both edges,
+// make it N strips wide: the strip in the middle, and beside it only its
+// path-free scenery (the outer --side fraction of each edge) repeated outward,
+// every other copy mirrored so the copies meet without a seam. One path in a
+// wide field (repeating the whole strip would show a path beside the path).
+// --width is then the width of the middle strip.
 // Then make it a JPEG (scripts/shrink-art.js does opaque pictures; or any tool).
 
 const fs = require("fs");
@@ -95,11 +102,59 @@ for (let i = 0; i < N; i += 1) {
   out.data[o + 3] = 255;
 }
 
-// Shrink to WIDTH wide (area average).
-const w = Math.min(WIDTH, W);
-const h = Math.round((H * w) / W);
+// Widen: the strip in the middle, its edge scenery repeated outward (mirrored every other copy).
+const WIDE = Number(opt("wide", 1));
+let flat = out;
+let FW = W;
+if (WIDE > 1) {
+  const side = Math.max(1, Math.round(W * Number(opt("side", 0.3))));
+  FW = W * WIDE;
+  flat = new PNG({ width: FW, height: H });
+  const x0 = (FW - W) / 2;
+  // Copy k of the scenery beside the strip (k = 0 touches it): which strip
+  // column it shows at offset r into the copy, and how far it's slid up the
+  // strip (each copy its own amount, so the field doesn't look like a
+  // kaleidoscope; the strip tiles top to bottom, so sliding leaves no seam).
+  const slide = (k, right) => (k === 0 ? 0 : Math.floor((((k * 0.618 + (right ? 0.31 : 0.77)) % 1) * H)));
+  const colOf = (k, r, right) => {
+    const m = k % 2 === 0 ? r : side - 1 - r;
+    return right ? m : W - 1 - m;
+  };
+  const px = (sxx, yy) => (yy * W + sxx) * 4;
+  const BLEND = Math.max(2, Math.round(side * 0.25));
+  for (let y = 0; y < H; y += 1)
+    for (let X = 0; X < FW; X += 1) {
+      const o = (y * FW + X) * 4;
+      if (X >= x0 && X < x0 + W) {
+        out.data.copy(flat.data, o, px(X - x0, y), px(X - x0, y) + 4);
+        continue;
+      }
+      const right = X >= x0 + W;
+      const d = right ? X - (x0 + W) : x0 - 1 - X;
+      const k = Math.floor(d / side);
+      const r = d % side;
+      const p1 = px(colOf(k, r, right), (y + slide(k, right)) % H);
+      // Near the far edge of this copy, blend into the next copy (same column, its own slide).
+      const toEdge = side - 1 - r;
+      if (toEdge < BLEND) {
+        const t = 0.5 * (1 - toEdge / BLEND);
+        const p2 = px(colOf(k + 1, side - 1 - r, right), (y + slide(k + 1, right)) % H);
+        for (let c = 0; c < 3; c += 1) flat.data[o + c] = Math.round(out.data[p1 + c] * (1 - t) + out.data[p2 + c] * t);
+        flat.data[o + 3] = 255;
+      } else if (r < BLEND && k > 0) {
+        const t = 0.5 * (1 - r / BLEND);
+        const p2 = px(colOf(k - 1, side - 1 - r, right), (y + slide(k - 1, right)) % H);
+        for (let c = 0; c < 3; c += 1) flat.data[o + c] = Math.round(out.data[p1 + c] * (1 - t) + out.data[p2 + c] * t);
+        flat.data[o + 3] = 255;
+      } else out.data.copy(flat.data, o, p1, p1 + 4);
+    }
+}
+
+// Shrink so the middle strip is WIDTH wide (area average).
+const w = Math.min(WIDTH * WIDE, FW);
+const h = Math.round((H * w) / FW);
 const small = new PNG({ width: w, height: h });
-const sx = W / w;
+const sx = FW / w;
 const sy = H / h;
 for (let Y = 0; Y < h; Y += 1)
   for (let X = 0; X < w; X += 1) {
@@ -107,10 +162,10 @@ for (let Y = 0; Y < h; Y += 1)
     let area = 0;
     for (let yy = Math.floor(Y * sy); yy < Math.min(H, Math.ceil((Y + 1) * sy)); yy += 1) {
       const wy = Math.min(yy + 1, (Y + 1) * sy) - Math.max(yy, Y * sy);
-      for (let xx = Math.floor(X * sx); xx < Math.min(W, Math.ceil((X + 1) * sx)); xx += 1) {
+      for (let xx = Math.floor(X * sx); xx < Math.min(FW, Math.ceil((X + 1) * sx)); xx += 1) {
         const wgt = (Math.min(xx + 1, (X + 1) * sx) - Math.max(xx, X * sx)) * wy;
-        const k = (yy * W + xx) * 4;
-        for (let c = 0; c < 3; c += 1) acc[c] += out.data[k + c] * wgt;
+        const k = (yy * FW + xx) * 4;
+        for (let c = 0; c < 3; c += 1) acc[c] += flat.data[k + c] * wgt;
         area += wgt;
       }
     }

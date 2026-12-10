@@ -603,10 +603,15 @@ export default function IdleBattleView({
       </Animated.View>
       {ground ? (
         <>
+          {/* The far end of the path, over the zone's painting; the ground's far edge fades into it. */}
+          {ground.horizon ? (
+            <Image source={ground.horizon} resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: groundTop - height * 0.1 }} />
+          ) : null}
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
             image={ground.image}
             full={!!ground.full}
+            wide={ground.wide ?? 1}
             width={width}
             laneCx={laneCx}
             stripW={groundStripW}
@@ -1202,9 +1207,10 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
  * fade out in steps and its far part fades out, into the zone's painted
  * background behind.
  */
-function GroundPlane({ image, full, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
+function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
   image: ImageSourcePropType;
   full: boolean;
+  wide: number;
   width: number;
   laneCx: number;
   stripW: number;
@@ -1247,14 +1253,14 @@ function GroundPlane({ image, full, width, laneCx, stripW, tileH, perspective: p
         const mid = boxH / 2;
         // Put strip point ya (counted from the box's bottom) at the band's bottom edge, after scaling round the box's center.
         const bottom = -mid - (ya - t0 * tileH - mid) * ky;
-        // Fading out over the far 45% of its height.
-        const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.45)));
+        // Solid, but for its farthest sliver, which fades into what's beyond (the horizon, or the zone's painting).
+        const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.12)));
         if (opacity <= 0.01) return null;
         // The strip on screen here, and its columns: faded steps at each edge, the middle solid.
         const hw = (stripW * kx) / 2;
         const step = (hw * EDGE_PART) / SIDE.length;
         // A full-width strip: one column across the screen, the strip repeated side to side (no edges to fade).
-        const copies = full ? 2 * Math.ceil((width / 2 + Math.abs(width / 2 - laneCx)) / (stripW * kx) + 0.5) + 1 : 1;
+        const copies = wide > 1 ? 1 : full ? 2 * Math.ceil((width / 2 + Math.abs(width / 2 - laneCx)) / (stripW * kx) + 0.5) + 1 : 1;
         const cols: Array<{ x0: number; x1: number; o: number }> = [];
         if (full) cols.push({ x0: 0, x1: width, o: 1 });
         else SIDE.forEach((o, j) => cols.push({ x0: laneCx - hw + j * step, x1: laneCx - hw + (j + 1) * step, o }));
@@ -1283,7 +1289,7 @@ function GroundPlane({ image, full, width, laneCx, stripW, tileH, perspective: p
                         key={t}
                         source={image}
                         resizeMode="stretch"
-                        style={{ position: "absolute", left: (Math.floor(t / n) - (copies - 1) / 2) * stripW - (copies > 1 ? 0.5 : 0), bottom: (t % n) * tileH, width: stripW + (copies > 1 ? 1 : 0), height: tileH + 1 }}
+                        style={{ position: "absolute", left: (Math.floor(t / n) - (copies - 1) / 2) * stripW - (copies > 1 ? 0.5 : 0) - ((wide - 1) / 2) * stripW, bottom: (t % n) * tileH, width: stripW * wide + (copies > 1 ? 1 : 0), height: tileH + 1 }}
                       />
                     ))}
                   </Animated.View>
