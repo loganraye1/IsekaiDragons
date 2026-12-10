@@ -434,8 +434,13 @@ export const IDLE_CONFIG = {
     waveSize: 5,
     // Enemies per ordinary wave (a crowd) by form: small crowds as a Hatchling, bigger ones later.
     waveSizes: [3, 4, 5, 10, 10],
-    // How a crowd comes in: this many at once, then one every arriveSeconds (sooner when the dragon has nothing in reach).
-    crowd: { opening: 2, arriveSeconds: 0.8 },
+    // How a crowd comes in: it walks down the path, the first one reaching the
+    // dragon firstArrive seconds into the crowd, then one every gap seconds.
+    // Attacks have range: Claw only reaches the ones that have arrived, Tail
+    // Swipe also the ones within tailReach seconds of arriving, Breath the whole
+    // path. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
+    // seconds before they arrive; the rest bite once they're there.
+    crowd: { firstArrive: 0.8, gap: 0.6, tailReach: 0.8, shootRange: 1.6 },
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,

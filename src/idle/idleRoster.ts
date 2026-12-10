@@ -20,6 +20,11 @@ export const MONSTER_KEYS = [
 export type MonsterKey = (typeof MONSTER_KEYS)[number];
 const isMonster = (id: string): id is MonsterKey => (MONSTER_KEYS as readonly string[]).includes(id);
 
+// Enemies that shoot from range as they walk in (flyers and casters); the rest bite once they reach the dragon.
+export const RANGED_ENEMIES: ReadonlySet<string> = new Set<MonsterKey>([
+  "gleam-moth", "aurora-warden", "tidecaller-serpent", "ashwing-phoenix", "shade-wisp", "hollow-shade", "sky-manta", "willow-wisp"
+]);
+
 // Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
 export const FLOOR_GUARDIANS: Record<VaultFloor, MonsterKey[]> = {
   light: ["willow-wisp", "sunmane-lion", "dawn-sentinel"],

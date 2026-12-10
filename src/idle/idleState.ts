@@ -26,9 +26,10 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { arrived, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrivedBy, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
+import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
 import { addXp, canLearn, clearTalents, createTalents, learn, talentMods, TALENT_CONFIG, type TalentId, type Talents } from "./idleTalents";
 
 export type IdlePhase = "egg" | "fight";
@@ -354,9 +355,22 @@ export function loadout(state: IdleState): Loadout {
     bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     phase: state.wavePhase ?? 0,
+    ranged: rangedMask(state, wave),
     ...talentLoadout(state),
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(state, "lifesteal") + sig.lifesteal)
   };
+}
+
+/** Which members of a crowd shoot from range (bit i: member i), from who they are. */
+function rangedMask(state: IdleState, wave: WaveInfo) {
+  const floor = currentFloor(state.tier, state.depth);
+  const last = stageKills(state.stage, state.depth, state.tier) - 1;
+  let mask = 0;
+  for (let i = 0; i < wave.size && i < 30; i += 1) {
+    const k = wave.start + i;
+    if (RANGED_ENEMIES.has(rosterEnemyFor(floor, state.stage, k, state.tier, k === last).key)) mask |= 1 << i;
+  }
+  return mask;
 }
 
 /** The talents' part of the loadout (only what's learned, so an empty tree changes nothing). */
@@ -584,7 +598,9 @@ export function crowdAround(state: IdleState) {
   const w = currentWave(state);
   const f = waveFront(state);
   if (f >= w.size) return 0;
-  return arrived(loadout(state), state.waveAttacks + 1, w.size, f) - f;
+  // Seconds into this crowd: the attacks made so far plus the time toward the next.
+  const t = state.waveAttacks * loadout(state).interval + state.attackTimer;
+  return Math.max(0, arrivedBy(t, w.size) - f);
 }
 
 /** Index in the current wave of the front enemy (the ones before it have fallen). */

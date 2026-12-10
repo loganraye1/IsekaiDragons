@@ -1,9 +1,11 @@
-// Crowd combat: each wave is a crowd that streams down the lane and piles in
-// around the dragon (the first few at once, then one every arriveSeconds; when
-// the dragon has nothing in reach the next one steps straight up). Everyone
-// around the dragon bites. The dragon works through them with a fixed attack
-// rotation: Claw hits the front enemy, Tail Swipe everyone around the dragon
-// (up to tailTargets), Breath the whole crowd, the ones still coming included.
+// Crowd combat: each wave is a crowd that walks down the path and piles in
+// around the dragon (the first one arriving firstArrive seconds in, then one
+// every gap). Attacks have range: Claw only reaches an enemy that has arrived
+// (with nobody there it misses, though it still charges the Breath), Tail Swipe
+// also the ones about to arrive (up to tailTargets), Breath the whole path;
+// companions' magic reaches the front enemy anywhere. Melee enemies bite once
+// they've arrived, ranged ones from a little way up the path. A strong dragon
+// waits for enemies to walk in, unless its Breath gets them first.
 // See IDLE_CONFIG.combat.
 // Pure numbers only: idleState builds a Loadout from the game state and calls
 // these. Everything is deterministic, so live play, offline catch-up and the
@@ -27,6 +29,7 @@ export type Loadout = {
   shielded?: boolean; // Shielded elite: Claws and companions do nothing until the first Breath / Tail Swipe
   lifesteal?: number; // the dragon heals this share of the damage each attack deals (gear)
   phase?: number; // attacks already charged into the rotation when this wave began (0..rotationLength-1)
+  ranged?: number; // bit i set: crowd member i shoots from range (bites before it arrives)
   // Talents (idleTalents.ts); absent = none.
   cleave?: number; // Rend: the next enemy around takes this share of a Claw
   execute?: number; // Execute: extra Claw share on enemies under executeBelow HP
@@ -66,28 +69,53 @@ export function breathJustFired(l: Rotation, a: number) {
 
 /**
  * How hard the crowd bites in the gap before attack `a`, in enemies' worth:
- * everyone around the dragon, the ones past wallFree weaker with Scaled Wall,
- * all weaker just after a Breath with Dread Roar.
+ * everyone who has arrived plus the ranged ones already in range, the ones
+ * past wallFree weaker with Scaled Wall, all weaker just after a Breath with
+ * Dread Roar.
  */
 export function biters(l: Loadout, a: number, size: number, front: number) {
-  const n = arrived(l, a, size, front) - front;
+  // Averaged over the gap: one that arrives (or comes into shooting range) partway through counts for the part it was there.
+  const t0 = Math.max(0, a - 1) * l.interval;
+  const t1 = a * l.interval;
+  const span = Math.max(EPSILON, t1 - t0);
+  const { shootRange } = IDLE_CONFIG.combat.crowd;
+  let n = 0;
+  for (let i = front; i < size; i += 1) {
+    const from = arriveTime(i) - (l.ranged && l.ranged & (1 << i) ? shootRange : 0);
+    if (from >= t1 - EPSILON) {
+      // Arrivals only get later down the crowd; a ranged one further back can still be in range.
+      if (!l.ranged || arriveTime(i) - shootRange >= t1) break;
+      continue;
+    }
+    n += from <= t0 ? 1 : (t1 - from) / span;
+  }
   const free = TALENT_CONFIG.wallFree;
   const wall = l.wall ?? 0;
   const eff = wall > 0 && n > free ? free + (n - free) * (1 - wall) : n;
   return (l.terror ?? 0) > 0 && breathJustFired(l, a) ? eff * (1 - (l.terror ?? 0)) : eff;
 }
 
+/** Seconds into its crowd that member i reaches the dragon. */
+export function arriveTime(i: number) {
+  const { firstArrive, gap } = IDLE_CONFIG.combat.crowd;
+  return firstArrive + i * gap;
+}
+
+/** How many of a crowd have reached the dragon `t` seconds in. */
+export function arrivedBy(t: number, size: number) {
+  const { firstArrive, gap } = IDLE_CONFIG.combat.crowd;
+  if (t + EPSILON < firstArrive) return 0;
+  return Math.min(size, Math.floor((t - firstArrive) / gap + EPSILON) + 1);
+}
+
 /**
- * Enemies of a crowd that have reached the dragon by attack `a` (counted from
- * 1, attack timer 0 at the crowd's start), with `front` the first one standing:
- * the ones that arrived while the gap before attack a began, and never fewer
- * than front + 1 (with nothing in reach the next one steps straight up).
+ * The end of the stretch attack `a` (counted from 1, attack timer 0 at the
+ * crowd's start; it lands a x interval in) can reach: enemies front..end-1
+ * have reached the dragon (none of them if end == front). `lead` reaches
+ * that many seconds further up the path (Tail Swipe).
  */
-export function arrived(l: Pick<Loadout, "interval">, a: number, size: number, front: number): number {
-  const { opening, arriveSeconds } = IDLE_CONFIG.combat.crowd;
-  const t = Math.max(0, a - 1) * l.interval;
-  const due = opening + Math.floor(t / arriveSeconds + EPSILON);
-  return Math.min(size, Math.max(front + 1, due));
+export function arrived(l: Pick<Loadout, "interval">, a: number, size: number, front: number, lead = 0): number {
+  return Math.max(front, arrivedBy(a * l.interval + lead, size));
 }
 
 /** Breath charge (0..breathEvery-1) after `attacks` attacks into the rotation. */
@@ -135,8 +163,8 @@ export function attackDealt(l: Loadout, a: number, size: number, front: number):
   const kind = attackKind(l, a);
   const blocked = l.shielded && a < shieldBreakAttack(l);
   if (kind === "breath") return (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * (size - front) + (blocked ? 0 : l.assist);
-  if (kind === "tail") return l.tail * Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front) - front) + (blocked ? 0 : l.assist);
-  return blocked ? 0 : l.claw + l.assist;
+  if (kind === "tail") return l.tail * Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach) - front) + (blocked ? 0 : l.assist);
+  return blocked ? 0 : (arrived(l, a, size, front) > front ? l.claw : 0) + l.assist;
 }
 
 export function strike(l: Loadout, a: number, damage: number[], front: number): number {
@@ -151,13 +179,16 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
     const breath = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * fury;
     for (let i = front; i < size; i += 1) damage[i] += breath;
   } else if (kind === "tail") {
-    const end = Math.min(reach, front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));
+    const end = Math.min(arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach), front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));
     for (let i = front; i < end; i += 1) damage[i] += l.tail * fury;
   } else {
+    // Only an enemy that has reached the dragon can be clawed (otherwise a miss).
     // Execute: a low enemy takes more; Rend: the next one around takes a share.
-    const low = (l.execute ?? 0) > 0 && l.hp - damage[front] <= l.hp * TALENT_CONFIG.executeBelow;
-    damage[front] += l.claw * fury * (low ? 1 + (l.execute ?? 0) : 1);
-    if ((l.cleave ?? 0) > 0 && front + 1 < reach) damage[front + 1] += l.claw * fury * (l.cleave ?? 0);
+    if (front < reach) {
+      const low = (l.execute ?? 0) > 0 && l.hp - damage[front] <= l.hp * TALENT_CONFIG.executeBelow;
+      damage[front] += l.claw * fury * (low ? 1 + (l.execute ?? 0) : 1);
+      if ((l.cleave ?? 0) > 0 && front + 1 < reach) damage[front + 1] += l.claw * fury * (l.cleave ?? 0);
+    }
   }
   // Burning Ground (just after a Breath) and Ember Aura (always) hit everyone around.
   const around = ((l.burn ?? 0) > 0 && l.breath > 0 && breathJustFired(l, a) ? l.breath * fury * (l.burn ?? 0) : 0) + l.claw * (l.aura ?? 0);
@@ -184,7 +215,7 @@ function freshWaveRun(l: Loadout, size: number) {
   const healing = steal > 0 || killHeal > 0;
   const perGap = healing ? (l.bite ?? 0) * l.interval : 0;
   const key = [l.claw, l.tail, l.breath, l.assist, l.hp, size, l.inferno ? 1 : 0, l.shielded ? 1 : 0, steal, perGap, l.phase ?? 0, l.interval,
-    l.cleave ?? 0, l.execute ?? 0, killHeal, l.tailTargets ?? 0, l.wall ?? 0, l.tailEvery ?? 0, l.breathEvery ?? 0, l.fury ?? 0, l.burn ?? 0, l.aura ?? 0, l.terror ?? 0].join("|");
+    l.ranged ?? 0, l.cleave ?? 0, l.execute ?? 0, killHeal, l.tailTargets ?? 0, l.wall ?? 0, l.tailEvery ?? 0, l.breathEvery ?? 0, l.fury ?? 0, l.burn ?? 0, l.aura ?? 0, l.terror ?? 0].join("|");
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
@@ -249,9 +280,9 @@ export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.wave
   const free = TALENT_CONFIG.wallFree;
   const weakest = (n: number) => (n > free ? free + (n - free) * (1 - (l.wall ?? 0)) : n) * (1 - (l.terror ?? 0));
   // Attacks until the whole crowd has arrived; after that all of it stands.
-  const full = Math.min(k, Math.ceil(((size - IDLE_CONFIG.combat.crowd.opening) * IDLE_CONFIG.combat.crowd.arriveSeconds) / l.interval) + 1, 100_000);
+  const full = Math.min(k, Math.ceil(arriveTime(size - 1) / l.interval) + 1, 100_000);
   let sum = 0;
-  for (let a = 1; a <= full; a += 1) sum += weakest(arrived(l, a, size, 0)) * bite * l.interval - maxHeal;
+  for (let a = 1; a <= full; a += 1) sum += weakest(arrivedBy((a - 1) * l.interval, size)) * bite * l.interval - maxHeal;
   sum += Math.max(0, k - full) * (weakest(size) * bite * l.interval - maxHeal);
   return sum <= 0 ? 0 : sum;
 }
