@@ -4,7 +4,7 @@
 import type { ImageSourcePropType } from "react-native";
 import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/assets";
 import { getBreathArt } from "../constants/breathArt";
-import { laneEnemyArt } from "../constants/laneArt";
+import { laneDragonArt, laneEnemyArt } from "../constants/laneArt";
 import type { DragonElement, DragonStage } from "../constants/dragonArt";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 import { formLook, shownPath } from "./idleForms";
@@ -15,6 +15,11 @@ import { CUTE_NAMES, FLOOR_GUARDIANS, cuteFloor, cuteKey, floorRosterKeys, monst
 /** Art class, path and aura color of the dragon's current evolution form. */
 export function dragonLook(s: { element: IdleElement | null; tier: number; evolvePath?: number[] }) {
   return formLook(s.element, shownPath(s));
+}
+
+/** The dragon seen from behind for the lane, if that art exists for this element and growth stage. */
+export function dragonBackArt(element: IdleElement | null, tier: number): ImageSourcePropType | undefined {
+  return laneDragonArt[`${dragonElement(element)}-${tierArt(tier).stage}`];
 }
 
 export function dragonElement(element: IdleElement | null): DragonElement {

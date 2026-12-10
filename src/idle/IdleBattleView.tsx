@@ -58,7 +58,7 @@ import GameIcon from "./ui/GameIcon";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
-import { dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
+import { dragonBackArt, dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
 import { guardianReward, zoneKey, zoneName, zoneOf, zoneStages } from "./idleZones";
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
@@ -103,6 +103,8 @@ export default function IdleBattleView({
   const activeAbility = IDLE_CONFIG.abilities.order.find((id) => abilityActive(state, id));
   const activeColor = activeAbility ? ABILITY_LOOK[activeAbility].color : null;
   const breath = dragonBreathArt(state.element);
+  // The dragon seen from behind (new lane art) where it exists; otherwise the side view, turned to face right.
+  const backArt = dragonBackArt(state.element, state.tier);
 
   // ---- The lane. Sprites scale with the stage so they fill it on any phone. ----
   const groundHeight = height * 0.03;
@@ -110,8 +112,9 @@ export default function IdleBattleView({
   const dragonSize = baseSize * art.scale;
   const sideMargin = width * 0.03;
   const laneCx = width / 2;
-  // The front enemy stands just over the dragon's head; the farthest marchers under the HUD.
-  const frontFeet = groundHeight + dragonSize * 0.6;
+  // The front enemy stands just over the dragon's head (higher for the back view,
+  // whose head is at the top of the picture); the farthest marchers under the HUD.
+  const frontFeet = groundHeight + dragonSize * (backArt ? 0.8 : 0.6);
   const farFeet = height * 0.7;
   const MAX_DEPTH = 1;
   const feetAt = (d: number) => frontFeet + (farFeet - frontFeet) * Math.pow(d, 0.9);
@@ -347,7 +350,7 @@ export default function IdleBattleView({
   const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % IDLE_CONFIG.combat.breathEvery;
   // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
   const farthest = slots.reduce<Slot | null>((a, b) => (!a || b.feet > a.feet ? b : a), null);
-  const mouthY = groundHeight + dragonSize * 0.72;
+  const mouthY = groundHeight + dragonSize * (backArt ? 0.86 : 0.72);
   const breathTop = farthest ? farthest.feet + sizeOf(farthest) * 0.75 : farFeet;
   const breathLength = Math.max(60, breathTop - mouthY);
   const breathThick = Math.min(130, dragonSize * 0.55);
@@ -500,7 +503,11 @@ export default function IdleBattleView({
             />
           ))
         ) : null}
-        <DragonImage element={dragonElement(state.element)} stage={art.stage} dragonClass={look.dragonClass} path={look.path} size={dragonSize} style={styles.faceRight} />
+        {backArt ? (
+          <Image source={backArt} resizeMode="contain" style={{ width: dragonSize, height: dragonSize }} />
+        ) : (
+          <DragonImage element={dragonElement(state.element)} stage={art.stage} dragonClass={look.dragonClass} path={look.path} size={dragonSize} style={styles.faceRight} />
+        )}
       </Animated.View>
 
       {/* Damage numbers over the front of the wave */}

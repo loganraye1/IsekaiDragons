@@ -6,11 +6,14 @@
 //   node scripts/art-fit.js <in.png> <out.png> [--size 768] [--bg white|black|none]
 //        [--height 0.85] [--margin 0.04] [--soft 22] [--hard 70]
 //
-// --bg: the plain background to remove (white by default; black for pale or
-// glowing subjects; none if the file is already transparent). Background is
+// --bg: the plain background to remove: auto (the default: the average color
+// along the picture's edge, so white, black or grey all work), white, black, or
+// none if the file is already transparent. Background is
 // what's connected to the picture's edge and close to that color: pixels within
 // --soft of it go fully clear, ones between --soft and --hard fade, so soft
-// edges (fur, smoke, glow) keep a smooth outline. Colors on the faded edge are
+// edges (fur, smoke, glow) keep a smooth outline. --shadow 0.6 also clears a
+// drop shadow (greyish and darker than the background) touching the background
+// below 60% of the picture's height; leave it off for grey subjects (stone). Colors on the faded edge are
 // un-mixed from the background so there's no white fringe.
 
 const fs = require("fs");
@@ -28,11 +31,12 @@ if (!input || !output) {
   process.exit(1);
 }
 const SIZE = Number(opt("size", 768));
-const BG = opt("bg", "white");
+const BG = opt("bg", "auto");
 const HEIGHT = Number(opt("height", 0.85));
 const MARGIN = Number(opt("margin", 0.04));
 const SOFT = Number(opt("soft", 22));
 const HARD = Number(opt("hard", 70));
+const SHADOW = opt("shadow", null) === null ? null : Number(opt("shadow", 0.6));
 
 const src = PNG.sync.read(fs.readFileSync(input));
 const { width: W, height: H, data } = src;
@@ -40,17 +44,36 @@ const N = W * H;
 const alpha = new Float32Array(N).fill(1);
 
 if (BG !== "none") {
-  const bg = BG === "black" ? 0 : 255;
+  let bgc;
+  if (BG === "auto") {
+    // The median of each channel along the edge (robust to a corner of the figure touching it).
+    const ch = [[], [], []];
+    const take = (i) => { for (let c = 0; c < 3; c += 1) ch[c].push(data[i * 4 + c]); };
+    for (let x = 0; x < W; x += 4) { take(x); take((H - 1) * W + x); }
+    for (let y = 0; y < H; y += 4) { take(y * W); take(y * W + W - 1); }
+    bgc = ch.map((l) => l.sort((a, b) => a - b)[l.length >> 1]);
+  } else bgc = BG === "black" ? [0, 0, 0] : [255, 255, 255];
   const dist = new Uint8Array(N);
   for (let i = 0; i < N; i += 1) {
     const o = i * 4;
-    dist[i] = Math.max(Math.abs(data[o] - bg), Math.abs(data[o + 1] - bg), Math.abs(data[o + 2] - bg));
+    dist[i] = Math.max(Math.abs(data[o] - bgc[0]), Math.abs(data[o + 1] - bgc[1]), Math.abs(data[o + 2] - bgc[2]));
   }
-  // Flood from the border through near-background pixels.
+  // A drop shadow: low color, darker than the background (but not black), low in the picture.
+  const bgLum = (bgc[0] + bgc[1] + bgc[2]) / 3;
+  const shadowFrom = SHADOW === null ? Infinity : Math.floor(H * SHADOW) * W;
+  const shadow = new Uint8Array(N);
+  for (let i = shadowFrom; i < N; i += 1) {
+    const o = i * 4;
+    const mx = Math.max(data[o], data[o + 1], data[o + 2]);
+    const mn = Math.min(data[o], data[o + 1], data[o + 2]);
+    const lum = (data[o] + data[o + 1] + data[o + 2]) / 3;
+    if (mx - mn < 45 && lum <= bgLum + 4 && lum >= bgLum * 0.35) shadow[i] = 1;
+  }
+  // Flood from the border through near-background (and shadow) pixels.
   const seen = new Uint8Array(N);
   const stack = [];
   const push = (i) => {
-    if (!seen[i] && dist[i] < HARD) {
+    if (!seen[i] && (dist[i] < HARD || shadow[i])) {
       seen[i] = 1;
       stack.push(i);
     }
@@ -73,12 +96,16 @@ if (BG !== "none") {
   }
   for (let i = 0; i < N; i += 1) {
     if (!seen[i]) continue;
+    if (shadow[i]) {
+      alpha[i] = 0;
+      continue;
+    }
     const a = Math.max(0, Math.min(1, (dist[i] - SOFT) / (HARD - SOFT)));
     alpha[i] = a;
     if (a > 0 && a < 1) {
       // Un-mix the background: observed = a * color + (1 - a) * bg.
       const o = i * 4;
-      for (let c = 0; c < 3; c += 1) data[o + c] = Math.max(0, Math.min(255, Math.round((data[o + c] - (1 - a) * bg) / a)));
+      for (let c = 0; c < 3; c += 1) data[o + c] = Math.max(0, Math.min(255, Math.round((data[o + c] - (1 - a) * bgc[c]) / a)));
     }
   }
 }

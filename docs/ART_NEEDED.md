@@ -17,7 +17,7 @@ anything missing keeps the current art.
 
 **Cutting out and sizing:** `node scripts/art-fit.js <in.png> <out.png> --size 768`
 removes a plain white background (`--bg black` for a black one, `--bg none` if
-it's already transparent) and fits the figure to the rules below. Done so far:
+it's already transparent; the default, `auto`, detects any plain color) and fits the figure to the rules below. `--shadow 0.6` also clears a drop shadow low in the picture. Done so far:
 `granite-brute.png` (lane).
 
 ## General rules (all images)
