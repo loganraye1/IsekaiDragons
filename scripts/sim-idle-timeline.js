@@ -93,17 +93,6 @@ function bestBuy(state) {
       const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
       if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
     }
-    for (const el of S.clutchMates(state.element)) {
-      if (!S.companionUnlocked(state, el)) continue;
-      const level = S.companionLevel(state, el);
-      const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
-      for (const n of new Set([1, toMilestone])) {
-        const cost = S.companionBulkCost(state, el, n);
-        const next = danger({ ...state, companions: { ...state.companions, [el]: level + n } });
-        const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
-        if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "companion", id: el, n, cost, gain };
-      }
-    }
     if (pick) return pick;
   }
   const base = goldRate(state);
@@ -116,21 +105,26 @@ function bestBuy(state) {
     const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
     consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
   }
-  for (const el of S.clutchMates(state.element)) {
-    if (!S.companionUnlocked(state, el)) continue;
-    const level = S.companionLevel(state, el);
-    const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
-    for (const n of new Set([1, toMilestone])) {
-      const cost = S.companionBulkCost(state, el, n);
-      consider({ kind: "companion", id: el, n, cost }, { ...state, companions: { ...state.companions, [el]: level + n } });
-    }
-  }
   return best;
 }
 
 // Gold spent on each upgrade and on companions (for the spending split in the report).
 let SPENT = {};
+// Spirits: spend essence on the lowest-level unlocked spirit, as long as it lasts.
+function spendEssence(state) {
+  for (let guard = 0; guard < 1000; guard += 1) {
+    const open = S.clutchMates(state.element).filter((el) => S.companionUnlocked(state, el));
+    if (open.length === 0) break;
+    const el = open.sort((x, y) => S.companionLevel(state, x) - S.companionLevel(state, y))[0];
+    const next = S.buyCompanion(state, el, 1);
+    if (next === state) break;
+    state = next;
+  }
+  return state;
+}
+
 function buyAll(state) {
+  state = spendEssence(state);
   for (let b = bestBuy(state), guard = 0; b && state.gold >= b.cost && guard < 20000; b = bestBuy(state), guard += 1) {
     const key = b.kind === "companion" ? "comp" : b.id;
     SPENT[key] = (SPENT[key] ?? 0) + b.cost;
@@ -275,7 +269,8 @@ function run(seed) {
           const per = 40, br = L.breath > 0 ? per / breathEvery : 0, tl = L.tail > 0 ? per / tailEvery : 0;
           own = (per - br - tl) * L.claw + tl * L.tail * Math.min(tailTargets, 3) + br * L.breath * 3;
           comp = per * L.assist;
-          return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}%`;
+          const sp = S.clutchMates(state.element).map((el) => S.companionLevel(state, el)).join("/");
+          return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}% spirits ${sp} essence ${Math.round(state.stats.spiritEssenceEarned ?? 0)}`;
         })(),
         defeats: state.stats.defeats,
         ore: state.stats.oreEarned

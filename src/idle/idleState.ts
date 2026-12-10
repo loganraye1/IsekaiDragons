@@ -59,6 +59,7 @@ export type IdleStats = {
   gearForged: number;
   bestRarity: number; // best gear rarity ever forged (-1: none)
   oreEarned: number;
+  spiritEssenceEarned: number;
   zonesSeen: string[]; // "floor:zone" fought in, for the codex
   guardiansBeaten: string[]; // "floor:zone" guardians beaten (first clears paid)
 };
@@ -94,6 +95,7 @@ export function createStats(now = Date.now()): IdleStats {
     gearForged: 0,
     bestRarity: -1,
     oreEarned: 0,
+    spiritEssenceEarned: 0,
     zonesSeen: [],
     guardiansBeaten: []
   };
@@ -119,7 +121,8 @@ export type IdleState = {
   killsInStage: number; // 0..killsPerStage-1
   upgrades: Record<UpgradeId, number>;
   // Companion levels this run, by element (reset on Evolve).
-  companions: Partial<Record<IdleElement, number>>;
+  companions: Partial<Record<IdleElement, number>>; // spirit levels, kept forever
+  spiritEssence: number; // spendable spirit essence (fractional)
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
   // Evolution form choices this life, one index per Evolve (idleForms; reset on Rebirth).
@@ -191,6 +194,7 @@ export function createIdleState(now = Date.now()): IdleState {
     killsInStage: 0,
     upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0, scales: 0 },
     companions: {},
+    spiritEssence: 0,
     seenHints: [],
     evolvePath: [],
     achievements: [],
@@ -225,7 +229,7 @@ export function combatStat(state: IdleState, stat: CombatStat) {
 
 /** The signature effect's strength for this dragon. */
 export function signaturePower(state: IdleState) {
-  return signatureStrength(state.element, combatStat(state, "element"));
+  return signatureStrength(state.element, combatStat(state, "element") + spiritResonance(state));
 }
 
 /** The signature effect's numbers for the current wave. */
@@ -304,19 +308,22 @@ export function loadout(state: IdleState): Loadout {
   const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + combatStat(state, "bossDamage") : 1;
   // The dragon's signature effect (Burn, Freeze, ...) rides on its own attacks, not the companions'.
   const sig = signatureFor(state);
+  // The spirit that beats this floor's element: more damage for everyone, fewer bites.
+  const adv = spiritAdvantage(state);
+  const vs = 1 + adv.damage;
   // One big enemy: a Giant has the whole wave's HP and bite; a Zone Guardian its own multiples.
   const { waveSize } = IDLE_CONFIG.combat;
   const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : 1;
   const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : 1;
   return {
-    claw: clawDamage(state) * (trait === "armored" ? sig.armoredClaw : 1) * boss * sig.claw,
-    tail: tailDamage(state) * boss * sig.tail,
-    breath: breathDamage(state) * boss * sig.breath,
-    assist: assistDamage(state),
+    claw: clawDamage(state) * (trait === "armored" ? sig.armoredClaw : 1) * boss * sig.claw * vs,
+    tail: tailDamage(state) * boss * sig.tail * vs,
+    breath: breathDamage(state) * boss * sig.breath * vs,
+    assist: assistDamage(state) * vs,
     hp: enemyHp(state.stage, state.depth) * big,
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
-    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite,
+    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(state, "lifesteal") + sig.lifesteal)
   };
@@ -553,6 +560,10 @@ function applyKills(state: IdleState, n: number): IdleState {
   const guardianFirst = wave.guardian && stageEnd && !(st.guardiansBeaten ?? []).includes(zKey);
   const gReward = guardianFirst ? guardianReward(zoneOf(state.stage)) : { ore: 0, shards: 0 };
   const ore = (stageEnd && !state.retreated ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore;
+  // Spirit essence: elites and guardians while pushing on; a guardian's first clear pays more.
+  const ess = IDLE_CONFIG.companions.essence;
+  const guardianDone = !!wave.guardian && stageEnd;
+  const essence = (eliteDone && !state.retreated ? ess.elite : 0) + (guardianDone && !state.retreated ? ess.guardian : 0) + (guardianFirst ? ess.guardianFirst : 0);
   const forge0 = state.forge ?? createForge();
   const forge = gReward.shards > 0 ? { ...forge0, shards: forge0.shards + gReward.shards } : forge0;
   return {
@@ -563,6 +574,7 @@ function applyKills(state: IdleState, n: number): IdleState {
     killsInStage,
     retreated,
     forge: ore > 0 ? { ...forge, ore: forge.ore + ore } : forge,
+    spiritEssence: (state.spiritEssence ?? 0) + essence,
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
@@ -570,6 +582,7 @@ function applyKills(state: IdleState, n: number): IdleState {
       stagesCleared: st.stagesCleared + (stageEnd ? 1 : 0),
       elitesBeaten: (st.elitesBeaten ?? 0) + (eliteDone ? 1 : 0),
       oreEarned: (st.oreEarned ?? 0) + ore,
+      spiritEssenceEarned: (st.spiritEssenceEarned ?? 0) + essence,
       floorsSeen: withItem(st.floorsSeen, floorKey(state)),
       zonesSeen: withItem(st.zonesSeen, zKey),
       guardiansBeaten: guardianFirst ? [...(st.guardiansBeaten ?? []), zKey] : st.guardiansBeaten ?? [],
@@ -735,9 +748,15 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
 
   if (passFarming) farmSeconds += passStart - Math.max(0, t);
   const farmOre = (farmSeconds / 3600) * IDLE_CONFIG.gear.ore.farmPerHour;
+  const farmEssence = (farmSeconds / 3600) * IDLE_CONFIG.companions.essence.farmPerHour;
   if (farmOre > 0) {
     const f = s.forge ?? createForge();
-    s = { ...s, forge: { ...f, ore: f.ore + farmOre }, stats: { ...s.stats, oreEarned: (s.stats.oreEarned ?? 0) + farmOre } };
+    s = {
+      ...s,
+      forge: { ...f, ore: f.ore + farmOre },
+      spiritEssence: (s.spiritEssence ?? 0) + farmEssence,
+      stats: { ...s.stats, oreEarned: (s.stats.oreEarned ?? 0) + farmOre, spiritEssenceEarned: (s.stats.spiritEssenceEarned ?? 0) + farmEssence }
+    };
   }
   s = { ...s, stats: { ...s.stats, fightSeconds: s.stats.fightSeconds + Math.max(0, seconds) } };
   return { state: s, kills, attacks, lastAttack, goldGained: s.gold - goldBefore, essenceGained: 0, defeats };
@@ -877,15 +896,16 @@ export function companionGrowth(depth: number) {
   return current;
 }
 
+/** The dragon's own Claw damage before global multipliers (spirits add a share of it). */
+function dragonClawBase(state: IdleState) {
+  const { dragon, upgrades } = IDLE_CONFIG;
+  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws) * (1 + attackBonus(state, "claw"));
+}
+
 function companionBase(state: IdleState, element: IdleElement, level = companionLevel(state, element)) {
   const slot = companionSlot(state, element);
   if (slot < 0 || level <= 0) return 0;
-  return (
-    IDLE_CONFIG.companions.slots[slot].damagePerLevel *
-    level *
-    companionMilestoneMultiplier(level) *
-    companionGrowth(state.depth).damageMultiplier
-  );
+  return IDLE_CONFIG.companions.damageShare * level * companionGrowth(state.depth).damageMultiplier * dragonClawBase(state);
 }
 
 function companionBaseDamage(state: IdleState) {
@@ -903,13 +923,9 @@ export function companionBonded(state: IdleState, element: IdleElement) {
   return companionLevel(state, element) >= IDLE_CONFIG.companions.bondLevel;
 }
 
-export function companionCost(state: IdleState, element: IdleElement, level: number) {
-  const slot = companionSlot(state, element);
-  const def = IDLE_CONFIG.companions.slots[slot];
-  // Prices scale with this run's Evolve target, so a companion costs the same share
-  // of a run's gold at every tier and depth (otherwise each Evolve makes them cheaper).
-  const runScale = runPriceScale(state);
-  return def.baseCost * Math.pow(IDLE_CONFIG.companions.costGrowth, level) * runScale * (1 - costDiscount(state));
+/** Spirit essence for level `level` -> level + 1 (the same for every spirit). */
+export function companionCost(_state: IdleState, _element: IdleElement, level: number) {
+  return IDLE_CONFIG.companions.essenceCost * Math.pow(IDLE_CONFIG.companions.costGrowth, level);
 }
 
 export function companionBulkCost(state: IdleState, element: IdleElement, n: number) {
@@ -917,30 +933,58 @@ export function companionBulkCost(state: IdleState, element: IdleElement, n: num
 }
 
 export function companionMaxAffordable(state: IdleState, element: IdleElement) {
-  return geometricMax(companionCost(state, element, companionLevel(state, element)), IDLE_CONFIG.companions.costGrowth, state.gold);
+  return geometricMax(companionCost(state, element, companionLevel(state, element)), IDLE_CONFIG.companions.costGrowth, state.spiritEssence ?? 0);
 }
 
-/** Buy n companion levels at once. Buys nothing if locked or the batch isn't affordable. */
+/** Buy n spirit levels with spirit essence. Buys nothing if locked or the batch isn't affordable. */
 export function buyCompanion(state: IdleState, element: IdleElement, n = 1): IdleState {
   if (n <= 0 || state.phase !== "fight" || !companionUnlocked(state, element)) return state;
   const cost = companionBulkCost(state, element, n);
-  if (state.gold + EPSILON < cost) return state;
+  const essence = state.spiritEssence ?? 0;
+  if (essence + EPSILON < cost) return state;
   return {
     ...state,
-    gold: Math.max(0, state.gold - cost),
+    spiritEssence: Math.max(0, essence - cost),
     companions: { ...state.companions, [element]: companionLevel(state, element) + n },
     stats: { ...state.stats, levelsBought: (state.stats.levelsBought ?? 0) + n }
   };
 }
 
-/** Bond perks of companions at or past the bond level this run. */
+/** Spirits' fight stats: each adds its element's stat per level this run. */
 function companionPerkBonus(state: IdleState, stat: RelicStat) {
   let total = 0;
   for (const el of clutchMates(state.element)) {
     const perk = IDLE_CONFIG.companions.roster[el];
-    if (perk.stat === stat && companionBonded(state, el)) total += perk.amount;
+    if (perk.stat === stat) total += perk.amount * companionLevel(state, el);
   }
   return total;
+}
+
+/** One spirit's stat bonus at its level. */
+export function spiritStatBonus(state: IdleState, element: IdleElement) {
+  return IDLE_CONFIG.companions.roster[element].amount * companionLevel(state, element);
+}
+
+/** Resonance: the four spirits' average level x resonancePerLevel, added to signature power. */
+export function spiritResonance(state: IdleState) {
+  const mates = clutchMates(state.element);
+  if (mates.length === 0) return 0;
+  const avg = mates.reduce((a, el) => a + companionLevel(state, el), 0) / mates.length;
+  return avg * IDLE_CONFIG.spirits.resonancePerLevel;
+}
+
+/** The element of the enemies being fought: their floor's. */
+export function enemyElement(state: Pick<IdleState, "tier" | "depth">): IdleElement {
+  return currentFloor(state.tier, state.depth);
+}
+
+/** Advantage from the spirit (if any) whose element beats `against`: +damage, and bites cut by half as much. */
+export function spiritAdvantage(state: IdleState, against: IdleElement = enemyElement(state)) {
+  const { beats, advantagePerLevel, advantageBite } = IDLE_CONFIG.spirits;
+  const spirit = clutchMates(state.element).find((el) => beats[el] === against) ?? null;
+  const level = spirit ? companionLevel(state, spirit) : 0;
+  const damage = advantagePerLevel * level;
+  return { spirit, damage, bite: Math.min(0.8, damage * advantageBite) };
 }
 
 /** Relics plus companion bond perks: the total bonus for a stat. */
@@ -1033,6 +1077,9 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     hoard: state.hoard ?? {},
     gear: state.gear ?? {},
     forge: state.forge ?? createForge(),
+    // Spirit levels and essence are kept forever.
+    companions: state.companions ?? {},
+    spiritEssence: state.spiritEssence ?? 0,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -1109,6 +1156,9 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     hoard: state.hoard ?? {},
     gear: state.gear ?? {},
     forge: state.forge ?? createForge(),
+    // Spirit levels and essence are kept forever.
+    companions: state.companions ?? {},
+    spiritEssence: state.spiritEssence ?? 0,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

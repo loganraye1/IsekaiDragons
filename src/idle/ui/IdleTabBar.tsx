@@ -13,7 +13,7 @@ export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "s
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
-  { key: "companions", label: "Companions", icon: "companions", locked: false },
+  { key: "companions", label: "Spirits", icon: "companions", locked: false },
   { key: "gear", label: "Gear", icon: "anvil", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },

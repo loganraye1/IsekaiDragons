@@ -8,7 +8,7 @@ import { IDLE_CONFIG, type CombatStat } from "../idleConfig";
 import { SIGNATURE, signatureMods, signatureText } from "../idleElements";
 import { formStatBonus } from "../idleForms";
 import { gearStat } from "../idleGear";
-import { combatStat, critChance, relicBonus, signaturePower, type IdleState } from "../idleState";
+import { clutchMates, combatStat, critChance, relicBonus, signaturePower, spiritResonance, spiritStatBonus, type IdleState } from "../idleState";
 
 const c = uiTheme.colors;
 
@@ -42,11 +42,15 @@ export default function FightStats({ state }: { state: IdleState }) {
             {sig.name} <Text style={styles.sigStrength}>· strength {pct(s)}</Text>
           </Text>
           <Text style={styles.sigText}>{signatureText(el, s)}</Text>
+          <Text style={styles.sigStrength}>Resonance from spirits: +{pct(spiritResonance(state))} power</Text>
         </View>
       ) : null}
       {ROWS.map(({ stat, label, hint }) => {
         const gear = gearStat(state, stat);
         const relics = relicBonus(state, stat);
+        const spirits = clutchMates(state.element)
+          .filter((m) => IDLE_CONFIG.companions.roster[m].stat === stat)
+          .reduce((a, m) => a + spiritStatBonus(state, m), 0);
         const form = formStatBonus(state.element, state.evolvePath, stat);
         const extra = stat === "critChance" && radiance ? radiance.critChance : stat === "lifesteal" && radiance ? radiance.lifesteal : 0;
         const total = stat === "critChance" ? critChance(state) : combatStat(state, stat) + extra;
@@ -66,8 +70,8 @@ export default function FightStats({ state }: { state: IdleState }) {
               <Text style={styles.sources}>
                 {hint}
                 {"\n"}
-                {[gear > 0 && `Gear +${pct(gear)}`, relics > 0 && `Relics +${pct(relics)}`, form > 0 && `Form +${pct(form)}`, extra > 0 && `Radiance +${pct(extra)}`].filter(Boolean).join(" · ") ||
-                  "Nothing yet: forge gear, find relics or pick forms with it."}
+                {[gear > 0 && `Gear +${pct(gear)}`, relics > 0 && `Relics +${pct(relics)}`, spirits > 0 && `Spirits +${pct(spirits)}`, form > 0 && `Form +${pct(form)}`, extra > 0 && `Radiance +${pct(extra)}`].filter(Boolean).join(" · ") ||
+                  "Nothing yet: forge gear, find relics, level spirits or pick forms with it."}
                 {cap !== undefined ? ` (max ${pct(cap)})` : ""}
               </Text>
             ) : null}

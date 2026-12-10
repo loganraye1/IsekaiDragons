@@ -32,13 +32,13 @@ function hintText(id: HintId, state: IdleState): HintText {
       const info = roster[el];
       return slot === 0
         ? {
-            title: `${info.name} has joined you!`,
-            body: `Your clutch-mates add their damage to every attack. Level them in the Companions tab; at Lv ${bondLevel} they bond and grant a perk.`,
+            title: `${info.name}, a ${el} spirit, has joined you!`,
+            body: `Spirits add their damage to every attack, plus their element's fight stat, and their average level (resonance) powers your signature effect. Each beats one element: strong on that floor. Level them in the Spirits tab.`,
             icon: { hatchling: el }
           }
         : {
-            title: `${info.name} has joined you!`,
-            body: `Another clutch-mate to level up. Bond at Lv ${bondLevel}: ${perkText(info.stat, info.amount)}.`,
+            title: `${info.name}, a ${el} spirit, has joined you!`,
+            body: `Another spirit to level up: ${perkText(info.stat, info.amount)} per level, and it beats ${IDLE_CONFIG.spirits.beats[el]} foes.`,
             icon: { hatchling: el }
           };
     }
@@ -58,8 +58,8 @@ function hintText(id: HintId, state: IdleState): HintText {
       const el = mates.find((e) => companionBonded(state, e)) ?? mates[0];
       const info = roster[el];
       return {
-        title: `${info.name} has bonded!`,
-        body: `${perkText(info.stat, info.amount)} for the rest of this run. Every companion has its own bond perk.`,
+        title: `${info.name} has awakened!`,
+        body: `Lv ${bondLevel}: ${perkText(info.stat, info.amount * bondLevel)} so far, and still growing. Spirits double their damage at levels 10, 25, 50, 100, then every 50.`,
         icon: { hatchling: el }
       };
     }
@@ -73,8 +73,8 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "growYoung": {
       const g = IDLE_CONFIG.companions.growth[id === "growDrake" ? 1 : 2];
       return {
-        title: id === "growDrake" ? "Your clutch-mates grew up!" : "Your clutch-mates are young dragons!",
-        body: `Rebirth made them stronger: companion damage ×${g.damageMultiplier}.${id === "growDrake" ? ` They grow again at depth ${IDLE_CONFIG.companions.growth[2].minDepth}.` : ""}`,
+        title: id === "growDrake" ? "Your spirits grew brighter!" : "Your spirits are great spirits!",
+        body: `Rebirth made them stronger: spirit damage ×${g.damageMultiplier}.${id === "growDrake" ? ` They grow again at depth ${IDLE_CONFIG.companions.growth[2].minDepth}.` : ""}`,
         icon: { hatchling: mates[0] }
       };
     }

@@ -118,6 +118,9 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.hoard = cleanHoard(parsed.hoard);
     loaded.gear = cleanGear(parsed.gear);
     loaded.forge = cleanForge(parsed.forge, loaded.gear);
+    // Spirit essence: a finite, non-negative number.
+    const ess = Number(parsed.spiritEssence);
+    loaded.spiritEssence = Number.isFinite(ess) && ess > 0 ? ess : 0;
     // Never more spent than earned (a hand-edited save): drop the Hoard if so.
     if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
     const daily = (parsed.daily ?? {}) as { claimed?: unknown; lastDay?: unknown };

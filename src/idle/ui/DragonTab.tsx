@@ -246,7 +246,7 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
         <Text style={styles.rowName}>Rebirth → Depth {state.depth + 1}</Text>
         <Text style={styles.rowEffect}>
           +{gain} starscale: damage & gold ×{formatNumber(starscaleMultiplier(state.starscale))} → ×
-          {formatNumber(starscaleMultiplier(after))}.{growsNext ? ` Companions grow into ${growsNext.name === "Drake" ? "drakes" : "young dragons"} (damage ×${growsNext.damageMultiplier}).` : ""} Choose a relic. Back to Hatchling ({currentFormName(state)} ends: choose new forms); soulfire resets, egg and relics stay.
+          {formatNumber(starscaleMultiplier(after))}.{growsNext ? ` Spirits grow into ${growsNext.name.toLowerCase()}s (damage ×${growsNext.damageMultiplier}).` : ""} Choose a relic. Back to Hatchling ({currentFormName(state)} ends: choose new forms); soulfire resets, egg and relics stay.
         </Text>
       </View>
       <Pressable

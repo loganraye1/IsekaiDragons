@@ -317,7 +317,7 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.1e8, 1.5e12, 3.65e15, 7.5e20],
+    thresholds: [1.1e8, 6.2e11, 3.65e15, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,
@@ -432,41 +432,48 @@ export const IDLE_CONFIG = {
   // Levels are bought with gold and reset on Evolve; a slot unlocks for good
   // once the player has ever reached its stage.
   companions: {
-    // Slot order = unlock order. A player's clutch-mates fill the slots in
-    // egg.elements order, skipping their own element.
-    slots: [
-      { unlockStage: 5, baseCost: 40, damagePerLevel: 1 },
-      { unlockStage: 10, baseCost: 250, damagePerLevel: 6 },
-      { unlockStage: 18, baseCost: 1200, damagePerLevel: 30 },
-      { unlockStage: 26, baseCost: 3000, damagePerLevel: 120 }
-    ],
-    costGrowth: 1.15,
-    // At this level a companion's bond perk turns on (for the rest of the run).
+    // Elemental spirits: one for each element other than the dragon's. Slot
+    // order = unlock order (egg.elements order, skipping the dragon's own).
+    // Levels are bought with spirit essence and kept forever (through Evolve
+    // and Rebirth). Every spirit is the same: each level adds damageShare of
+    // the dragon's own Claw damage to every attack. Level n costs
+    // essenceCost x costGrowth^n essence.
+    slots: [{ unlockStage: 5 }, { unlockStage: 10 }, { unlockStage: 18 }, { unlockStage: 26 }],
+    damageShare: 0.04,
+    essenceCost: 3,
+    costGrowth: 1.07,
+    // Spirit essence: from elite waves and Zone Guardians while pushing on; a
+    // guardian's first clear pays more. While farming after a knock-back the
+    // elites and guardians already beaten pay by the hour instead (farmPerHour).
+    essence: { elite: 0.25, guardian: 1, guardianFirst: 4, farmPerHour: 0.8 },
+    // A spirit at this level is Awakened (achievements and a tip).
     bondLevel: 25,
-    // Name and bond perk per element. Perk stats add to the relic stats of the same name.
+    // Name and fight stat per element: +amount of the stat per level (under the gear caps).
     roster: {
-      // look: which drake / young-dragon art they grow into.
-      fire: { name: "Cinder", stat: "damage", amount: 0.15, look: { dragonClass: "raider", path: "physical" } },
-      water: { name: "Ripple", stat: "speed", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
-      earth: { name: "Pebble", stat: "hp", amount: 0.3, look: { dragonClass: "guardian", path: "physical" } },
-      light: { name: "Glimmer", stat: "gold", amount: 0.1, look: { dragonClass: "mystic", path: "elemental" } },
-      dark: { name: "Murk", stat: "discount", amount: 0.1, look: { dragonClass: "raider", path: "elemental" } }
-    } satisfies Record<
-      IdleElement,
-      {
-        name: string;
-        stat: RelicStat;
-        amount: number;
-        look: { dragonClass: "guardian" | "raider" | "mystic"; path: "physical" | "elemental" };
-      }
-    >,
-    // Companions grow up with Rebirth depth (all four together). Each stage
-    // multiplies their assist damage and draws them bigger in battle.
+      fire: { name: "Cinder", stat: "critDamage", amount: 0.012 },
+      water: { name: "Ripple", stat: "doubleStrike", amount: 0.004 },
+      earth: { name: "Pebble", stat: "dodge", amount: 0.004 },
+      light: { name: "Glimmer", stat: "critChance", amount: 0.004 },
+      dark: { name: "Murk", stat: "lifesteal", amount: 0.001 }
+    } satisfies Record<IdleElement, { name: string; stat: CombatStat; amount: number }>,
+    // Spirits grow with Rebirth depth (all four together): more damage, brighter wisps.
     growth: [
-      { stage: "hatchling", name: "Hatchling", minDepth: 0, damageMultiplier: 1, scale: 1 },
-      { stage: "drake", name: "Drake", minDepth: 1, damageMultiplier: 2, scale: 1.2 },
-      { stage: "young", name: "Young dragon", minDepth: 3, damageMultiplier: 4, scale: 1.38 }
+      { stage: "hatchling", name: "Wisp", minDepth: 0, damageMultiplier: 1, scale: 1 },
+      { stage: "drake", name: "Spirit", minDepth: 1, damageMultiplier: 2, scale: 1.2 },
+      { stage: "young", name: "Great spirit", minDepth: 3, damageMultiplier: 4, scale: 1.38 }
     ] as const
+  },
+
+  // Spirit powers. Resonance: the spirits' average level x resonancePerLevel
+  // adds to signature power. Matchups: enemies have their floor's element;
+  // the spirit whose element beats it gives the whole team +advantage damage
+  // there and cuts their bites by advantage x advantageBite, where advantage =
+  // advantagePerLevel x that spirit's level.
+  spirits: {
+    resonancePerLevel: 0.02,
+    advantagePerLevel: 0.01,
+    advantageBite: 0.5,
+    beats: { water: "fire", fire: "earth", earth: "water", light: "dark", dark: "light" } as Record<IdleElement, IdleElement>
   },
 
   // Achievements (list in idleAchievements.ts): each one earned adds this to
@@ -484,7 +491,7 @@ export const IDLE_CONFIG = {
     minStage: 70,
     minStagePerDepth: 3,
     // Rebirth also needs this much gold earned in the Ancient run (x thresholdGrowthPerDepth per depth).
-    minGold: 3e24,
+    minGold: 4e26,
     // Starscale for reaching minStage, then +1 per this many stages beyond it.
     baseStarscale: 3,
     stagesPerStarscale: 15,

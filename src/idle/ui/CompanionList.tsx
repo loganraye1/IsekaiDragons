@@ -4,11 +4,14 @@
 
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import DragonImage from "../../components/DragonImage";
 import { IDLE_CONFIG, type IdleElement, type RelicStat } from "../idleConfig";
 import {
   clutchMates,
   companionBonded,
+  enemyElement,
+  spiritAdvantage,
+  spiritResonance,
+  spiritStatBonus,
   companionGrowth,
   companionBulkCost,
   companionDamage,
@@ -25,10 +28,16 @@ import type { BuyMode } from "./DragonTab";
 import type { FormStat } from "../idleForms";
 import { rowStyles } from "./rowStyles";
 import GameIcon from "./GameIcon";
+import SpiritWisp from "./SpiritWisp";
+import { SIGNATURE } from "../idleElements";
 import GoldIcon from "./GoldIcon";
 import { FLOOR_COLOR } from "./relicUi";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+// Small amounts keep their decimals ("+0.15%"), larger ones round ("+12%").
+const pct = (x: number) => {
+  const p = x * 100;
+  return `${p > 0 && p < 1 ? Number(p.toPrecision(2)) : p < 10 ? Number(p.toFixed(1)) : Math.round(p)}%`;
+};
 
 export function perkText(stat: RelicStat | FormStat, amount: number) {
   switch (stat) {
@@ -76,7 +85,15 @@ export default function CompanionList({ idle, mode }: { idle: IdleLoop; mode: Bu
   return (
     <>
       <Text style={styles.intro}>
-        Your clutch-mates fight beside you, adding their damage to every attack. Levels reset when you Evolve.
+        Elemental spirits fight beside you. Each level adds {Math.round(IDLE_CONFIG.companions.damageShare * 100)}% of your Claw damage to every attack, plus its element's fight stat, and their average level (resonance) powers your {state.element ? SIGNATURE[state.element].name : "signature effect"}. Levels cost spirit essence and are kept forever.
+      </Text>
+      <View style={styles.essenceRow}>
+        <GameIcon name="essence" size={20} />
+        <Text style={styles.essence}>{formatNumber(Math.floor(state.spiritEssence ?? 0))} spirit essence</Text>
+        <Text style={styles.essenceHint}>from elite waves ({IDLE_CONFIG.companions.essence.elite}) and Zone Guardians ({IDLE_CONFIG.companions.essence.guardian}, first clear +{IDLE_CONFIG.companions.essence.guardianFirst}); farming them after a knock-back pays {IDLE_CONFIG.companions.essence.farmPerHour} an hour, also while you're away</Text>
+      </View>
+      <Text style={styles.growth}>
+        Resonance +{Math.round(spiritResonance(state) * 100)}% {state.element ? `${SIGNATURE[state.element].name} power` : ""} · foes here are {ELEMENT_NAME[enemyElement(state)]}
       </Text>
       <GrowthLine depth={state.depth} />
       {clutchMates(state.element).map((el) =>
@@ -97,9 +114,11 @@ function CompanionRow({ element, state, mode, onBuy }: { element: IdleElement; s
   const count = mode === "max" ? Math.max(1, affordableMax) : mode;
   const cost = companionBulkCost(state, element, count);
   const canBuy = mode === "max" ? affordableMax > 0 : state.gold >= cost;
-  const milestone = nextCompanionMilestone(level);
   const bonded = companionBonded(state, element);
   const color = FLOOR_COLOR[element];
+  const beats = IDLE_CONFIG.spirits.beats[element];
+  const adv = spiritAdvantage(state, beats);
+  const strongHere = beats === enemyElement(state);
   return (
     <View style={[rowStyles.row, bonded && { borderColor: color }]}>
       <View style={[rowStyles.iconFrame, { borderColor: color }]}>
@@ -110,18 +129,20 @@ function CompanionRow({ element, state, mode, onBuy }: { element: IdleElement; s
           {info.name} <Text style={rowStyles.rowLevel}>Lv {level}</Text>
         </Text>
         <Text style={rowStyles.rowEffect}>
-          {level > 0 ? `+${formatNumber(companionDamage(state, element))} damage per attack` : "Not fighting yet: buy a level"}
-          {milestone ? ` · ×2 at Lv ${milestone}` : ""}
+          {level > 0 ? `+${formatNumber(companionDamage(state, element))} damage per attack (${Math.round(IDLE_CONFIG.companions.damageShare * level * 100)}% of Claws)` : "Not fighting yet: buy a level"}
         </Text>
-        <Text style={[styles.perk, bonded ? { color } : null]}>
-          {bonded ? "Bonded: " : `Bond at Lv ${IDLE_CONFIG.companions.bondLevel}: `}
-          {perkText(info.stat, info.amount)}
+        <Text style={[styles.perk, { color }]}>
+          {perkText(info.stat, spiritStatBonus(state, element))} ({perkText(info.stat, info.amount)} per level)
+        </Text>
+        <Text style={[styles.perk, strongHere && { color }]}>
+          Beats {ELEMENT_NAME[beats]}: +{Math.round(adv.damage * 100)}% damage, {Math.round(adv.bite * 100)}% fewer bites (grows each level)
+          {strongHere ? " · Strong here!" : ""}
         </Text>
       </View>
       <Pressable disabled={!canBuy} onPress={onBuy} style={[rowStyles.costButton, !canBuy && rowStyles.costButtonDisabled]}>
         <Text style={rowStyles.costCount}>{mode === "max" ? `Max ${affordableMax}` : `x${count}`}</Text>
         <View style={styles.inline}>
-          <GoldIcon size={12} />
+          <GameIcon name="essence" size={13} />
           <Text style={rowStyles.costValue}>{formatNumber(cost)}</Text>
         </View>
       </Pressable>
@@ -146,17 +167,19 @@ function LockedRow({ element, state }: { element: IdleElement; state: IdleState 
         <Text style={rowStyles.rowName}>{info.name}</Text>
         <Text style={rowStyles.rowEffect}>Joins when you reach stage {stage}</Text>
         <Text style={styles.perk}>
-          Bond at Lv {IDLE_CONFIG.companions.bondLevel}: {perkText(info.stat, info.amount)}
+          {perkText(info.stat, info.amount)} per level · beats {ELEMENT_NAME[IDLE_CONFIG.spirits.beats[element]]}
         </Text>
       </View>
     </View>
   );
 }
 
-/** A companion at its current growth stage. */
+const ELEMENT_NAME: Record<IdleElement, string> = { fire: "Fire", water: "Water", earth: "Earth", light: "Light", dark: "Dark" };
+
+/** A spirit at its current growth stage. */
 export function CompanionArt({ element, depth, size }: { element: IdleElement; depth: number; size: number }) {
-  const look = IDLE_CONFIG.companions.roster[element].look;
-  return <DragonImage element={element} stage={companionGrowth(depth).stage} dragonClass={look.dragonClass} path={look.path} size={size} />;
+  const growth = IDLE_CONFIG.companions.growth.findIndex((g) => g.stage === companionGrowth(depth).stage);
+  return <SpiritWisp element={element} size={size} growth={growth} animate={false} />;
 }
 
 /** "Drake · damage x2. Grows into a Young dragon at depth 3." */
@@ -167,7 +190,7 @@ function GrowthLine({ depth }: { depth: number }) {
     <Text style={styles.growth}>
       {growth.name}
       {growth.damageMultiplier > 1 ? ` · damage ×${growth.damageMultiplier}` : ""}
-      {next ? `. They grow into ${next.name === "Drake" ? "drakes" : "young dragons"} at depth ${next.minDepth} (Rebirth).` : ". Fully grown."}
+      {next ? `. They grow into ${next.name.toLowerCase()}s at depth ${next.minDepth} (Rebirth).` : ". Fully grown."}
     </Text>
   );
 }
@@ -177,6 +200,9 @@ const styles = StyleSheet.create({
   intro: { color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 2 },
   perk: { color: "rgba(255,255,255,0.45)", fontSize: 11, fontWeight: "700" },
   inline: { flexDirection: "row", alignItems: "center", gap: 5 },
+  essenceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingHorizontal: 2 },
+  essence: { color: "#5fe0d0", fontSize: 15, fontWeight: "900" },
+  essenceHint: { color: "rgba(255,255,255,0.45)", fontSize: 11, flexBasis: "100%" },
   locked: { opacity: 0.6 },
   silhouette: { opacity: 0.25 },
   lock: { position: "absolute", right: 2, bottom: 2 }

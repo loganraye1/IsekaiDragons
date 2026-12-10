@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
+import SpiritWisp from "./ui/SpiritWisp";
 import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
 import { SIGNATURE } from "./idleElements";
@@ -424,7 +425,7 @@ export default function IdleBattleView({
               styles.sprite,
               {
                 left: sideMargin + i * companionSize * (0.62 / growth.scale),
-                bottom: groundHeight * 0.2 + (i % 2 === 0 ? 0 : companionSize * 0.08),
+                bottom: groundHeight * 0.2 + companionSize * 0.35 + (i % 2 === 0 ? 0 : companionSize * 0.18),
                 width: companionSize,
                 height: companionSize,
                 zIndex: 4
@@ -432,14 +433,7 @@ export default function IdleBattleView({
               { transform: [{ translateX: hopX }, { translateY: hopY }] }
             ]}
           >
-            <DragonImage
-              element={el}
-              stage={growth.stage}
-              dragonClass={IDLE_CONFIG.companions.roster[el].look.dragonClass}
-              path={IDLE_CONFIG.companions.roster[el].look.path}
-              size={companionSize}
-              style={styles.faceRight}
-            />
+            <SpiritWisp element={el} size={companionSize} growth={IDLE_CONFIG.companions.growth.findIndex((g) => g.stage === growth.stage)} />
           </Animated.View>
         );
       })}
