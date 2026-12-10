@@ -34,10 +34,12 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
  * top-down strip that repeats top to bottom (made with scripts/ground-fit.js),
  * and the ground color round it. The game tilts it into perspective and scrolls
  * it when the dragon walks on to the next stage. A floor without one keeps its
- * still background, which zooms instead.
+ * still background, which zooms instead. full: the strip has scenery right to
+ * both edges and tiles side to side too, so it's repeated across the whole
+ * width; otherwise only the strip is drawn, its edges fading out.
  */
-export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string }>> = {
-  light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4f6e31" },
+export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean }>> = {
+  light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4e724b", full: true },
   water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236" },
   earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a" },
   fire: { image: require("../../assets/backgrounds/scroll/fire-ground.jpg"), fill: "#33221d" },
