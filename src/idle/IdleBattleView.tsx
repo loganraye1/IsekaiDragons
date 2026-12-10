@@ -149,7 +149,6 @@ export default function IdleBattleView({
   // whose head is at the top of the picture); the farthest marchers under the HUD.
   const frontFeet = groundHeight + dragonSize * (backArt ? 0.8 : 0.6);
   const farFeet = height * 0.7;
-  const MAX_DEPTH = 1;
   const feetAt = (d: number) => frontFeet + (farFeet - frontFeet) * Math.pow(d, 0.9);
   // Strong perspective: tiny at the crest of the path, full size at the dragon.
   const scaleAt = (d: number) => 1 - 0.86 * Math.pow(d, 0.7);
@@ -159,16 +158,13 @@ export default function IdleBattleView({
   const front = waveFront(state);
   const wave = currentWave(state);
   const waveSize = wave.size;
-  const lastKill = stageKills(state.stage, state.depth, state.tier) - 1;
   const shielded = shieldUp(state);
   const maxHp = waveEnemyHp(state);
   const keyAt = (stage: number, i: number) => `${state.depth}:${state.tier}:${stage}:${i}`;
-  const keyOf = (i: number) => keyAt(state.stage, i);
   // The crowd being fought surrounds the dragon: up to tailTargets in a melee ring
-  // around it (the front one, the Claw's target, straight ahead), any more that
-  // have arrived hanging back and shooting from range. The rest of the crowd and
-  // of the stage is still coming down the path: tiny at the crest, growing as
-  // it nears, the stage boss at the back.
+  // around it, each in its own spot (any more waiting just behind the one in
+  // theirs, shooting). A crowd comes over the crest at the far end when its turn
+  // comes and walks the whole way down: tiny at the crest, growing as it nears.
   const fightL = loadout(state);
   const slots: Slot[] = []; // the wave being fought, rank order
   const marchers: Slot[] = []; // everyone in view, the wave included
@@ -183,81 +179,70 @@ export default function IdleBattleView({
     const around = crowdAround(state);
     const ring = IDLE_CONFIG.combat.tailTargets;
     const RING_ANGLES = [90, 64, 116, 38, 142, 12, 168, -12];
-    // Where rank r of the crowd stands once it reaches the dragon: the ring, or the line just behind it.
-    const spotOf = (r: number, i: number) => {
-      if (r < ring) {
-        const ang = (RING_ANGLES[r % RING_ANGLES.length] * Math.PI) / 180;
-        return { cx: laneCx + ringRx * Math.cos(ang), feet: ringCy + ringRy * Math.sin(ang) };
-      }
-      const k = r - ring;
-      const row = Math.floor(k / 5);
-      const col = k % 5;
-      const jx = (jitter(`${keyOf(i)}x`) - 1) * 0.5;
-      return { cx: laneCx + ((col - 2) * 0.19 + jx * 0.2) * width, feet: ringCy + ringRy + height * (0.07 + row * 0.05) + (jitter(`${keyOf(i)}d`) - 1) * height * 0.05 };
+    // Where member k of the crowd stands once it reaches the dragon. Each has its
+    // own spot for the whole fight (so a kill doesn't shuffle the rest): ring
+    // spot k % ring; while the one ahead in that spot (k - ring) still stands,
+    // it waits just behind it, and steps in when that one falls.
+    const spotOf = (k: number) => {
+      const ang = (RING_ANGLES[k % ring % RING_ANGLES.length] * Math.PI) / 180;
+      const back = k >= ring && k - ring >= front ? 1 + 0.45 * Math.floor((k - Math.max(front, k % ring)) / ring) : 1;
+      // Behind: further out from the dragon and up the path a little.
+      return { cx: laneCx + ringRx * back * Math.cos(ang), feet: ringCy + ringRy * Math.sin(ang) + (back - 1) * height * 0.12, behind: back > 1 };
     };
     for (let r = 0; r < around; r += 1) {
-      const i = wave.start + front + r;
-      spots.push({ i, ...spotOf(r, i), around: r < ring ? "melee" : "ranged", d: 0, eta: null, stage: state.stage });
+      const k = front + r;
+      const i = wave.start + k;
+      const { cx, feet, behind } = spotOf(k);
+      spots.push({ i, cx, feet, around: behind ? "ranged" : "melee", d: 0, eta: null, stage: state.stage });
     }
-    // On the way: the ones the rules have arriving within WALK_SECONDS walk to their spot so they get there right on time.
+    // On the way: the crowd being fought charges the last stretch, each reaching
+    // its spot right when the rules have it arrive.
     const elapsed = state.waveAttacks * fightL.interval + state.attackTimer;
-    let walking = 0;
-    for (let r = around; front + r < wave.size; r += 1) {
-      const eta = arriveTime(front + r) - elapsed;
+    let k = front + around;
+    for (; k < wave.size; k += 1) {
+      const eta = arriveTime(k) - elapsed;
       if (eta > WALK_SECONDS) break;
-      const i = wave.start + front + r;
-      spots.push({ i, ...spotOf(r, i), around: null, d: 0.15, eta: Math.max(0, eta) * 1000, stage: state.stage });
-      walking += 1;
+      const { cx, feet } = spotOf(k);
+      spots.push({ i: wave.start + k, cx, feet, around: null, d: 0.15, eta: Math.max(0, eta) * 1000, stage: state.stage });
     }
-    // Still coming: the rest of this crowd and the stage's later crowds, then
-    // (on the stage's last crowd) the next stage's first crowd over the hill.
-    const first = wave.start + front + around + walking;
-    const coming: Array<{ i: number; stage: number }> = Array.from({ length: Math.max(0, lastKill - first + 1) }, (_, j) => ({ i: first + j, stage: state.stage }));
-    const boss = coming.length > 0 && coming[coming.length - 1].i === lastKill ? coming.pop()! : null;
+    // The rest of the stage is coming too, all at once: the whole stage comes
+    // over the crest together and walks slowly down the path, each later crowd
+    // a clump of its own, heading for a line just behind the fight (they only
+    // stop if they get there before their turn). On the stage's last crowd the
+    // next stage's first crowd is already on its way.
+    const coming: Array<{ i: number; stage: number }> = [];
+    for (let j = wave.start + k; j < stageKills(state.stage, state.depth, state.tier); j += 1) coming.push({ i: j, stage: state.stage });
     if (wave.index === stageWaves(state.stage, state.depth, state.tier).length - 1) {
       // After a knock-back it repeats this stage until the next one is safe.
       const next = state.retreated ? state.stage : state.stage + 1;
       const n = stageWaves(next, state.depth, state.tier)[0];
       for (let j = 0; j < n; j += 1) coming.push({ i: j, stage: next });
     }
-    if (coming.length > 0 || boss) {
-      // Each crowd still to come waits as its own clump: the next one halfway
-      // down the path, ready to charge; the ones after it at the crest, tiny.
-      // When a crowd starts it all charges in together (see crowd in idleConfig).
-      const groups: Array<Array<{ i: number; stage: number }>> = [];
-      let groupStart = -1;
-      let groupStage = -1;
-      for (const c of coming) {
-        const ws = waveAt(c.stage, state.depth, c.i, state.tier).start;
-        if (ws !== groupStart || c.stage !== groupStage) groups.push([]);
-        groups[groups.length - 1].push(c);
-        groupStart = ws;
-        groupStage = c.stage;
-      }
-      const nextAt = around > ring ? 0.58 : 0.5;
-      const crestAt = 0.86;
-      groups.forEach((members, g) => {
-        // Later clumps queue up at the crest, each a little further back (the far ones lost in the haze).
-        const base = g === 0 ? nextAt : Math.min(MAX_DEPTH - 0.04, crestAt + (g - 1) * 0.04);
-        const wide = members.length >= 7 ? 4 : 3;
-        const rows = Math.ceil(members.length / wide);
-        members.forEach(({ i, stage }, n) => {
-          // A loose blob, not a parade (the same every time for the same enemy).
-          const k = keyAt(stage, i);
-          const row = Math.floor(n / wide);
-          const inRow = Math.min(wide, members.length - row * wide);
-          const jx = (jitter(`${k}x`) - 1) * 0.9;
-          const dd = Math.min(MAX_DEPTH, base + (row - (rows - 1) / 2) * 0.045 + (jitter(`${k}d`) - 1) * 0.05);
-          const offset = (n % wide - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0);
-          spots.push({ i, cx: laneCx + offset * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
-        });
-      });
-      if (boss !== null) {
-        // The stage boss waits behind its stage's last clump.
-        const dd = Math.min(MAX_DEPTH, (groups.length <= 1 ? nextAt + 0.16 : crestAt + (groups.length - 1) * 0.04) + 0.04);
-        spots.push({ i: boss.i, cx: laneCx, feet: feetAt(dd), around: null, d: dd, eta: null, stage: state.stage });
-      }
+    const groups: Array<Array<{ i: number; stage: number }>> = [];
+    let groupKey = "";
+    for (const c of coming) {
+      const w = waveAt(c.stage, state.depth, c.i, state.tier);
+      const gk = `${c.stage}:${w.start}`;
+      if (gk !== groupKey) groups.push([]);
+      groups[groups.length - 1].push(c);
+      groupKey = gk;
     }
+    const holdAt = around > ring ? 0.34 : 0.26;
+    groups.forEach((members, g) => {
+      const base = Math.min(0.96, holdAt + g * 0.13);
+      const wide = members.length >= 7 ? 4 : 3;
+      const rows = Math.ceil(members.length / wide);
+      members.forEach(({ i, stage }, n) => {
+        // A loose blob, not a parade (the same every time for the same enemy).
+        const key = keyAt(stage, i);
+        const row = Math.floor(n / wide);
+        const inRow = Math.min(wide, members.length - row * wide);
+        const jx = (jitter(`${key}x`) - 1) * 0.9;
+        const dd = Math.min(0.98, base + (row - (rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
+        const offset = ((n % wide) - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0);
+        spots.push({ i, cx: laneCx + offset * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
+      });
+    });
     for (const { i, cx, feet, around: near, d: dd, eta, stage } of spots) {
       const here = stage === state.stage;
       const w = waveAt(stage, state.depth, i, state.tier);
@@ -899,12 +884,13 @@ function LaneEnemy({
     const target = { x: at.x, y: at.y, s: slot.s };
     const j = jitter(slot.key);
     const walk = (gait === "stomp" ? 0.15 : gait === "fly" ? 0.24 : 0.2) * stageH * j; // px per second
-    const pace = slot.around ? walk * 2.2 : walk;
+    // The rest of the stage comes slowly; the crowd being fought charges in (its pace set by eta), and steps into the ring briskly.
+    const pace = slot.around ? walk * 2.2 : walk * 0.45;
     const dist = Math.hypot(target.x - now.x, target.y - now.y);
-    // On its way in, it reaches the dragon right when the fight says it does.
-    const dur = slot.eta !== null ? Math.max(120, slot.eta) : Math.max(160, Math.min(5000, (dist / pace) * 1000));
     // A pack doesn't move as one: each sets off a ragged moment after the others.
-    const delay = first ? (j - 0.85) * 1400 : 0;
+    const delay = first ? Math.max(0, (j - 0.85) * 500) : 0;
+    // On its way in, it still reaches the dragon right when the fight says it does.
+    const dur = slot.eta !== null ? Math.max(120, slot.eta - delay) : Math.max(160, Math.min(5000, (dist / pace) * 1000));
     motion.current = { from: now, to: target, t0: Date.now() + delay, dur };
     x.stopAnimation();
     y.stopAnimation();
