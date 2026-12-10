@@ -35,8 +35,18 @@ async function auth(path: string, body: object): Promise<Session> {
   return s;
 }
 
+// One sign-in at a time: calls made while one is in flight share it (otherwise
+// each would create its own anonymous player).
+let pending: Promise<Session> | null = null;
+
 /** A signed-in session: the saved one, refreshed if stale, or a new anonymous player. */
-async function signedIn(): Promise<Session> {
+function signedIn(): Promise<Session> {
+  if (session && session.expiresAt > Date.now()) return Promise.resolve(session);
+  if (!pending) pending = signIn().finally(() => (pending = null));
+  return pending;
+}
+
+async function signIn(): Promise<Session> {
   if (!arenaOnline()) throw new Error("The Arena isn't connected to a server yet");
   if (!session) {
     try {

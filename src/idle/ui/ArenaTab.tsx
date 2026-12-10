@@ -2,7 +2,7 @@
 // attacked your dragon while you were away, and the leaderboard. Fights are
 // decided by the seeded battle in idlePvp and replayed in the Arena scene.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { setReplay, useReplay } from "../arenaReplay";
@@ -71,15 +71,21 @@ export default function ArenaTab({ idle }: { idle: IdleLoop }) {
   const rank = rankOf(arena.trophies);
   const mine = useMemo(() => snapshotOf(state), [state]);
   const [name, setName] = useState(arena.name);
+  // The latest game state for async work (idle itself is a new object every tick).
+  const idleRef = useRef(idle);
+  idleRef.current = idle;
 
   // Online: put your dragon up as a defender, then look for opponents.
   const refresh = useCallback(async () => {
-    if (!online || !mine) return;
+    if (!online) return;
+    const st = idleRef.current.state;
+    const snap = snapshotOf(st);
+    if (!snap) return;
     setBusy(true);
     setError(null);
     try {
-      const a = arenaNow(idle.state, Date.now());
-      await uploadDragon(mine, a.trophies, a.wins, a.losses);
+      const a = arenaNow(st, Date.now());
+      await uploadDragon(snap, a.trophies, a.wins, a.losses);
       setMe(await myId());
       setOpponents(await findOpponents(a.trophies));
     } catch (e) {
@@ -87,9 +93,7 @@ export default function ArenaTab({ idle }: { idle: IdleLoop }) {
     } finally {
       setBusy(false);
     }
-    // mine changes every tick; upload what's current when asked.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [online, idle]);
+  }, [online]);
 
   useEffect(() => {
     if (unlocked && online) void refresh();

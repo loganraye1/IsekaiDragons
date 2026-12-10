@@ -57,6 +57,12 @@ drop policy if exists "players log fights they start" on public.arena_battles;
 create policy "players log fights they start" on public.arena_battles
   for insert to authenticated with check (attacker = auth.uid() and defender <> auth.uid());
 
+-- Table access for signed-in players (newer projects don't grant it by
+-- default). Row-level security above still decides which rows they touch.
+grant select, insert, update on public.arena_dragons to authenticated;
+grant select, insert on public.arena_battles to authenticated;
+grant usage, select on sequence public.arena_battles_id_seq to authenticated;
+
 -- Keep the fight log from growing forever: anything older than 30 days can go.
 -- (Optional: schedule this with pg_cron, or run it now and then.)
 -- delete from public.arena_battles where created_at < now() - interval '30 days';
