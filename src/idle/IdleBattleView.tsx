@@ -14,6 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import DragonImage from "../components/DragonImage";
 import { auraColor } from "./idleEvents";
 import { uiTheme } from "../constants/theme";
@@ -150,26 +151,49 @@ export default function IdleBattleView({
   const shielded = shieldUp(state);
   const maxHp = waveEnemyHp(state);
   const keyOf = (i: number) => `${state.depth}:${state.tier}:${state.stage}:${i}`;
-  // Rows of up to three: the wave being fought first, then the waves still to
-  // come, then the boss. Single enemies (Hatchling and Drake) march in a zigzag file.
+  // The wave being fought stands in rows of up to three right in front of the
+  // dragon. Everyone else in the stage waits behind it as one pack: loose,
+  // uneven rows of three or four, bunched up, the stage boss at the back in the
+  // middle. Enemies step out of the front of the pack as the ones ahead fall.
   const slots: Slot[] = []; // the wave being fought, rank order
   const marchers: Slot[] = []; // everyone in view, the wave included
   {
+    // Where each one stands: the wave first, then the pack.
+    const spots: Array<{ i: number; offset: number; d: number }> = [];
+    const waveMembers = Array.from({ length: wave.size - front }, (_, j) => wave.start + front + j);
+    const perRow = Math.min(3, waveMembers.length);
+    const single = wave.size === 1;
     let d = 0;
-    let row = 0;
-    const total = lastKill + 1;
-    for (let k = wave.start; k < total && d <= MAX_DEPTH; ) {
-      const w = waveAt(state.stage, state.depth, k, state.tier);
-      const inWave = w.start === wave.start;
-      const first = inWave ? w.start + front : w.start;
-      const members = Array.from({ length: w.start + w.size - first }, (_, j) => first + j);
-      const perRow = members.length >= 3 ? 3 : members.length;
-      const single = w.size === 1;
-      for (let r = 0; r * perRow < members.length && d <= MAX_DEPTH; r += 1) {
-        const rowMembers = members.slice(r * perRow, r * perRow + perRow);
-        const offsets = rowMembers.length === 3 ? [0, -1, 1] : rowMembers.length === 2 ? [-0.5, 0.5] : [single && row > 0 ? (row % 2 ? 0.45 : -0.45) : 0];
-        const s = scaleAt(d);
+    for (let r = 0; r * perRow < waveMembers.length; r += 1) {
+      const rowMembers = waveMembers.slice(r * perRow, r * perRow + perRow);
+      const offsets = rowMembers.length === 3 ? [0, -1, 1] : rowMembers.length === 2 ? [-0.5, 0.5] : [0];
+      rowMembers.forEach((i, j) => spots.push({ i, offset: offsets[j], d }));
+      d += 0.16;
+    }
+    const rest = Array.from({ length: Math.max(0, lastKill - (wave.start + wave.size) + 1) }, (_, j) => wave.start + wave.size + j);
+    if (rest.length > 0) {
+      const boss = rest[rest.length - 1] === lastKill ? rest.pop()! : null;
+      const packWide = rest.length >= 7 ? 4 : 3;
+      const rows = Math.ceil(rest.length / packWide) + (boss !== null ? 1 : 0);
+      const packStart = d + (single ? 0.06 : 0.1);
+      const step = Math.min(0.12, (0.94 - packStart) / Math.max(1, rows));
+      for (let r = 0; r * packWide < rest.length; r += 1) {
+        const rowMembers = rest.slice(r * packWide, r * packWide + packWide);
         rowMembers.forEach((i, j) => {
+          // Uneven on purpose: a crowd, not a parade (the same every time for the same enemy).
+          const jx = (jitter(`${keyOf(i)}x`) - 1) * 1.1;
+          const jd = (jitter(`${keyOf(i)}d`) - 1) * 0.12;
+          spots.push({ i, offset: (j - (rowMembers.length - 1) / 2) * 0.62 + jx, d: packStart + r * step + jd });
+        });
+      }
+      if (boss !== null) spots.push({ i: boss, offset: 0, d: Math.min(MAX_DEPTH, packStart + Math.ceil(rest.length / packWide) * step + 0.04) });
+    }
+    for (const { i, offset, d: dd } of spots) {
+      const w = waveAt(state.stage, state.depth, i, state.tier);
+      const inWave = w.start === wave.start;
+      {
+        const s = scaleAt(dd);
+        {
           const look = enemyFor(floor, state.stage, i, state.tier, i === lastKill);
           // Floor 1 critters are small (the boss a bit bigger); a Giant or Zone Guardian is one big enemy.
           const big = w.guardian ? 1.35 : w.trait === "giant" ? 1.15 : 1;
@@ -179,24 +203,20 @@ export default function IdleBattleView({
             i: i - wave.start,
             rank: inWave ? i - wave.start - front : -1,
             look,
-            cx: laneCx + offsets[j] * width * 0.21 * s,
-            feet: feetAt(d),
+            cx: laneCx + offset * width * 0.21 * s,
+            feet: feetAt(dd),
             box,
             s,
             hpRatio: inWave ? Math.max(0, Math.min(1, currentEnemyHp(state, i - wave.start) / maxHp)) : 1,
             elite: w.trait,
             inWave,
-            d,
+            d: dd,
             heavy: !!(w.guardian || w.trait === "giant" || look.stageEnd)
           };
           marchers.push(slot);
           if (inWave) slots.push(slot);
-        });
-        row += 1;
-        d += single ? 0.13 : 0.16;
+        }
       }
-      if (!single) d += 0.06;
-      k = w.start + w.size;
     }
   }
   const frontSlot = slots[0];
@@ -487,7 +507,13 @@ export default function IdleBattleView({
       </View>
 
       {/* The lane, farthest first so nearer enemies draw on top */}
-      {[...marchers].reverse().map((m) => (
+      {/* The crest of the path, where packs come over: a band of haze they emerge from */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(10,8,20,0)", "rgba(10,8,20,0.45)", "rgba(10,8,20,0)"]}
+        style={{ position: "absolute", left: 0, right: 0, bottom: farFeet - height * 0.06, height: height * 0.16, zIndex: 1 }}
+      />
+      {[...marchers].sort((a, b) => b.feet - a.feet).map((m) => (
         <LaneEnemy
           key={m.key}
           slot={m}
@@ -497,6 +523,7 @@ export default function IdleBattleView({
           rush={rush}
           stageH={height}
           laneCx={laneCx}
+          crestFeet={farFeet + height * 0.03}
           hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.rank < IDLE_CONFIG.combat.tailTargets) || m.rank === 0) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
@@ -649,6 +676,7 @@ function LaneEnemy({
   rush,
   stageH,
   laneCx,
+  crestFeet,
   hit,
   hitKind,
   shield
@@ -660,17 +688,19 @@ function LaneEnemy({
   rush: boolean;
   stageH: number;
   laneCx: number;
+  crestFeet: number;
   hit: number;
   hitKind: AttackKind;
   shield: boolean;
 }) {
   const at = placeTransform(slot);
   const gait = gaitOf(slot.look, slot.heavy);
-  // Where it first appears: in a rush, a little up the lane; otherwise just past
-  // the top of the stage, small and toward the middle (the far end of the lane).
+  // Where it first appears: in a rush, a little up the lane; otherwise over the
+  // crest of the path at the far end, small and bunched toward the middle.
+  const crestS = 0.3;
   const spawn = rush || slot.inWave
     ? { x: at.x, y: at.y - slot.box * (rush ? 0.5 : 1.2), s: slot.s * 0.8 }
-    : { x: laneCx + (at.x + slot.box / 2 - laneCx) * 0.4 - slot.box / 2, y: -(stageH * 0.98) - slot.box * 0.2, s: 0.34 };
+    : { x: laneCx + (at.x + slot.box / 2 - laneCx) * 0.45 - slot.box / 2, y: -(crestFeet + ((crestS - 1) * slot.box) / 2), s: crestS };
   const x = useRef(new Animated.Value(spawn.x)).current;
   const y = useRef(new Animated.Value(spawn.y)).current;
   const sc = useRef(new Animated.Value(spawn.s)).current;
@@ -683,11 +713,11 @@ function LaneEnemy({
     const first = !mounted.current;
     mounted.current = true;
     if (first && !rush && !slot.inWave) {
-      // The march in: groups set off one after another (farther rows later), at a walking pace.
-      const pace = (gait === "stomp" ? 0.42 : gait === "fly" ? 0.7 : 0.58) * stageH * jitter(slot.key); // px per second
+      // The march in: the whole pack comes over the crest together, a ragged moment apart, at a walking pace.
+      const pace = (gait === "stomp" ? 0.16 : gait === "fly" ? 0.26 : 0.22) * stageH * jitter(slot.key); // px per second
       // It has to be in place before its turn at the front (dueMs away): a quick fight hurries the march.
       const fullWalk = Math.min(2600, (Math.abs(at.y - spawn.y) / pace) * 1000);
-      const fullDelay = slot.d * 1900 + (slot.i % 3) * 90;
+      const fullDelay = (1 - slot.d) * 350 + (jitter(slot.key) - 0.85) * 1200;
       const hurry = Math.min(1, (dueMs * 0.8) / (fullWalk + fullDelay));
       const walkMs = Math.max(260, fullWalk * hurry);
       const delay = fullDelay * hurry;
@@ -698,7 +728,7 @@ function LaneEnemy({
           Animated.timing(x, { toValue: at.x, duration: walkMs, easing: ease, useNativeDriver: true }),
           Animated.timing(y, { toValue: at.y, duration: walkMs, easing: ease, useNativeDriver: true }),
           Animated.timing(sc, { toValue: slot.s, duration: walkMs, easing: ease, useNativeDriver: true }),
-          Animated.timing(fadeIn, { toValue: 1, duration: walkMs * 0.3, useNativeDriver: true })
+          Animated.timing(fadeIn, { toValue: 1, duration: Math.min(500, walkMs * 0.3), useNativeDriver: true })
         ])
       ]).start();
       return;

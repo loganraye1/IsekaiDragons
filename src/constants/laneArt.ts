@@ -10,6 +10,10 @@ export const laneEnemyArt: Partial<Record<string, ImageSourcePropType>> = {
   "cute-earth-boss": require("../../assets/enemies/lane/cute-earth-boss.png"),
   "cute-light-critter": require("../../assets/enemies/lane/cute-light-critter.png"),
   "cute-fire-critter": require("../../assets/enemies/lane/cute-fire-critter.png"),
+  "cute-light-boss": require("../../assets/enemies/lane/cute-light-boss.png"),
+  "cute-fire-boss": require("../../assets/enemies/lane/cute-fire-boss.png"),
+  "cute-water-critter": require("../../assets/enemies/lane/cute-water-critter.png"),
+  "cute-dark-critter": require("../../assets/enemies/lane/cute-dark-critter.png"),
   "quartz-stag": require("../../assets/enemies/lane/quartz-stag.png"),
   "granite-brute": require("../../assets/enemies/lane/granite-brute.png"),
 };
@@ -21,5 +25,6 @@ export const introArt: Partial<Record<string, ImageSourcePropType>> = {
 
 /** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young). */
 export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
-  "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png")
+  "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png"),
+  "fire-drake": require("../../assets/dragons/lane/fire-drake.png")
 };
