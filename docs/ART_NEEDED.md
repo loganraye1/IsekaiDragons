@@ -130,6 +130,14 @@ Four per floor (the zones cycle through them): `<floor>-1.png` to
 floor is listed in `ZONE_BACKGROUNDS` in `src/idle/idleVisuals.ts`, if you
 want to keep the same places.
 
+## 4b. Scrolling path (with the lane backgrounds)
+
+For the dragon walking on between stages: per floor, a flat top-down **ground strip**
+that repeats seamlessly top to bottom (1024 x 2048, `assets/backgrounds/scroll/<floor>-ground.png`)
+and a **horizon cap** for the far end of the path (1080 x 600, `<floor>-horizon.png`).
+Prompts: `docs/MIDJOURNEY_PROMPTS.md` section 4b. Until they exist, the still lane
+background zooms toward the camera instead.
+
 ## 5. Effects (nice to have)
 
 - **Breath pointing up** the lane, one per element: `assets/effects/breath-up/<element>.png`,

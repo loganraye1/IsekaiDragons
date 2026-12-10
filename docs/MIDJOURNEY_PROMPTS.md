@@ -560,6 +560,71 @@ top-down three-quarter view of a wide path through haunted ruined castle halls, 
 top-down three-quarter view of a wide path through a cracked void rift full of floating rocks and stars, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
 ```
 
+## 4b. Scrolling path (the dragon walking on between stages)
+
+Two images per floor let the ground really scroll under the dragon when it walks on to
+the next stage (today the still background zooms instead). The game tilts the ground
+strip into perspective itself, so draw it **flat, straight from above**.
+
+- **Ground strip**, 1024 x 2048 (`--ar 1:2 --tile`), `assets/backgrounds/scroll/<floor>-ground.png`.
+  It must repeat top to bottom without a seam: `--tile` does that. The path runs straight
+  down the middle, the same width all the way. Check the seam by stacking two copies.
+- **Horizon cap**, 1080 x 600 (`--ar 9:5`), `assets/backgrounds/scroll/<floor>-horizon.png`.
+  The far end of the path, where enemies come over the crest. Its bottom edge is plain
+  ground in the same colors as the strip, so the two blend.
+
+Use the same `--sref` as the rest of the set. No characters or creatures in either.
+
+### Light: `light-ground.png` and `light-horizon.png`
+
+```
+seamless tileable texture, view straight down from directly above, a pale sun-bleached flagstone path running vertically from the top edge to the bottom edge through the middle of the image, the same width all the way, lush flower meadow grass with daisies, little white stones and patches of clover along both sides, open plain ground down the middle third, detail only along the left and right edges, flat even lighting, no perspective, no horizon, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game background texture --ar 1:2 --tile --style raw --v 7 --no text, characters, creatures, people, frame, sky, horizon, cast shadows
+```
+
+```
+the far end of a pale sun-bleached flagstone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, lush flower meadow grass with daisies, little white stones and patches of clover on both sides, golden morning sky, soft clouds, distant white marble ruins and a glowing shrine on far hills in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+### Water: `water-ground.png` and `water-horizon.png`
+
+```
+seamless tileable texture, view straight down from directly above, a path of wet packed sand with scattered shells and pebbles running vertically from the top edge to the bottom edge through the middle of the image, the same width all the way, shallow turquoise tide pools, starfish, sea-glass rocks and tufts of seagrass along both sides, open plain ground down the middle third, detail only along the left and right edges, flat even lighting, no perspective, no horizon, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game background texture --ar 1:2 --tile --style raw --v 7 --no text, characters, creatures, people, frame, sky, horizon, cast shadows
+```
+
+```
+the far end of a path of wet packed sand with scattered shells and pebbles climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, shallow turquoise tide pools, starfish, sea-glass rocks and tufts of seagrass on both sides, sparkling ocean horizon, sea stacks, a distant coral-pink lighthouse ruin, bright sky in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+### Earth: `earth-ground.png` and `earth-horizon.png`
+
+```
+seamless tileable texture, view straight down from directly above, a packed brown dirt path with small stones running vertically from the top edge to the bottom edge through the middle of the image, the same width all the way, thick moss, ferns, twisting tree roots and mushrooms along both sides, open plain ground down the middle third, detail only along the left and right edges, flat even lighting, no perspective, no horizon, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game background texture --ar 1:2 --tile --style raw --v 7 --no text, characters, creatures, people, frame, sky, horizon, cast shadows
+```
+
+```
+the far end of a packed brown dirt path with small stones climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, thick moss, ferns, twisting tree roots and mushrooms on both sides, deep green forest canopy with light shafts, distant granite cliffs and a mountain pass in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+### Fire: `fire-ground.png` and `fire-horizon.png`
+
+```
+seamless tileable texture, view straight down from directly above, a cracked black basalt path with thin glowing orange lava seams running vertically from the top edge to the bottom edge through the middle of the image, the same width all the way, smouldering ember fields, ash drifts, small lava pools and charred rocks along both sides, open plain ground down the middle third, detail only along the left and right edges, flat even lighting, no perspective, no horizon, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game background texture --ar 1:2 --tile --style raw --v 7 --no text, characters, creatures, people, frame, sky, horizon, cast shadows
+```
+
+```
+the far end of a cracked black basalt path with thin glowing orange lava seams climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, smouldering ember fields, ash drifts, small lava pools and charred rocks on both sides, red smoky sky, a distant erupting volcano and rivers of magma glowing on the horizon in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+### Dark: `dark-ground.png` and `dark-horizon.png`
+
+```
+seamless tileable texture, view straight down from directly above, an old broken cobblestone path running vertically from the top edge to the bottom edge through the middle of the image, the same width all the way, murky violet bog water, dead twisted roots, pale glowing mushrooms and drifting purple fog along both sides, open plain ground down the middle third, detail only along the left and right edges, flat even lighting, no perspective, no horizon, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game background texture --ar 1:2 --tile --style raw --v 7 --no text, characters, creatures, people, frame, sky, horizon, cast shadows
+```
+
+```
+the far end of a old broken cobblestone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, murky violet bog water, dead twisted roots, pale glowing mushrooms and drifting purple fog on both sides, night sky with a huge pale moon, distant ruined castle towers and dead trees in silhouette in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
 ## 5. Effects
 
 Ask for a black background: effects are used as glows, so black removes cleanly (or is added as "screen" blend).
