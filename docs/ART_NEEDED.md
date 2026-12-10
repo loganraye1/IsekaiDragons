@@ -15,6 +15,11 @@ anything missing keeps the current art.
 `src/constants/laneArt.ts` (enemy sprites and intro portraits) or
 `src/constants/hoardArt.ts` (the Hoard), or send the files and I'll wire them in.
 
+**Cutting out and sizing:** `node scripts/art-fit.js <in.png> <out.png> --size 768`
+removes a plain white background (`--bg black` for a black one, `--bg none` if
+it's already transparent) and fits the figure to the rules below. Done so far:
+`granite-brute.png` (lane).
+
 ## General rules (all images)
 
 - PNG with a **transparent background**, square canvas.
