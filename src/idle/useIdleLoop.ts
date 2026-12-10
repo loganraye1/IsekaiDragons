@@ -217,6 +217,16 @@ export function useIdleLoop() {
     cue("buy");
   }, [commit]);
 
+  /** Apply an Arena change (fights, trophies, glory, shop, name). False if it changed nothing. */
+  const updateArena = useCallback((fn: (s: IdleState) => IdleState | null) => {
+    const current = stateRef.current;
+    const next = fn(current);
+    if (!next || next === current) return false;
+    commit(next);
+    persistNow();
+    return true;
+  }, [commit, persistNow]);
+
   const activateAbility = useCallback((id: AbilityId) => {
     // Settle time held for the visual batch first, so the ability starts now.
     const current = advance(stateRef.current, pendingSecondsRef.current).state;
@@ -396,6 +406,7 @@ export function useIdleLoop() {
     buy,
     buyCompanion: buyCompanionLevels,
     triggerAbility: activateAbility,
+    updateArena,
     claimBounty: claimBountyAt,
     claimDaily: claimDailyGift,
     forgeGear: forge,

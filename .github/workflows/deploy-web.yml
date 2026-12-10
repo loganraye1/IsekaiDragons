@@ -36,8 +36,13 @@ jobs:
 
       - name: Export web build
         # Pages serves this repo from /IsekaiDragons/ (see app.config.js).
+        # The Arena's server (Supabase). Set these under Settings > Secrets and
+        # variables > Actions > Variables; the anon key is public by design.
+        # Unset: the Arena runs in practice mode.
         env:
           EXPO_BASE_URL: /IsekaiDragons
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: npx expo export --platform web --output-dir dist
 
       # Pages must not run Jekyll over the build: it hides folders starting

@@ -59,12 +59,16 @@ export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno" | "pha
  * front (enemies fall front to back: the front always takes at least as much
  * as anyone behind it, and all share the same HP).
  */
-/** The attack that breaks a Shielded wave's shield (the first Breath or Tail Swipe), Infinity if none comes. */
+/**
+ * The attack that breaks a Shielded wave's shield: the first Breath or Tail
+ * Swipe, or, with neither learned, the shield cracks by itself after a full
+ * Breath charge of Claw hits (so a Claw-only dragon is slowed, never stuck).
+ */
 export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno" | "phase">): number {
   if (l.inferno) return 1;
   const len = rotationLength();
   for (let a = 1; a <= len; a += 1) if (attackKind(l, a) !== "claw") return a;
-  return Infinity;
+  return IDLE_CONFIG.combat.breathEvery;
 }
 
 /** Damage attack `a` deals with `front` the first enemy standing (overkill included), for lifesteal. */

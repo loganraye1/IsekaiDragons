@@ -293,11 +293,39 @@ export const IDLE_CONFIG = {
   //   Claw    otherwise                            (the front enemy)
   // Companions add their damage to the front enemy on every attack. All
   // enemies in a stage have the same HP, so they always fall front to back.
+  // The Arena: dragon vs dragon, against snapshots other players uploaded.
+  arena: {
+    unlockTier: 1, // opens with the first Evolve
+    hpMultiplier: 2.5, // PvP HP x the dragon's max HP, so fights last 20-30 seconds
+    maxSeconds: 60, // then the dragon with more HP left (as a share) wins
+    elementEdge: 0.1, // +damage when your own element beats theirs
+    startTrophies: 100,
+    trophyK: 32, // Elo-style: a win against an equal gains about half of this
+    minGain: 4,
+    minLoss: 2,
+    fights: { max: 5, refillHours: 2 },
+    glory: { win: 10, loss: 2, rankBonus: 2 }, // + rankBonus per rank above Bronze, on a win
+    ranks: [
+      { name: "Bronze", trophies: 0, color: "#d08a52" },
+      { name: "Silver", trophies: 300, color: "#c9d2e0" },
+      { name: "Gold", trophies: 600, color: "#ffd25e" },
+      { name: "Platinum", trophies: 1000, color: "#7fe0d8" },
+      { name: "Diamond", trophies: 1500, color: "#8fb8ff" },
+      { name: "Dragonlord", trophies: 2200, color: "#ff7ad9" }
+    ],
+    shop: {
+      essence: { name: "Spirit essence", amount: 1, cost: 15 },
+      ore: { name: "Ore", amount: 5, cost: 10 },
+      fight: { name: "Arena fight", amount: 1, cost: 25 }
+    },
+    matchRange: 150, // look for opponents within this many trophies first
+    nameMax: 16
+  },
   combat: {
     // A full wave (and a Giant's size in HP and gold).
     waveSize: 5,
-    // Enemies per ordinary wave by form: one at a time as a Hatchling, then 3, then 5.
-    waveSizes: [1, 3, 5, 5, 5],
+    // Enemies per ordinary wave by form: one at a time as a Hatchling and a Drake, then 3, then 5.
+    waveSizes: [1, 1, 3, 5, 5],
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
@@ -322,7 +350,7 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.1e8, 1.8e12, 6.5e16, 7.5e20],
+    thresholds: [1.1e8, 1.1e12, 6.5e16, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,

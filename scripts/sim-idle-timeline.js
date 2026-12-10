@@ -83,7 +83,7 @@ function goldRate(state) {
 }
 
 function bestBuy(state) {
-  const danger = (st) => S.waveHurtAt(st, st.stage + 2) / S.dragonMaxHp(st);
+  const danger = (st) => Math.max(S.waveHurtAt(st, st.stage + 1), S.waveHurtAt(st, st.stage + 2)) / S.dragonMaxHp(st);
   const now = danger(state);
   if (now >= 1) {
     let pick = null;

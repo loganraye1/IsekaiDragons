@@ -22,6 +22,7 @@ import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGe
 import { signatureMods, signatureStrength } from "./idleElements";
 import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
+import type { ArenaState } from "./idlePvp";
 import { attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
@@ -123,6 +124,7 @@ export type IdleState = {
   // Companion levels this run, by element (reset on Evolve).
   companions: Partial<Record<IdleElement, number>>; // spirit levels, kept forever
   spiritEssence: number; // spendable spirit essence (fractional)
+  arena?: ArenaState; // the Arena record (trophies, glory, fights); kept forever
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
   // Evolution form choices this life, one index per Evolve (idleForms; reset on Rebirth).
@@ -1091,6 +1093,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     // Spirit levels and essence are kept forever.
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
+    arena: state.arena,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -1170,6 +1173,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     // Spirit levels and essence are kept forever.
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
+    arena: state.arena,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

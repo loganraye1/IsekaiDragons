@@ -31,7 +31,8 @@ export type IconName =
   | "scales"
   | "heart"
   | "anvil"
-  | "essence";
+  | "essence"
+  | "arena";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -282,6 +283,18 @@ function renderIcon(name: IconName) {
       );
 
     // Violet slit-pupil eye: the Dark floor's Umbral Eye.
+    case "arena":
+      // Crossed swords.
+      return (
+        <>
+          <Path d="M4 3 L6.5 3 L16 12.5 L14.5 14 L5 4.5 Z" fill="#dfe6f5" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M20 3 L17.5 3 L8 12.5 L9.5 14 L19 4.5 Z" fill="#dfe6f5" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M12.6 15.6 L16.4 11.8 M11.4 15.6 L7.6 11.8" stroke="#d7a640" strokeWidth={2.4} strokeLinecap="round" />
+          <Path d="M15.4 15.4 L19.8 19.8 M8.6 15.4 L4.2 19.8" stroke="#7a4a22" strokeWidth={2.6} strokeLinecap="round" />
+          <Circle cx="20.2" cy="20.2" r="1.5" fill="#d7a640" stroke={INK} strokeWidth={1} />
+          <Circle cx="3.8" cy="20.2" r="1.5" fill="#d7a640" stroke={INK} strokeWidth={1} />
+        </>
+      );
     case "essence":
       // Spirit essence: a glowing teal droplet with a bright core.
       return (

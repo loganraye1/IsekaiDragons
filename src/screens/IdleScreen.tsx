@@ -36,6 +36,8 @@ import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
+import ArenaScene from "../idle/scenes/ArenaScene";
+import ArenaTab from "../idle/ui/ArenaTab";
 
 const BATTLE_SHARE = 0.45;
 
@@ -96,7 +98,7 @@ export default function IdleScreen() {
   const toBattle = () => setTab("dragon");
   const sceneProps = { idle, width: stageWidth, height: stageHeight, onBattle: toBattle };
   const scene =
-    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : null;
+    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : null;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -123,6 +125,8 @@ export default function IdleScreen() {
             <GearTab idle={idle} />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} />
+          ) : tab === "arena" ? (
+            <ArenaTab idle={idle} />
           ) : tab === "stats" ? (
             <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} onClaimDaily={idle.claimDaily} />
           ) : (

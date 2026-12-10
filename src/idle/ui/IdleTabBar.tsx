@@ -1,4 +1,4 @@
-// Bottom tab bar (Dragon, Companions, Gear, Relics, Stats, Settings). Companions stays locked until the first clutch-mate joins
+// Bottom tab bar (Dragon, Spirits, Gear, Relics, Arena, Stats, Settings). Spirits stays locked until the first spirit joins, Arena until the first Evolve
 // (its unlock stage); the other tabs are always open. The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
@@ -6,16 +6,18 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
+import { arenaUnlocked } from "../idlePvp";
 import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
-export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "settings";
+export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "stats" | "settings";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
   { key: "companions", label: "Spirits", icon: "companions", locked: false },
   { key: "gear", label: "Gear", icon: "anvil", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
+  { key: "arena", label: "Arena", icon: "arena", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },
   { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];
@@ -35,7 +37,12 @@ export default function IdleTabBar({
   return (
     <View style={styles.bar}>
       {TABS.map((tabDef) => {
-        const t = tabDef.key === "companions" ? { ...tabDef, locked: !companionUnlocked(state, clutchMates(state.element)[0]) } : tabDef;
+        const t =
+          tabDef.key === "companions"
+            ? { ...tabDef, locked: !companionUnlocked(state, clutchMates(state.element)[0]) }
+            : tabDef.key === "arena"
+              ? { ...tabDef, locked: !arenaUnlocked(state) }
+              : tabDef;
         const active = t.key === tab;
         return (
           <Pressable

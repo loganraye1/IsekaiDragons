@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { cleanArena } from "./idlePvp";
 import { rotationLength } from "./idleCombat";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
@@ -122,6 +123,9 @@ export function parseSave(raw: unknown): IdleState | null {
     // Spirit essence: a finite, non-negative number.
     const ess = Number(parsed.spiritEssence);
     loaded.spiritEssence = Number.isFinite(ess) && ess > 0 ? ess : 0;
+    const arena = cleanArena(parsed.arena, Date.now());
+    if (arena) loaded.arena = arena;
+    else delete loaded.arena;
     // Never more spent than earned (a hand-edited save): drop the Hoard if so.
     if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
     const daily = (parsed.daily ?? {}) as { claimed?: unknown; lastDay?: unknown };

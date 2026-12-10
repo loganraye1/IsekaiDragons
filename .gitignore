@@ -63,3 +63,7 @@ assets/dragons/living-forge-fire-hatchling/
 
 # Krita portable install
 tools/krita-portable/
+
+# Local settings (Arena server keys)
+.env
+.env*.local
