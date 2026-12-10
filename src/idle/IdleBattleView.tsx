@@ -454,13 +454,13 @@ export default function IdleBattleView({
           stageBeat.setValue(0);
           Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
           advance.setValue(0);
-          Animated.timing(advance, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+          Animated.timing(advance, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start();
           if (ground) {
             // Half a strip toward the camera, then wrap (the strip repeats, so wrapping doesn't show).
             const from = groundOffset.current;
             const to = from + groundTileH * 0.5;
             groundScroll.setValue(from);
-            Animated.timing(groundScroll, { toValue: to, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => {
+            Animated.timing(groundScroll, { toValue: to, duration: 1800, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
               groundOffset.current = to % groundTileH;
               groundScroll.setValue(groundOffset.current);
             });
@@ -560,8 +560,9 @@ export default function IdleBattleView({
   const bgTopScale = advance.interpolate({ inputRange: [0, 1], outputRange: [BG_REST, 1.75] });
   const bgTopY = advance.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.12] });
   const bgTopOpacity = advance.interpolate({ inputRange: [0, 0.55, 0.95, 1], outputRange: [1, 1, 0, 0] });
-  // The dragon's walk while the path moves: four little steps.
-  const walkY = advance.interpolate({ inputRange: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1], outputRange: [0, -7, 0, -7, 0, -7, 0, -7, 0] });
+  // The dragon flies on while the path moves: it lifts off (a little bigger, as if nearer the camera), glides, and settles back down.
+  const walkY = advance.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [0, -height * 0.05, -height * 0.05, 0] });
+  const glideScale = advance.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [1, 1.06, 1.06, 1] });
   const stageBeatOpacity = stageBeat.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const stageBeatScale = stageBeat.interpolate({ inputRange: [0, 0.12, 0.22, 1], outputRange: [0.6, 1.12, 1, 1.04] });
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
@@ -752,7 +753,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }]
+            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }, { scale: glideScale }]
           }
         ]}
       >
@@ -1217,7 +1218,8 @@ function GroundPlane({ image, full, width, laneCx, stripW, tileH, perspective: p
   const sin = Math.sin((tilt * Math.PI) / 180);
   // Screen height Y (from the bottom) <-> distance y along the flat strip.
   const along = (Y: number) => (Y * p) / (cos * p - Y * sin);
-  const BANDS = 32;
+  // Finer slices where it's cheap (a full-width strip needs no edge columns): their joins shimmer less as it scrolls.
+  const BANDS = full ? 56 : 32;
   const px = (v: number) => PixelRatio.roundToNearestPixel(v);
   // Slice edges on whole screen pixels, touching exactly (an overlap or a gap shows as a line on iOS).
   const edge = (i: number) => px((top * i) / BANDS);
@@ -1234,16 +1236,17 @@ function GroundPlane({ image, full, width, laneCx, stripW, tileH, perspective: p
         const ya = along(Ya);
         const yb = along(Yb);
         const ym = along((Ya + Yb) / 2);
-        const k = p / (p + ym * sin);
-        const kx = k;
-        const ky = cos * k * k;
+        const kx = p / (p + ym * sin);
+        // Squeezed so the slice's bottom and top edges land exactly on strip
+        // points ya and yb: neighbouring slices then meet with no step, still or scrolling.
+        const ky = bandH / (yb - ya);
         // The strip tiles this band can show, scrolled by up to one tile.
         const t0 = Math.floor(ya / tileH);
         const n = Math.floor((yb + tileH) / tileH) - t0 + 1;
         const boxH = n * tileH;
         const mid = boxH / 2;
-        // Put strip point ym (counted from the box's bottom) at the band's middle, after scaling round the box's center.
-        const bottom = bandH / 2 - (ym - t0 * tileH - mid) * ky - mid;
+        // Put strip point ya (counted from the box's bottom) at the band's bottom edge, after scaling round the box's center.
+        const bottom = -mid - (ya - t0 * tileH - mid) * ky;
         // Fading out over the far 45% of its height.
         const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.45)));
         if (opacity <= 0.01) return null;
