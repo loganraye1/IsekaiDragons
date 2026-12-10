@@ -28,3 +28,18 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png"),
   "fire-drake": require("../../assets/dragons/lane/fire-drake.png")
 };
+
+/**
+ * The scrolling path under the lane, by floor (docs/ART_NEEDED.md 4b): a flat,
+ * top-down strip that repeats top to bottom (made with scripts/ground-fit.js),
+ * and the ground color round it. The game tilts it into perspective and scrolls
+ * it when the dragon walks on to the next stage. A floor without one keeps its
+ * still background, which zooms instead.
+ */
+export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string }>> = {
+  light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4f6e31" },
+  water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236" },
+  earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a" },
+  fire: { image: require("../../assets/backgrounds/scroll/fire-ground.jpg"), fill: "#33221d" },
+  dark: { image: require("../../assets/backgrounds/scroll/dark-ground.jpg"), fill: "#1b1429" }
+};

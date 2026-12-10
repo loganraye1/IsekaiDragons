@@ -28,6 +28,7 @@ const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light:
 import { gearStat } from "./idleGear";
 import { arriveTime, breathEveryOf, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES } from "./idleRoster";
+import { laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
 import {
   waveAt,
@@ -288,6 +289,21 @@ export default function IdleBattleView({
   const frontSlot = slots[0];
   const sizeOf = (p: Place) => p.box * p.s;
   const zoneBg = zoneBackground(floor, state.stage);
+  // The ground: a flat strip laid on a plane tilted back from the bottom edge,
+  // so it reaches to about the crest of the path (farFeet), repeated up it.
+  const ground = laneGroundArt[floor];
+  const GROUND_TILT = 55;
+  const groundPerspective = height * 1.19;
+  const groundPlaneH = height * 7;
+  const groundPlaneW = width * 4;
+  const groundStripW = width * 1.15;
+  const groundTileH = groundStripW * 2;
+  const groundTiles = Math.ceil(groundPlaneH / groundTileH) + 2;
+  // Where the plane's far edge lands on screen (from the bottom).
+  const groundTop = (() => {
+    const a = (GROUND_TILT * Math.PI) / 180;
+    return (groundPlaneH * Math.cos(a) * groundPerspective) / (groundPerspective + groundPlaneH * Math.sin(a));
+  })();
   const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage)));
 
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
@@ -337,6 +353,9 @@ export default function IdleBattleView({
   const stageBeat = useRef(new Animated.Value(1)).current;
   // Walking on to the next stage (0 -> 1), the path zooming toward the camera.
   const advance = useRef(new Animated.Value(1)).current;
+  // The scrolling ground (where the floor has the art): how far it has scrolled, in px of the flat strip.
+  const groundScroll = useRef(new Animated.Value(0)).current;
+  const groundOffset = useRef(0);
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
@@ -436,6 +455,16 @@ export default function IdleBattleView({
           Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
           advance.setValue(0);
           Animated.timing(advance, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+          if (ground) {
+            // Half a strip toward the camera, then wrap (the strip repeats, so wrapping doesn't show).
+            const from = groundOffset.current;
+            const to = from + groundTileH * 0.5;
+            groundScroll.setValue(from);
+            Animated.timing(groundScroll, { toValue: to, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => {
+              groundOffset.current = to % groundTileH;
+              groundScroll.setValue(groundOffset.current);
+            });
+          }
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           playAttack(lastKills.lastAttack);
@@ -526,7 +555,8 @@ export default function IdleBattleView({
   const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
   const BG_REST = 1.08;
-  const bgScale = advance.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1, BG_REST] });
+  // With a scrolling ground the far background only drifts a touch (parallax); without one it zooms.
+  const bgScale = ground ? advance.interpolate({ inputRange: [0, 0.5, 1], outputRange: [BG_REST, BG_REST + 0.03, BG_REST] }) : advance.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1, BG_REST] });
   const bgTopScale = advance.interpolate({ inputRange: [0, 1], outputRange: [BG_REST, 1.75] });
   const bgTopY = advance.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.12] });
   const bgTopOpacity = advance.interpolate({ inputRange: [0, 0.55, 0.95, 1], outputRange: [1, 1, 0, 0] });
@@ -570,9 +600,45 @@ export default function IdleBattleView({
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: bgScale }] }]}>
         <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: bgTopOpacity, transform: [{ translateY: bgTopY }, { scale: bgTopScale }] }]}>
-        <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill} />
-      </Animated.View>
+      {ground ? (
+        <>
+          {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: (width - groundPlaneW) / 2,
+              bottom: 0,
+              width: groundPlaneW,
+              height: groundPlaneH,
+              backgroundColor: ground.fill,
+              overflow: "hidden",
+              transformOrigin: "50% 100%",
+              transform: [{ perspective: groundPerspective }, { rotateX: `${GROUND_TILT}deg` }]
+            }}
+          >
+            <Animated.View style={{ position: "absolute", left: (groundPlaneW - groundStripW) / 2, width: groundStripW, bottom: -groundTileH, height: groundTiles * groundTileH, transform: [{ translateY: groundScroll }] }}>
+              {Array.from({ length: groundTiles }, (_, t) => (
+                <Image key={t} source={ground.image} resizeMode="stretch" style={{ width: groundStripW, height: groundTileH }} />
+              ))}
+            </Animated.View>
+            {/* The strip's sides melt into the ground round it. */}
+            <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[ground.fill, `${ground.fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: (groundPlaneW - groundStripW) / 2 - 1, width: groundStripW * 0.14 }} />
+            <LinearGradient start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }} colors={[ground.fill, `${ground.fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: (groundPlaneW + groundStripW) / 2 - groundStripW * 0.14 + 1, width: groundStripW * 0.14 }} />
+          </View>
+          {/* Its far edge fades into a misty horizon. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${ground.fill}00`, ground.fill, `${ground.fill}00`]}
+            locations={[0, 0.55, 1]}
+            style={{ position: "absolute", left: 0, right: 0, bottom: groundTop - height * 0.1, height: height * 0.16 }}
+          />
+        </>
+      ) : (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: bgTopOpacity, transform: [{ translateY: bgTopY }, { scale: bgTopScale }] }]}>
+          <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      )}
       <View pointerEvents="none" style={[styles.shade, zoneBg.shade > 0 && { backgroundColor: `rgba(4,3,10,${0.18 + zoneBg.shade})` }]} />
 
       {/* Top: floor badges in the corners, front enemy name + HP + kill row in the middle */}
