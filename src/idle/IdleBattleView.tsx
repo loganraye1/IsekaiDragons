@@ -292,9 +292,11 @@ export default function IdleBattleView({
   // The ground: a flat strip laid on a plane tilted back from the bottom edge,
   // so it reaches to about the crest of the path (farFeet), repeated up it.
   const ground = laneGroundArt[floor];
-  const GROUND_TILT = 55;
-  const groundPerspective = height * 1.19;
-  const groundPlaneH = height * 7;
+  // Tilted well back, so the far end of the path is about an eighth as wide as
+  // the near end (about how small enemies are when they come over the crest).
+  const GROUND_TILT = 60;
+  const groundPerspective = height;
+  const groundPlaneH = height * 8;
   const groundStripW = width * 1.15;
   const groundTileH = groundStripW * 2;
   // Where the plane's far edge lands on screen (from the bottom).
@@ -612,13 +614,6 @@ export default function IdleBattleView({
             tilt={GROUND_TILT}
             top={groundTop}
             scroll={groundScroll}
-          />
-          {/* Its far edge fades into a misty horizon. */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[`${ground.fill}00`, ground.fill, `${ground.fill}00`]}
-            locations={[0, 0.55, 1]}
-            style={{ position: "absolute", left: 0, right: 0, bottom: groundTop - height * 0.1, height: height * 0.16 }}
           />
         </>
       ) : (
@@ -1202,7 +1197,9 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
  * scaled for its distance, plain 2D scaling only, so it looks the same on every
  * platform (a real 3D-tilted layer this big doesn't draw on iOS). `scroll` (px
  * of the flat strip, 0..tileH) slides it toward the camera; `top` is how high
- * up the screen it reaches.
+ * up the screen it reaches. Only the path and a shoulder of ground each side are
+ * drawn: the shoulders fade out sideways, and the far part of the path fades
+ * out, into the zone's painted background behind.
  */
 function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
   image: ImageSourcePropType;
@@ -1239,8 +1236,23 @@ function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p
         const mid = boxH / 2;
         // Put strip point ym (counted from the box's bottom) at the band's middle, after scaling round the box's center.
         const bottom = bandH / 2 - (ym - t0 * tileH - mid) * ky - mid;
+        // Fading out over the far 45% of its height.
+        const Ym = (i + 0.5) * bandH;
+        const opacity = Math.max(0, Math.min(1, (top - Ym) / (top * 0.45)));
+        // The strip's half-width on screen here, and a shoulder of ground beyond it each side.
+        const hw = (stripW * kx) / 2;
+        const shoulder = hw * 0.8;
+        const at = (x: number) => Math.max(0, Math.min(1, x / width));
+        const stops: [number, number, number, number] = [at(laneCx - hw - shoulder), at(laneCx - hw * 0.8), at(laneCx + hw * 0.8), at(laneCx + hw + shoulder)];
         return (
-          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: i * bandH, height: bandH + 1, overflow: "hidden", backgroundColor: fill }}>
+          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: i * bandH, height: bandH + 0.5, overflow: "hidden", opacity }}>
+            <LinearGradient
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              colors={[`${fill}00`, fill, fill, `${fill}00`]}
+              locations={stops}
+              style={StyleSheet.absoluteFill}
+            />
             <Animated.View
               style={{
                 position: "absolute",
