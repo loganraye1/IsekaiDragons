@@ -17,6 +17,7 @@ import { formatNumber } from "../idle/formatNumber";
 import type { IdleLoop } from "../idle/useIdleLoop";
 import { cue } from "../idle/feedback";
 import { SafeExpoImage } from "../ui/SafeMedia";
+import SignInPrompt from "../idle/ui/SignInPrompt";
 
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
 
@@ -36,6 +37,7 @@ export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>ISEKAI DRAGONS</Text>
+        <SignInPrompt idle={idle} />
         {idle.state.element ? <Incubate idle={idle} element={idle.state.element} /> : <PickEgg onPick={idle.pickEgg} />}
         <DevReset onReset={idle.resetSave} />
       </ScrollView>

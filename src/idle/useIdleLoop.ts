@@ -280,7 +280,16 @@ export function useIdleLoop() {
       await signInWithEmail(email, password);
       const cloud = await fetchCloud();
       setCloudStatus((c) => ({ ...c, busy: false, email: currentAccount()?.email ?? null }));
-      if (cloud) setCloudConflict({ cloud, reason: "signIn" });
+      const local = stateRef.current;
+      // A brand-new game here (still choosing or warming an egg): just load the account's dragon.
+      const fresh = local.phase === "egg" && (local.depth ?? 0) === 0 && (local.stats.evolves ?? 0) === 0;
+      if (cloud && fresh) {
+        await adoptCloud(cloud).catch(() => undefined);
+        pendingSecondsRef.current = 0;
+        applyOffline(cloud.state);
+        persistNow();
+        cue("collect");
+      } else if (cloud) setCloudConflict({ cloud, reason: "signIn" });
       else await cloudBackup(true);
       return null;
     } catch (e) {
@@ -288,7 +297,7 @@ export function useIdleLoop() {
       setCloudStatus((c) => ({ ...c, busy: false, error: msg }));
       return msg;
     }
-  }, [cloudBackup]);
+  }, [cloudBackup, applyOffline, persistNow]);
 
   // ---- Actions ----
   /** Buy `count` levels, or as many as affordable for "max". */
