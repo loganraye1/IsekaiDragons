@@ -82,7 +82,10 @@ export default function ArenaTab({ idle }: { idle: IdleLoop }) {
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      setReplay(null); // leaving: the scene goes back to waiting next time
+    };
   }, []);
 
   const unlocked = arenaUnlocked(state);

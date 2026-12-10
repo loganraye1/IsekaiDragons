@@ -10,7 +10,8 @@ import { arenaUnlocked } from "../idlePvp";
 import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
-export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "stats" | "settings";
+// "event" (the seasonal event) opens from the Dragon tab's banner, not the bar.
+export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "stats" | "settings" | "event";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },

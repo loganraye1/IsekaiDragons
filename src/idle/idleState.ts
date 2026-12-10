@@ -2,6 +2,7 @@
 // and returns a new one, so live play, offline catch-up and the balance sim
 // all run through the same rules.
 
+import type { EventState } from "./idleEvents";
 import {
   IDLE_CONFIG,
   MAX_TIER,
@@ -125,6 +126,8 @@ export type IdleState = {
   companions: Partial<Record<IdleElement, number>>; // spirit levels, kept forever
   spiritEssence: number; // spendable spirit essence (fractional)
   arena?: ArenaState; // the Arena record (trophies, glory, fights); kept forever
+  event?: EventState; // this month's seasonal event (idleEvents); kept through resets
+  cosmetics?: { auras: string[]; aura: string }; // event auras owned and the one worn; kept forever
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
   // Evolution form choices this life, one index per Evolve (idleForms; reset on Rebirth).
@@ -1094,6 +1097,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
     arena: state.arena,
+    event: state.event,
+    cosmetics: state.cosmetics,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
@@ -1174,6 +1179,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
     arena: state.arena,
+    event: state.event,
+    cosmetics: state.cosmetics,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
     depth: state.depth + 1,

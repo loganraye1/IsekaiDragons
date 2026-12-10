@@ -51,6 +51,7 @@ export type DragonSnapshot = {
   freeze: number; // Water: share of the foe's damage held back
   power: number; // one number to compare dragons by
   title: string; // the title the player shows (season and tournament titles), "" for none
+  aura: string; // the event aura worn (a theme id), "" for none
 };
 
 /** The dragon's fight numbers, without abilities or anything about the current stage. */
@@ -87,7 +88,8 @@ export function snapshotOf(state: IdleState, name?: string): DragonSnapshot | nu
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(s, "lifesteal") + sig.lifesteal),
     freeze: s.element === "water" ? 1 - sig.bite : 0,
     power: 0,
-    title: state.arena?.title ?? ""
+    title: state.arena?.title ?? "",
+    aura: state.cosmetics?.aura ?? ""
   };
   snap.power = snapshotPower(snap);
   return snap;
@@ -147,6 +149,7 @@ export function readSnapshot(x: unknown): DragonSnapshot | null {
     lifesteal: num("lifesteal", 0, caps.lifesteal ?? 1),
     freeze: num("freeze", 0, IDLE_CONFIG.signature.freezeCap),
     power: 0,
+    aura: /^[a-z]{1,16}$/.test(String(o.aura ?? "")) ? String(o.aura) : "",
     title: String(o.title ?? "").replace(/[^\p{L}\p{N} '\-_.·]/gu, "").slice(0, 40)
   };
   const sp = o.spirits as Record<string, unknown> | undefined;
@@ -455,6 +458,11 @@ export function applyServerRecord(state: IdleState, rec: { trophies: number; win
       ...(rec.season ? { season: rec.season } : {})
     }
   };
+}
+
+/** Give a title (from an event, say) and show it. */
+export function grantTitle(state: IdleState, title: string, now: number): IdleState {
+  return { ...state, arena: earnTitle(arenaNow(state, now), title) };
 }
 
 function earnTitle(a: ArenaState, title: string): ArenaState {

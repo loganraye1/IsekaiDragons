@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { cleanArena } from "./idlePvp";
+import { cleanArena, readSnapshot } from "./idlePvp";
+import { cleanCosmetics, cleanEvent } from "./idleEvents";
 import { rotationLength } from "./idleCombat";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
@@ -123,6 +124,10 @@ export function parseSave(raw: unknown): IdleState | null {
     // Spirit essence: a finite, non-negative number.
     const ess = Number(parsed.spiritEssence);
     loaded.spiritEssence = Number.isFinite(ess) && ess > 0 ? ess : 0;
+    const event = cleanEvent(parsed.event, readSnapshot);
+    if (event) loaded.event = event;
+    else delete loaded.event;
+    loaded.cosmetics = cleanCosmetics(parsed.cosmetics);
     const arena = cleanArena(parsed.arena, Date.now());
     if (arena) loaded.arena = arena;
     else delete loaded.arena;

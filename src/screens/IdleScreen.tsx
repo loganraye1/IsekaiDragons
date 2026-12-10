@@ -38,6 +38,9 @@ import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
 import ArenaTab from "../idle/ui/ArenaTab";
+import EventScene from "../idle/scenes/EventScene";
+import EventTab from "../idle/ui/EventTab";
+import EventBanner from "../idle/ui/EventBanner";
 import CloudConflict from "../idle/ui/CloudConflict";
 
 const BATTLE_SHARE = 0.45;
@@ -104,7 +107,7 @@ export default function IdleScreen() {
   const toBattle = () => setTab("dragon");
   const sceneProps = { idle, width: stageWidth, height: stageHeight, onBattle: toBattle };
   const scene =
-    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : null;
+    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : tab === "event" ? <EventScene {...sceneProps} /> : null;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -134,10 +137,15 @@ export default function IdleScreen() {
             <RelicsTab idle={idle} />
           ) : tab === "arena" ? (
             <ArenaTab idle={idle} />
+          ) : tab === "event" ? (
+            <EventTab idle={idle} />
           ) : tab === "stats" ? (
             <StatsTab state={idle.state} view={statsView} onView={setStatsView} onClaim={idle.claimBounty} onClaimDaily={idle.claimDaily} />
           ) : (
-            <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
+            <>
+              {tab === "dragon" ? <EventBanner state={idle.state} onOpen={() => setTab("event")} /> : null}
+              <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
+            </>
           )}
         </View>
         <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />

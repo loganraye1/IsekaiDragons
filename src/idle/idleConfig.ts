@@ -301,6 +301,30 @@ export const IDLE_CONFIG = {
   // Companions add their damage to the front enemy on every attack. All
   // enemies in a stage have the same HP, so they always fall front to back.
   // The Arena: dragon vs dragon, against snapshots other players uploaded.
+  // Seasonal events (idleEvents): a new themed realm each month (UTC). Stage n's
+  // enemy is startScale x stageGrowth^(n-1) of your baseline dragon (bosses x
+  // bossScale and bossHp more HP). Clearing a stage pays base + perStage x n of
+  // the event currency (bosses x bossMultiplier); leftover currency turns into
+  // leftoverShards Shards each when the month ends.
+  events: {
+    startScale: 0.55,
+    stageGrowth: 1.05,
+    bossEvery: 10,
+    bossScale: 1.1,
+    bossHp: 1.4,
+    reward: { base: 20, perStage: 3, bossMultiplier: 3 },
+    leftoverShards: 0.5,
+    shop: {
+      title: 250,
+      aura: 500,
+      piece: 800,
+      ore: { amount: 30, cost: 60, limit: 10 },
+      shards: { amount: 40, cost: 50, limit: 10 },
+      essence: { amount: 5, cost: 80, limit: 5 },
+      starscale: { amount: 1, cost: 250, limit: 3 }
+    }
+  },
+
   arena: {
     unlockTier: 1, // opens with the first Evolve
     hpMultiplier: 2.5, // PvP HP x the dragon's max HP, so fights last 20-30 seconds

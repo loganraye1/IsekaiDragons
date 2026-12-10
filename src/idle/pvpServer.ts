@@ -167,3 +167,20 @@ export async function tournamentJoin(snapshot: DragonSnapshot) {
 export async function tournamentReport(matchId: number, winner: string) {
   await rest("rpc/tournament_report", { method: "POST", prefer: "return=minimal", body: { p_match: matchId, p_winner: winner } });
 }
+
+// ---------- Seasonal event leaderboard (supabase/events.sql) ----------
+
+export type EventScore = { userId: string; name: string; element: string; stage: number };
+
+/** Report your deepest stage in this month's event (the server keeps the best). */
+export async function eventSubmit(eventId: string, name: string, element: string, stage: number) {
+  await myId();
+  await rest("rpc/event_submit", { method: "POST", prefer: "return=minimal", body: { p_event: eventId, p_name: name, p_element: element, p_stage: stage } });
+}
+
+/** The deepest climbers in an event. */
+export async function eventLeaderboard(eventId: string, limit = 20): Promise<EventScore[]> {
+  type Row = { user_id: string; name: string; element: string; stage: number };
+  const rows = await rest<Row[]>(`event_scores?select=user_id,name,element,stage&event=eq.${encodeURIComponent(eventId)}&order=stage.desc,updated_at.asc&limit=${limit}`);
+  return rows.map((r) => ({ userId: r.user_id, name: r.name, element: r.element, stage: Number(r.stage) || 0 }));
+}

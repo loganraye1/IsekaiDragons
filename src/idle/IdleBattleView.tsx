@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
+import { auraColor } from "./idleEvents";
 import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
 import { SIGNATURE } from "./idleElements";
@@ -423,7 +424,7 @@ export default function IdleBattleView({
       >
         {/* Dragon and Ancient forms reuse Young art: a glow in the form's color sets
             them apart. An active ability glows in its own color, at any tier. */}
-        {state.tier >= 3 || activeColor ? (
+        {state.tier >= 3 || activeColor || auraColor(state.cosmetics?.aura) ? (
           // Stacked faint rings fake a soft glow (shadows don't blur the same on every platform).
           [0.62, 0.8, 1].map((r) => (
             <View
@@ -432,7 +433,7 @@ export default function IdleBattleView({
               style={[
                 styles.aura,
                 { width: dragonSize * 0.8 * r, height: dragonSize * 0.8 * r, marginLeft: (-dragonSize * 0.8 * r) / 2, marginTop: (-dragonSize * 0.8 * r) / 2 },
-                { backgroundColor: activeColor ?? look.color, opacity: activeColor ? 0.16 : state.tier >= 4 ? 0.13 : 0.09 }
+                { backgroundColor: activeColor ?? auraColor(state.cosmetics?.aura) ?? look.color, opacity: activeColor ? 0.16 : auraColor(state.cosmetics?.aura) ? 0.24 : state.tier >= 4 ? 0.13 : 0.09 }
               ]}
             />
           ))
