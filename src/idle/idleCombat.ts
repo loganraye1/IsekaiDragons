@@ -20,17 +20,36 @@ export type Loadout = {
   bite?: number; // damage per second each standing enemy deals to the dragon (0/absent: none)
   shielded?: boolean; // Shielded elite: Claws and companions do nothing until the first Breath / Tail Swipe
   lifesteal?: number; // the dragon heals this share of the damage each attack deals (gear)
+  phase?: number; // attacks already charged into the rotation when this wave began (0..rotationLength-1)
 };
 
 const EPSILON = 1e-9;
 const MAX_WAVE_ATTACKS = 2_000_000;
 
-/** Which attack is the a-th of a wave (a counts from 1). */
-export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno">, a: number): AttackKind {
+/** Attacks in one full rotation (Breath charge and Tail Swipe both line up again). */
+export function rotationLength() {
+  const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
+  const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+  return (breathEvery * tailEvery) / gcd(breathEvery, tailEvery);
+}
+
+/** Breath charge (0..breathEvery-1) after `attacks` attacks into the rotation. */
+export function breathCharge(attacks: number) {
+  return attacks % IDLE_CONFIG.combat.breathEvery;
+}
+
+/**
+ * Which attack is the a-th of a wave (a counts from 1). The rotation runs
+ * across waves (l.phase attacks were already made): Claws charge the Breath,
+ * which fires on every breathEvery-th attack, and a Tail Swipe comes on every
+ * tailEvery-th.
+ */
+export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno" | "phase">, a: number): AttackKind {
   const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
   if (l.inferno) return "breath";
-  if (l.breath > 0 && (a - 1) % breathEvery === 0) return "breath";
-  if (l.tail > 0 && a % tailEvery === 0) return "tail";
+  const n = (l.phase ?? 0) + a;
+  if (l.breath > 0 && n % breathEvery === 0) return "breath";
+  if (l.tail > 0 && n % tailEvery === 0) return "tail";
   return "claw";
 }
 
@@ -41,9 +60,10 @@ export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno">, a: n
  * as anyone behind it, and all share the same HP).
  */
 /** The attack that breaks a Shielded wave's shield (the first Breath or Tail Swipe), Infinity if none comes. */
-export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno">): number {
-  if (l.inferno || l.breath > 0) return 1;
-  if (l.tail > 0) return IDLE_CONFIG.combat.tailEvery;
+export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno" | "phase">): number {
+  if (l.inferno) return 1;
+  const len = rotationLength();
+  for (let a = 1; a <= len; a += 1) if (attackKind(l, a) !== "claw") return a;
   return Infinity;
 }
 
@@ -90,7 +110,7 @@ const waveCache = new Map<string, { attacks: number; standing: number; peak: num
 function freshWaveRun(l: Loadout, size: number) {
   const steal = l.lifesteal ?? 0;
   const perGap = steal > 0 ? (l.bite ?? 0) * l.interval : 0;
-  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}`;
+  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}|${l.phase ?? 0}`;
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);

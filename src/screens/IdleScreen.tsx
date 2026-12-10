@@ -103,9 +103,8 @@ export default function IdleScreen() {
       <StatusBar style="light" />
       <View style={[styles.column, { width: stageWidth }]}>
         <View style={{ width: stageWidth, height: stageHeight }}>
-          {/* The fight keeps running (and stays mounted) under a tab's scene. */}
-          <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
-          {scene ? <View style={StyleSheet.absoluteFill}>{scene}</View> : null}
+          {/* The fight keeps running under a tab's scene; only its drawing stops (smoother scenes). */}
+          {scene ?? <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />}
         </View>
         {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). Battle only. */}
         {scene ? null : <AbilityBar idle={idle} top={58} />}

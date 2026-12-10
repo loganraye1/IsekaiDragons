@@ -162,8 +162,8 @@ export const IDLE_CONFIG = {
       { name: "Common", color: "#c9c3dc", weight: 80, perLevel: -3.5, fromLevel: 1, statMultiplier: 1, extras: 0, maxLevel: 10, salvage: 1, upgradeCostMultiplier: 1 },
       { name: "Uncommon", color: "#7fe08a", weight: 18, perLevel: 0.7, fromLevel: 1, statMultiplier: 1.4, extras: 1, maxLevel: 15, salvage: 3, upgradeCostMultiplier: 1.5 },
       { name: "Rare", color: "#6fb8ff", weight: 2, perLevel: 1.3, fromLevel: 1, statMultiplier: 1.9, extras: 2, maxLevel: 20, salvage: 8, upgradeCostMultiplier: 2 },
-      { name: "Epic", color: "#c48bff", weight: 0.9, perLevel: 0.9, fromLevel: 5, statMultiplier: 2.6, extras: 3, maxLevel: 25, salvage: 20, upgradeCostMultiplier: 3 },
-      { name: "Legendary", color: "#ffb340", weight: 0.6, perLevel: 0.6, fromLevel: 10, statMultiplier: 3.5, extras: 4, maxLevel: 30, salvage: 50, upgradeCostMultiplier: 4 }
+      { name: "Epic", color: "#c48bff", weight: 0.9, perLevel: 0.9, fromLevel: 6, statMultiplier: 2.6, extras: 3, maxLevel: 25, salvage: 20, upgradeCostMultiplier: 3 },
+      { name: "Legendary", color: "#ffb340", weight: 0.6, perLevel: 0.6, fromLevel: 12, statMultiplier: 3.5, extras: 4, maxLevel: 30, salvage: 50, upgradeCostMultiplier: 4 }
     ],
     levelGrowth: 0.1,
     upgradeBase: 2,
@@ -294,7 +294,12 @@ export const IDLE_CONFIG = {
   // Companions add their damage to the front enemy on every attack. All
   // enemies in a stage have the same HP, so they always fall front to back.
   combat: {
+    // A full wave (and a Giant's size in HP and gold).
     waveSize: 5,
+    // Enemies per ordinary wave by form: one at a time as a Hatchling, then 3, then 5.
+    waveSizes: [1, 3, 5, 5, 5],
+    // Breath is an ultimate: every attack charges it and it fires on the
+    // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
     tailEvery: 4,
     tailTargets: 3
@@ -317,7 +322,7 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.1e8, 6.2e11, 3.65e15, 7.5e20],
+    thresholds: [1.1e8, 1.8e12, 6.5e16, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,

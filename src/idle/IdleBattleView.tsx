@@ -13,7 +13,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
 import DragonImage from "../components/DragonImage";
-import SpiritWisp from "./ui/SpiritWisp";
 import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
 import { SIGNATURE } from "./idleElements";
@@ -104,15 +103,13 @@ export default function IdleBattleView({
   // Companions: at the dragon's feet, only once they have a level. They grow
   // (hatchling -> drake -> young dragon) with Rebirth depth.
   const growth = companionGrowth(state.depth);
-  const companionSize = baseSize * 0.34 * growth.scale;
-  const fighters = clutchMates(state.element).filter((el) => companionLevel(state, el) > 0);
 
   // ---- The wave: alive enemies, front (rank 0) nearest the dragon ----
   const front = waveFront(state);
   const wave = currentWave(state);
   const waveSize = wave.size;
   const waveStart = wave.start; // index in the stage of this wave's first enemy
-  const lastKill = stageKills(state.stage, state.depth) - 1;
+  const lastKill = stageKills(state.stage, state.depth, state.tier) - 1;
   const shielded = shieldUp(state);
   const maxHp = waveEnemyHp(state);
   const laneLeft = sideMargin + dragonSize * 0.78;
@@ -290,6 +287,7 @@ export default function IdleBattleView({
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
   const knockScale = knocked.interpolate({ inputRange: [0, 0.08, 0.2, 1], outputRange: [0.7, 1.1, 1, 1] });
   const hpRatio = Math.max(0, Math.min(1, dragonHp(state) / dragonMaxHp(state)));
+  const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % IDLE_CONFIG.combat.breathEvery;
   const lastSlot = slots[slots.length - 1];
   const breathLeft = sideMargin + dragonSize * 0.7;
   const breathWidth = Math.max(60, (lastSlot ? lastSlot.x + lastSlot.size * 0.8 : laneRight) - breathLeft);
@@ -412,31 +410,6 @@ export default function IdleBattleView({
         ]}
       />
 
-      {/* Companions: front row at the dragon's feet, hop forward with each attack (staggered) */}
-      {fighters.map((el, i) => {
-        const peak = 0.3 + i * 0.08;
-        const hopX = lunge.interpolate({ inputRange: [0, peak, 1], outputRange: [0, width * 0.06, 0] });
-        const hopY = lunge.interpolate({ inputRange: [0, peak, 1], outputRange: [0, -companionSize * 0.12, 0] });
-        return (
-          <Animated.View
-            key={el}
-            pointerEvents="none"
-            style={[
-              styles.sprite,
-              {
-                left: sideMargin + i * companionSize * (0.62 / growth.scale),
-                bottom: groundHeight * 0.2 + companionSize * 0.35 + (i % 2 === 0 ? 0 : companionSize * 0.18),
-                width: companionSize,
-                height: companionSize,
-                zIndex: 4
-              },
-              { transform: [{ translateX: hopX }, { translateY: hopY }] }
-            ]}
-          >
-            <SpiritWisp element={el} size={companionSize} growth={IDLE_CONFIG.companions.growth.findIndex((g) => g.stage === growth.stage)} />
-          </Animated.View>
-        );
-      })}
 
       {/* Dragon (faces right, like BattleScreen) */}
       <Animated.View
@@ -504,6 +477,17 @@ export default function IdleBattleView({
           <View style={[styles.dragonHpFill, { width: `${hpRatio * 100}%`, backgroundColor: hpRatio > 0.5 ? "#6fe39a" : hpRatio > 0.25 ? "#ffd25e" : "#ff6b7d" }]} />
         </View>
       </View>
+      {/* Breath ultimate charge: every attack fills it, it fires when full, and it carries between waves */}
+      {(state.upgrades.breath ?? 0) > 0 ? (
+        <View style={styles.charge} pointerEvents="none" accessibilityLabel={`Breath charge ${breathChargeShown} of ${IDLE_CONFIG.combat.breathEvery}`}>
+          <GameIcon name="breath" size={12} />
+          <View style={styles.chargeTrack}>
+            {Array.from({ length: IDLE_CONFIG.combat.breathEvery - 1 }, (_, i) => (
+              <View key={i} style={[styles.chargePip, i < breathChargeShown && styles.chargePipOn, breathChargeShown === IDLE_CONFIG.combat.breathEvery - 1 && styles.chargePipFull]} />
+            ))}
+          </View>
+        </View>
+      ) : null}
       <Text style={styles.tier}>{currentFormName(state)}</Text>
     </Animated.View>
   );
@@ -654,7 +638,7 @@ function FloatingNumber({ text, color, style, onDone }: { text: string; color: s
 }
 
 function KillRow({ state }: { state: IdleState }) {
-  const sizes = stageWaves(state.stage, state.depth);
+  const sizes = stageWaves(state.stage, state.depth, state.tier);
   const total = sizes.reduce((a, b) => a + b, 0);
   const starts = sizes.map((_, w) => sizes.slice(0, w).reduce((a, b) => a + b, 0));
   const eliteStart = currentWave({ ...state, killsInStage: total - 1 }).trait ? starts[starts.length - 1] : Infinity;
@@ -789,6 +773,11 @@ const styles = StyleSheet.create({
   dragonHp: { position: "absolute", bottom: 24, left: 10, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
   dragonHpTrack: { width: 84, height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden" },
   dragonHpFill: { height: "100%" },
+  charge: { position: "absolute", bottom: 40, left: 10, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  chargeTrack: { flexDirection: "row", gap: 2 },
+  chargePip: { width: 10, height: 6, borderRadius: 2, backgroundColor: "rgba(0,0,0,0.6)" },
+  chargePipOn: { backgroundColor: "#ff9a3c" },
+  chargePipFull: { backgroundColor: "#ffd25e" },
   knock: { position: "absolute", top: "52%", alignSelf: "center", alignItems: "center", paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "rgba(40,8,16,0.82)", borderWidth: 1, borderColor: "#ff6b7d", zIndex: 9 },
   knockTitle: { color: "#ff8f9c", fontSize: 18, fontWeight: "900" },
   knockText: { color: c.text, fontSize: 12, fontWeight: "700" },

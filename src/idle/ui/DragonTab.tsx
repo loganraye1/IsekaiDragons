@@ -70,8 +70,8 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
     case "breath": {
       const every = IDLE_CONFIG.combat.breathEvery;
       return level === 0
-        ? `Learn it: opens each wave and every ${every} attacks, hitting every enemy`
-        : `${formatNumber(breathDamage(state))} damage to every enemy · opens each wave, then every ${every} attacks${milestoneNote(level)}`;
+        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on every enemy`
+        : `${formatNumber(breathDamage(state))} damage to every enemy · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
     }
     case "quickening":
       return `+${Math.round(level * u.effectPerLevel * 100)}% attack speed`;

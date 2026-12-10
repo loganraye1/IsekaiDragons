@@ -49,10 +49,26 @@ export function forgeLevel(state: Pick<IdleState, "forge">) {
 }
 
 /** Rarity weights (Common..Legendary) at a Forge level; they sum to 1. */
+/** The rarity every forged piece has: the best one the Forge level has unlocked. */
+export function forgeRarity(level: number) {
+  let best = 0;
+  G().rarities.forEach((r, i) => {
+    if (level >= r.fromLevel && r.weight > 0) best = i;
+  });
+  return best;
+}
+
+/** Odds per rarity: all on the best unlocked one (every piece is the top quality the Forge can make). */
 export function rarityOdds(level: number): number[] {
-  const w = G().rarities.map((r) => Math.max(0, level >= r.fromLevel ? r.weight + r.perLevel * (level - r.fromLevel) : 0));
-  const sum = w.reduce((a, b) => a + b, 0);
-  return w.map((x) => x / sum);
+  const best = forgeRarity(level);
+  return G().rarities.map((_, i) => (i === best ? 1 : 0));
+}
+
+/** The next rarity the Forge unlocks, and at what level (null at the top). */
+export function nextForgeRarity(level: number): { rarity: number; level: number } | null {
+  const best = forgeRarity(level);
+  const next = G().rarities[best + 1];
+  return next ? { rarity: best + 1, level: next.fromLevel } : null;
 }
 
 // ---------- Rolling a piece ----------

@@ -5,7 +5,7 @@
 // rises off the anvil in its rarity's color, and the Gear tab below asks
 // Equip or Salvage.
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { sceneImages } from "../../constants/assets";
@@ -23,9 +23,11 @@ type Strike = "perfect" | "good" | "miss";
 type Phase = { kind: "idle" } | { kind: "strike"; index: number; start: number; center: number; strikes: Strike[] } | { kind: "reveal" };
 
 // Marker speed per strike (ms for one sweep across), faster each time.
-const SWEEP_MS = [1000, 820, 660];
-const PERFECT = 0.06; // half-widths of the zones on a 0..1 bar
-const GOOD = 0.16;
+const SWEEP_MS = [1250, 1050, 900];
+const PERFECT = 0.075; // half-widths of the zones on a 0..1 bar
+const GOOD = 0.19;
+// Pause between strikes (the marker waits, taps are ignored).
+const BETWEEN_MS = 320;
 
 /** Marker position 0..1 at time t: bounces end to end. */
 function markerAt(start: number, sweep: number, t: number) {
@@ -55,20 +57,24 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
     return () => loop.stop();
   }, [glow]);
 
-  // The sweeping marker, in step with markerAt (scoring reads the clock, not the animation).
+  // The sweeping marker: one linear 0 -> 2 run per there-and-back (drawn as a
+  // bounce), on the native thread so a busy frame can't stutter it. Scoring
+  // reads the clock from the moment this animation starts (startRef), so what
+  // you see is what's scored.
+  const startRef = useRef(0);
+  const busyRef = useRef(false);
   useEffect(() => {
     if (phase.kind !== "strike") return;
     const sweep = SWEEP_MS[phase.index] ?? SWEEP_MS[SWEEP_MS.length - 1];
     marker.setValue(0);
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(marker, { toValue: 1, duration: sweep, easing: Easing.linear, useNativeDriver: true }),
-        Animated.timing(marker, { toValue: 0, duration: sweep, easing: Easing.linear, useNativeDriver: true })
-      ])
-    );
+    const loop = Animated.loop(Animated.timing(marker, { toValue: 2, duration: sweep * 2, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
+    startRef.current = Date.now();
+    busyRef.current = false;
     return () => loop.stop();
-  }, [phase, marker]);
+    // Restart only for a new strike (its glow position), not when the pips update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.kind, phase.kind === "strike" ? phase.center : -1, marker]);
 
   const offer = state.forge.offer;
   const ready = canForge(state);
@@ -79,9 +85,10 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
   }
 
   function strike() {
-    if (phase.kind !== "strike") return;
+    if (phase.kind !== "strike" || busyRef.current) return;
+    busyRef.current = true;
     const sweep = SWEEP_MS[phase.index] ?? SWEEP_MS[SWEEP_MS.length - 1];
-    const pos = markerAt(phase.start, sweep, Date.now());
+    const pos = markerAt(startRef.current, sweep, Date.now());
     const off = Math.abs(pos - phase.center);
     const s: Strike = off <= PERFECT ? "perfect" : off <= GOOD ? "good" : "miss";
     cue(s === "perfect" ? "strikePerfect" : s === "good" ? "strikeGood" : "strikeMiss");
@@ -97,7 +104,9 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
     }
     const strikes = [...phase.strikes, s];
     if (strikes.length < IDLE_CONFIG.gear.strikes.count) {
-      setPhase({ kind: "strike", index: phase.index + 1, start: Date.now() + 250, center: 0.25 + Math.random() * 0.5, strikes });
+      // Show the strike just made (pips), then start the next sweep after a short pause.
+      setPhase({ ...phase, strikes });
+      setTimeout(() => setPhase({ kind: "strike", index: phase.index + 1, start: Date.now(), center: 0.25 + Math.random() * 0.5, strikes }), BETWEEN_MS);
       return;
     }
     // Done: forge with this quality, then show the piece rising.
@@ -121,34 +130,15 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
 
   return (
     <SceneFrame width={width} height={height} background={sceneImages.camp} shade={0.62} title="The Forge" subtitle={`Lv ${forgeLevel(state)} · ${Math.floor(state.forge.ore)} Ore`} state={state} onBattle={onBattle}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={phase.kind === "strike" ? strike : undefined} disabled={phase.kind !== "strike"} accessibilityLabel="Strike">
+      <Pressable style={StyleSheet.absoluteFill} onPressIn={phase.kind === "strike" ? strike : undefined} disabled={phase.kind !== "strike"} accessibilityLabel="Strike">
         {/* Furnace glow behind the anvil */}
         <Animated.View pointerEvents="none" style={[styles.furnace, { width: width * 0.9, height: height * 0.7, left: width * 0.05, bottom: height * 0.05, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.9] }) }]}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="fire" cx="50%" cy="70%" r="55%">
-                <Stop offset="0" stopColor="#ff9a3c" stopOpacity="0.75" />
-                <Stop offset="0.5" stopColor="#ff5a1f" stopOpacity="0.25" />
-                <Stop offset="1" stopColor="#ff5a1f" stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#fire)" />
-          </Svg>
+          <FurnaceArt />
         </Animated.View>
 
         {/* Anvil */}
         <View pointerEvents="none" style={{ position: "absolute", left: anvilLeft, bottom: anvilBottom, width: anvilW, height: anvilH }}>
-          <Svg width={anvilW} height={anvilH} viewBox="0 0 200 110">
-            <Defs>
-              <LinearGradient id="iron" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#8d88a8" />
-                <Stop offset="1" stopColor="#3d3852" />
-              </LinearGradient>
-            </Defs>
-            <Ellipse cx="100" cy="104" rx="80" ry="6" fill="#000" opacity={0.45} />
-            <Path d="M10 18 H150 C150 34 172 40 196 40 L190 50 C168 50 152 46 146 42 L146 58 C146 70 156 78 168 82 V100 H40 V82 C52 78 62 70 62 58 V44 C34 44 16 34 10 18 Z" fill="url(#iron)" stroke="#1e1235" strokeWidth={3} strokeLinejoin="round" />
-            <Path d="M16 22 H146" stroke="#c9c3e6" strokeWidth={2.5} strokeLinecap="round" opacity={0.7} />
-          </Svg>
+          <AnvilArt width={anvilW} height={anvilH} />
           {/* The forged piece, rising in its rarity's color */}
           {offer ? (
             <Animated.View
@@ -198,7 +188,7 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
             <View style={styles.bar}>
               <View style={[styles.goodZone, { left: `${(phase.center - GOOD) * 100}%`, width: `${GOOD * 200}%` }]} />
               <View style={[styles.perfectZone, { left: `${(phase.center - PERFECT) * 100}%`, width: `${PERFECT * 200}%` }]} />
-              <Animated.View style={[styles.marker, { transform: [{ translateX: marker.interpolate({ inputRange: [0, 1], outputRange: [0, barW - 6] }) }] }]} />
+              <Animated.View style={[styles.marker, { transform: [{ translateX: marker.interpolate({ inputRange: [0, 1, 2], outputRange: [0, barW - 6, 0] }) }] }]} />
             </View>
             <View style={styles.pips}>
               {[...Array(IDLE_CONFIG.gear.strikes.count)].map((_, i) => (
@@ -229,6 +219,38 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
     </SceneFrame>
   );
 }
+
+// Static art, drawn once (the scene re-renders on every game tick).
+const FurnaceArt = memo(function FurnaceArt() {
+  return (
+    <Svg width="100%" height="100%">
+      <Defs>
+        <RadialGradient id="fire" cx="50%" cy="70%" r="55%">
+          <Stop offset="0" stopColor="#ff9a3c" stopOpacity="0.75" />
+          <Stop offset="0.5" stopColor="#ff5a1f" stopOpacity="0.25" />
+          <Stop offset="1" stopColor="#ff5a1f" stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill="url(#fire)" />
+    </Svg>
+  );
+});
+
+const AnvilArt = memo(function AnvilArt({ width: anvilW, height: anvilH }: { width: number; height: number }) {
+  return (
+    <Svg width={anvilW} height={anvilH} viewBox="0 0 200 110">
+      <Defs>
+        <LinearGradient id="iron" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#8d88a8" />
+          <Stop offset="1" stopColor="#3d3852" />
+        </LinearGradient>
+      </Defs>
+      <Ellipse cx="100" cy="104" rx="80" ry="6" fill="#000" opacity={0.45} />
+      <Path d="M10 18 H150 C150 34 172 40 196 40 L190 50 C168 50 152 46 146 42 L146 58 C146 70 156 78 168 82 V100 H40 V82 C52 78 62 70 62 58 V44 C34 44 16 34 10 18 Z" fill="url(#iron)" stroke="#1e1235" strokeWidth={3} strokeLinejoin="round" />
+      <Path d="M16 22 H146" stroke="#c9c3e6" strokeWidth={2.5} strokeLinecap="round" opacity={0.7} />
+    </Svg>
+  );
+});
 
 function StrikeWord({ strike, top }: { strike: Strike; top: number }) {
   const t = useRef(new Animated.Value(0)).current;

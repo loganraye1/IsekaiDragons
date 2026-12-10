@@ -17,6 +17,7 @@ import {
   gearStat,
   maxGearLevel,
   rarityOdds,
+  nextForgeRarity,
   rollAt,
   salvageValue,
   upgradeCost,
@@ -121,7 +122,11 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
               </Text>
             ) : null
           )}
-          {odds[4] === 0 ? <Text style={[styles.odds, styles.faint]}>Legendary from Lv {G.rarities[4].fromLevel}</Text> : null}
+          {nextForgeRarity(level) ? (
+            <Text style={[styles.odds, styles.faint]}>
+              {rarityName(nextForgeRarity(level)!.rarity)} from Lv {nextForgeRarity(level)!.level}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.row}>
           <Text style={styles.wallet}>

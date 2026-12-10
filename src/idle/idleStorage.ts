@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { rotationLength } from "./idleCombat";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
@@ -132,8 +133,8 @@ export function parseSave(raw: unknown): IdleState | null {
     // Wave fight progress: saves from before waves had one enemy's damage
     // (enemyDamageTaken); it becomes the front enemy's.
     // Stage sizes vary (Swarm elites): keep killsInStage inside the stage, size the wave from it.
-    loaded.killsInStage = Math.min(loaded.killsInStage, stageKills(loaded.stage, loaded.depth) - 1);
-    const W = waveAt(loaded.stage, loaded.depth, loaded.killsInStage).size;
+    loaded.killsInStage = Math.min(loaded.killsInStage, stageKills(loaded.stage, loaded.depth, loaded.tier) - 1);
+    const W = waveAt(loaded.stage, loaded.depth, loaded.killsInStage, loaded.tier).size;
     const rawWave = parsed.waveDamage as unknown;
     const okWave = Array.isArray(rawWave) && rawWave.length === W && rawWave.every((d) => Number.isFinite(d) && d >= 0);
     loaded.waveDamage = okWave ? (rawWave as number[]) : new Array<number>(W).fill(0);
@@ -142,6 +143,7 @@ export function parseSave(raw: unknown): IdleState | null {
       if (typeof old === "number" && Number.isFinite(old) && old > 0) loaded.waveDamage[loaded.killsInStage % W] = old;
     }
     loaded.waveAttacks = Number.isInteger(parsed.waveAttacks) && (parsed.waveAttacks as number) >= 0 ? (parsed.waveAttacks as number) : 0;
+    loaded.wavePhase = Number.isInteger(parsed.wavePhase) && (parsed.wavePhase as number) >= 0 ? (parsed.wavePhase as number) % rotationLength() : 0;
     delete (loaded as { enemyDamageTaken?: unknown }).enemyDamageTaken;
     // Enemies hit back (saves from before it start healthy, not retreated).
     loaded.dragonDamage = Number.isFinite(parsed.dragonDamage) && (parsed.dragonDamage as number) >= 0 ? (parsed.dragonDamage as number) : 0;

@@ -22,7 +22,7 @@ import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGe
 import { signatureMods, signatureStrength } from "./idleElements";
 import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
-import { attackDealt, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 
 export type IdlePhase = "egg" | "fight";
@@ -152,6 +152,8 @@ export type IdleState = {
   // waveSize, are dead) and attacks landed this wave (picks the next in the rotation).
   waveDamage: number[];
   waveAttacks: number;
+  // Attacks into the Breath/Tail rotation when the current wave began; carries across waves.
+  wavePhase?: number;
   attackTimer: number; // seconds since the last attack landed
   // Damage the dragon has taken in this wave (it heals fully between waves).
   dragonDamage: number;
@@ -235,7 +237,7 @@ export function signaturePower(state: IdleState) {
 /** The signature effect's numbers for the current wave. */
 function signatureFor(state: IdleState) {
   const wave = currentWave(state);
-  return signatureMods(state.element, signaturePower(state), wave.index === stageWaves(state.stage, state.depth).length - 1);
+  return signatureMods(state.element, signaturePower(state), wave.index === stageWaves(state.stage, state.depth, state.tier).length - 1);
 }
 
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
@@ -305,7 +307,7 @@ export function loadout(state: IdleState): Loadout {
   const trait = wave.trait;
   const { armoredClaw, swiftBite } = IDLE_CONFIG.elites;
   // Boss damage on the stage's last wave (the boss's), dodge lowers bites, lifesteal heals.
-  const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + combatStat(state, "bossDamage") : 1;
+  const boss = wave.index === stageWaves(state.stage, state.depth, state.tier).length - 1 ? 1 + combatStat(state, "bossDamage") : 1;
   // The dragon's signature effect (Burn, Freeze, ...) rides on its own attacks, not the companions'.
   const sig = signatureFor(state);
   // The spirit that beats this floor's element: more damage for everyone, fewer bites.
@@ -325,6 +327,7 @@ export function loadout(state: IdleState): Loadout {
     inferno: abilityActive(state, "inferno"),
     bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
+    phase: state.wavePhase ?? 0,
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(state, "lifesteal") + sig.lifesteal)
   };
 }
@@ -351,26 +354,33 @@ export function eliteTrait(stage: number, depth = 0): EliteTrait | null {
  * Wave sizes of a stage: two waves of waveSize. A Swarm elite's last wave is
  * bigger; a Giant elite's and a Zone Guardian's last wave is one enemy.
  */
-export function stageWaves(stage: number, depth = 0): number[] {
-  const { waveSize } = IDLE_CONFIG.combat;
+export function stageWaves(stage: number, depth = 0, tier?: number): number[] {
+  const waveSize = ordinaryWaveSize(tier);
   const perStage = Math.round(IDLE_CONFIG.enemy.killsPerStage / waveSize);
   const sizes = new Array<number>(perStage).fill(waveSize);
   const trait = eliteTrait(stage, depth);
-  if (trait === "swarm") sizes[perStage - 1] = IDLE_CONFIG.elites.swarmSize;
+  if (trait === "swarm") sizes[perStage - 1] = Math.max(waveSize + 1, Math.round((IDLE_CONFIG.elites.swarmSize * waveSize) / IDLE_CONFIG.combat.waveSize));
   if (trait === "giant" || isGuardianStage(stage)) sizes[perStage - 1] = 1;
   return sizes;
 }
 
+/** Enemies in an ordinary wave for a form (tier): one at a time as a Hatchling, more later. Full size if no tier given. */
+export function ordinaryWaveSize(tier?: number) {
+  const { waveSizes, waveSize } = IDLE_CONFIG.combat;
+  if (tier === undefined) return waveSize;
+  return waveSizes[Math.min(Math.max(0, tier), waveSizes.length - 1)];
+}
+
 /** Enemies in a stage (the last one is the stage-end boss). */
-export function stageKills(stage: number, depth = 0) {
-  return stageWaves(stage, depth).reduce((a, b) => a + b, 0);
+export function stageKills(stage: number, depth = 0, tier?: number) {
+  return stageWaves(stage, depth, tier).reduce((a, b) => a + b, 0);
 }
 
 export type WaveInfo = { index: number; start: number; size: number; trait: EliteTrait | null; guardian: boolean };
 
 /** The wave holding kill slot `killsInStage` of a stage: its index, first slot, size and trait (last wave only). */
-export function waveAt(stage: number, depth: number, killsInStage: number): WaveInfo {
-  const sizes = stageWaves(stage, depth);
+export function waveAt(stage: number, depth: number, killsInStage: number, tier?: number): WaveInfo {
+  const sizes = stageWaves(stage, depth, tier);
   let start = 0;
   for (let i = 0; i < sizes.length; i += 1) {
     if (killsInStage < start + sizes[i] || i === sizes.length - 1) {
@@ -383,7 +393,7 @@ export function waveAt(stage: number, depth: number, killsInStage: number): Wave
 }
 
 export function currentWave(state: IdleState): WaveInfo {
-  return waveAt(state.stage, state.depth, state.killsInStage);
+  return waveAt(state.stage, state.depth, state.killsInStage, state.tier);
 }
 
 /** True while a Shielded elite wave's shield is still up. */
@@ -410,7 +420,7 @@ export function enemyBite(stage: number, depth = 0) {
 export function waveHurtAt(state: IdleState, stage = state.stage) {
   let worst = 0;
   let start = 0;
-  for (const size of stageWaves(stage, state.depth)) {
+  for (const size of stageWaves(stage, state.depth, state.tier)) {
     worst = Math.max(worst, waveHurt(loadout({ ...state, stage, killsInStage: start }), size));
     start += size;
   }
@@ -421,7 +431,7 @@ export function waveHurtAt(state: IdleState, stage = state.stage) {
 export function survivesStage(state: IdleState, stage = state.stage) {
   const maxHp = dragonMaxHp(state);
   let start = 0;
-  for (const size of stageWaves(stage, state.depth)) {
+  for (const size of stageWaves(stage, state.depth, state.tier)) {
     if (!waveSafe(loadout({ ...state, stage, killsInStage: start }), maxHp, size)) return false;
     start += size;
   }
@@ -502,12 +512,12 @@ function freshWave(size: number = IDLE_CONFIG.combat.waveSize) {
 
 /** Seconds to clear a fresh ordinary (non-elite) wave at the current stage. */
 export function waveTime(state: IdleState) {
-  return waveSeconds(loadout({ ...state, killsInStage: 0 }));
+  return waveSeconds(loadout({ ...state, killsInStage: 0 }), ordinaryWaveSize(state.tier));
 }
 
 /** Average seconds per kill at the current stage (an ordinary wave's time / its size). */
 export function killTime(state: IdleState) {
-  return waveTime(state) / IDLE_CONFIG.combat.waveSize;
+  return waveTime(state) / ordinaryWaveSize(state.tier);
 }
 
 /** Index in the current wave of the front enemy (the ones before it have fallen). */
@@ -532,7 +542,7 @@ function applyKills(state: IdleState, n: number): IdleState {
   // n kills within the current wave. The kill that finishes a stage is the
   // stage-end enemy: Granite Heart pays extra for it. Elite waves pay more.
   const wave = currentWave(state);
-  const total = stageKills(state.stage, state.depth);
+  const total = stageKills(state.stage, state.depth, state.tier);
   const stageEnd = state.killsInStage + n >= total;
   const eliteDone = wave.trait !== null && state.killsInStage + n >= wave.start + wave.size;
   // Elite kills pay goldMultiplier x (a Giant, the whole wave's worth); a guardian guardianGold x.
@@ -675,7 +685,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
       if (Number.isFinite(perWave) && t + EPSILON >= first) {
         const perWaveAttacks = waveAttacks(l, W);
         s = applyKills(s, W);
-        s = { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, attackTimer: 0, dragonDamage: 0 };
+        s = { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + perWaveAttacks) % rotationLength(), attackTimer: 0, dragonDamage: 0 };
         kills += W;
         attacks += perWaveAttacks;
         lastAttack = attackKind(l, perWaveAttacks);
@@ -734,6 +744,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
         retreated: true,
         waveDamage: freshWave(),
         waveAttacks: 0,
+        wavePhase: 0,
         attackTimer: 0,
         dragonDamage: 0,
         stats: { ...s.stats, defeats: (s.stats.defeats ?? 0) + 1 }
@@ -742,7 +753,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     }
     s =
       front >= W
-        ? { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, attackTimer: 0, dragonDamage: 0 }
+        ? { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + a) % rotationLength(), attackTimer: 0, dragonDamage: 0 }
         : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer, dragonDamage: hurt };
   }
 
@@ -1436,5 +1447,5 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
 /** Hatch: the fight starts fresh at stage 1 as a Hatchling. Leftover essence has no further use. */
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
-  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
+  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, wavePhase: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
 }
