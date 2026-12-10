@@ -39,7 +39,21 @@ import { dismissHint as markHintSeen, type HintId } from "./idleHints";
 import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
 import { claimDaily, dayKey } from "./idleDaily";
-import { equipOffer, forgeAll, forgeGear, salvageOffer, upgradeGear, type ForgeAllResult } from "./idleGear";
+import {
+  copyLoadout,
+  equipFromBag,
+  equipOffer,
+  forgeAll,
+  forgeGear,
+  keepOffer,
+  salvageAllUnused,
+  salvageOffer,
+  salvagePiece,
+  setActiveLoadout,
+  setArenaLoadout,
+  upgradeGear,
+  type ForgeAllResult
+} from "./idleGear";
 import type { GearSlot } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 
@@ -395,6 +409,13 @@ export function useIdleLoop() {
   const equipGear = useCallback(() => gearAction(equipOffer, "buy"), [gearAction]);
   const salvageGear = useCallback(() => gearAction(salvageOffer, "buy"), [gearAction]);
   const upgradeGearAt = useCallback((slot: GearSlot) => gearAction((s) => upgradeGear(s, slot), "buy"), [gearAction]);
+  const keepGear = useCallback(() => gearAction(keepOffer, "buy"), [gearAction]);
+  const equipBagPiece = useCallback((id: number) => gearAction((s) => equipFromBag(s, id), "buy"), [gearAction]);
+  const salvageBagPiece = useCallback((id: number) => gearAction((s) => salvagePiece(s, id), "buy"), [gearAction]);
+  const salvageUnusedGear = useCallback(() => gearAction(salvageAllUnused, "buy"), [gearAction]);
+  const useLoadout = useCallback((i: number) => gearAction((s) => setActiveLoadout(s, i), "buy"), [gearAction]);
+  const pickArenaLoadout = useCallback((i: number) => gearAction((s) => setArenaLoadout(s, i), "buy"), [gearAction]);
+  const copyToLoadout = useCallback((i: number) => gearAction((s) => copyLoadout(s, i), "buy"), [gearAction]);
 
   const pickEgg = useCallback((element: IdleElement) => {
     commit(chooseEgg(stateRef.current, element));
@@ -525,6 +546,13 @@ export function useIdleLoop() {
     equipGear,
     salvageGear,
     upgradeGear: upgradeGearAt,
+    keepGear,
+    equipBagPiece,
+    salvageBagPiece,
+    salvageUnusedGear,
+    useLoadout,
+    pickArenaLoadout,
+    copyToLoadout,
     buyHoard: buyHoardLevel,
     pickEgg,
     tapEgg: tap,

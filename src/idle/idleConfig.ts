@@ -168,6 +168,13 @@ export const IDLE_CONFIG = {
     levelGrowth: 0.1,
     upgradeBase: 2,
     upgradeGrowth: 1.18,
+    // Levels belong to the slots: whatever piece is in a slot uses its level
+    // (+levelGrowth of the piece's base per level). Cost per level:
+    // upgradeBase x costMultiplier x upgradeGrowth^(level-1), in Shards.
+    slotLevel: { max: 30, costMultiplier: 2 },
+    // Three loadouts (a piece per slot each); kept pieces wait in the bag.
+    loadouts: 3,
+    bagMax: 40,
     // Each slot's main stat and its range at Common
     slots: {
       claws: { name: "Claws", main: "damage", range: [0.04, 0.06] },

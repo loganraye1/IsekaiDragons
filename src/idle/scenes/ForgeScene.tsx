@@ -206,7 +206,7 @@ export default function ForgeScene({ idle, width, height, onBattle }: { idle: Id
           <View style={[styles.footer, { bottom: 10 }]} pointerEvents="box-none">
             {offer ? (
               <Text style={[styles.status, { color: rarityColor(offer.rarity) }]}>
-                {rarityName(offer.rarity)} {IDLE_CONFIG.gear.slots[offer.slot].name}! Equip or salvage it below.
+                {rarityName(offer.rarity)} {IDLE_CONFIG.gear.slots[offer.slot].name}! Equip, keep or salvage it below.
               </Text>
             ) : (
               <Pressable onPress={begin} disabled={!ready} style={({ pressed }) => [styles.start, !ready && styles.startOff, pressed && { opacity: 0.8 }]} accessibilityRole="button">

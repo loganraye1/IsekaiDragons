@@ -1,9 +1,15 @@
 // Gear: six slots of equipment made at the Forge. Ore (from stage-end bosses,
 // elites, bounties and the daily gift) buys a random piece; the Forge levels
 // up with Ore spent, which raises the odds of better rarities. Unwanted pieces
-// salvage into Shards, which level up the pieces you keep. Gear is kept
+// salvage into Shards, which level up the SLOTS: a slot's level powers
+// whatever piece is in it, so a new piece is as leveled as the one it
+// replaces. Kept pieces wait in the bag; three loadouts each pick a piece per
+// slot (one is active for the fights, one is the Arena's). Gear is kept
 // through every Evolve and Rebirth. Pure rules (random rolls take an rng, so
 // tests can fix them); the screen is ui/GearTab.
+//
+// state.gear is always the active loadout's pieces with their slot's level
+// (syncGear keeps it so), which is what the fight reads.
 
 import { IDLE_CONFIG, type GearSlot, type GearStat } from "./idleConfig";
 import type { IdleState } from "./idleState";
@@ -17,16 +23,73 @@ export type GearPiece = {
   main: GearRoll; // value at level 1
   extras: GearRoll[]; // values at level 1
 };
+export type Loadout = Partial<Record<GearSlot, number>>; // piece id per slot
 export type ForgeState = {
   ore: number;
   shards: number;
   xp: number; // Ore spent at the Forge (sets its level)
-  offer: GearPiece | null; // the last piece forged, waiting for Equip or Salvage
+  offer: GearPiece | null; // the last piece forged, waiting for Equip, Keep or Salvage
   nextId: number;
+  slotLevels: Record<GearSlot, number>; // from 1
+  bag: GearPiece[]; // every kept piece (equipped or not), stored at level 1
+  loadouts: Loadout[];
+  active: number; // the loadout the fights use
+  arenaLoadout: number; // the loadout the Arena dragon uses
 };
 
+const SLOT_IDS = () => Object.keys(IDLE_CONFIG.gear.slots) as GearSlot[];
+const ones = () => Object.fromEntries(SLOT_IDS().map((s) => [s, 1])) as Record<GearSlot, number>;
+
 export function createForge(): ForgeState {
-  return { ore: 0, shards: 0, xp: 0, offer: null, nextId: 1 };
+  return { ore: 0, shards: 0, xp: 0, offer: null, nextId: 1, slotLevels: ones(), bag: [], loadouts: Array.from({ length: IDLE_CONFIG.gear.loadouts }, () => ({})), active: 0, arenaLoadout: 0 };
+}
+
+/** The forge with every gear field present (older test states may lack some). */
+function full(f: ForgeState | undefined): ForgeState {
+  const base = createForge();
+  if (!f) return base;
+  return {
+    ...base,
+    ...f,
+    slotLevels: { ...base.slotLevels, ...(f.slotLevels ?? {}) },
+    bag: f.bag ?? [],
+    loadouts: f.loadouts && f.loadouts.length === base.loadouts.length ? f.loadouts : base.loadouts.map((l, i) => f.loadouts?.[i] ?? l),
+    active: f.active ?? 0,
+    arenaLoadout: f.arenaLoadout ?? 0
+  };
+}
+
+/** The state's forge with loadouts; a state from before loadouts moves its equipped gear in. */
+function forgeOf(state: Pick<IdleState, "forge" | "gear">): ForgeState {
+  return state.forge && Array.isArray(state.forge.bag) ? full(state.forge) : cleanForge(state.forge, state.gear ?? {});
+}
+
+/** A loadout's pieces, each at its slot's level. */
+export function loadoutGear(state: Pick<IdleState, "forge"> & Partial<Pick<IdleState, "gear">>, index: number): Partial<Record<GearSlot, GearPiece>> {
+  const f = forgeOf(state as Pick<IdleState, "forge" | "gear">);
+  const lo = f.loadouts[index] ?? {};
+  const out: Partial<Record<GearSlot, GearPiece>> = {};
+  for (const slot of SLOT_IDS()) {
+    const piece = f.bag.find((p) => p.id === lo[slot]);
+    if (piece && piece.slot === slot) out[slot] = { ...piece, level: f.slotLevels[slot] };
+  }
+  return out;
+}
+
+/** Recompute state.gear (the active loadout) after the forge changed. */
+export function syncGear<T extends Pick<IdleState, "forge" | "gear">>(state: T): T {
+  const forge = forgeOf(state);
+  return { ...state, forge, gear: loadoutGear({ forge }, forge.active) };
+}
+
+/** Is this piece in any loadout? */
+export function pieceInUse(f: ForgeState, id: number) {
+  return full(f).loadouts.some((lo) => Object.values(lo).includes(id));
+}
+
+/** Which loadouts (indexes) use this piece. */
+export function loadoutsUsing(f: ForgeState, id: number) {
+  return full(f).loadouts.flatMap((lo, i) => (Object.values(lo).includes(id) ? [i] : []));
 }
 
 const G = () => IDLE_CONFIG.gear;
@@ -120,8 +183,8 @@ export function rollAt(piece: GearPiece, roll: GearRoll) {
   return roll.value * (1 + (piece.level - 1) * G().levelGrowth);
 }
 
-export function maxGearLevel(piece: GearPiece) {
-  return G().rarities[piece.rarity].maxLevel;
+export function maxGearLevel(_piece?: GearPiece) {
+  return G().slotLevel.max;
 }
 
 /** Sum of one stat over the equipped gear (capped where the config caps it). */
@@ -150,9 +213,9 @@ export function gearStat(state: Pick<IdleState, "gear">, stat: GearStat) {
   return cap === undefined ? total : Math.min(cap, total);
 }
 
-/** A piece's score once leveled to its rarity's max: what it can become. */
+/** A piece's strength in a slot of the same level (slot levels scale every piece alike). */
 export function gearPotential(piece: GearPiece) {
-  return gearScore({ ...piece, level: maxGearLevel(piece) });
+  return gearScore({ ...piece, level: 1 });
 }
 
 /** Rough strength of a piece, to sort and compare: its rolls weighted by how rare each stat is. */
@@ -191,23 +254,89 @@ export function forgeGear(state: IdleState, rng: () => number = Math.random, qua
   };
 }
 
-/** Shards a piece salvages for: its rarity's value plus half the shards spent leveling it. */
+/** Shards a piece salvages for (levels belong to the slot, so it's just the rarity's value). */
 export function salvageValue(piece: GearPiece) {
-  let spent = 0;
-  for (let l = 1; l < piece.level; l += 1) spent += upgradeCostAt(piece.rarity, l);
-  return G().rarities[piece.rarity].salvage + Math.floor(spent / 2);
+  return G().rarities[piece.rarity].salvage;
 }
 
-/** Equip the offer; the piece it replaces is salvaged. */
+/** Drop pieces no loadout uses from the bag, for Shards (only those listed). */
+function salvageUnused(f: ForgeState, ids: number[]): ForgeState {
+  let shards = f.shards;
+  const bag = f.bag.filter((p) => {
+    if (!ids.includes(p.id) || pieceInUse(f, p.id)) return true;
+    shards += salvageValue(p);
+    return false;
+  });
+  return { ...f, bag, shards };
+}
+
+/**
+ * Equip the offer in the active loadout (and in any loadout with that slot
+ * empty). The piece it replaces is salvaged unless another loadout uses it.
+ */
 export function equipOffer(state: IdleState): IdleState {
-  const f = state.forge;
-  if (!f?.offer) return state;
-  const old = state.gear?.[f.offer.slot];
-  return {
-    ...state,
-    gear: { ...state.gear, [f.offer.slot]: f.offer },
-    forge: { ...f, offer: null, shards: f.shards + (old ? salvageValue(old) : 0) }
-  };
+  const f = forgeOf(state);
+  if (!f.offer) return state;
+  const piece = { ...f.offer, level: 1 };
+  const slot = piece.slot;
+  const old = f.loadouts[f.active][slot];
+  const loadouts = f.loadouts.map((lo, i) => (i === f.active || lo[slot] === undefined ? { ...lo, [slot]: piece.id } : lo));
+  let forge: ForgeState = { ...f, offer: null, bag: [...f.bag, piece], loadouts };
+  if (old !== undefined) forge = salvageUnused(forge, [old]);
+  return syncGear({ ...state, forge });
+}
+
+/** Keep the offer in the bag without equipping it (for another loadout). */
+export function keepOffer(state: IdleState): IdleState {
+  const f = forgeOf(state);
+  if (!f.offer || f.bag.length >= G().bagMax) return state;
+  return syncGear({ ...state, forge: { ...f, offer: null, bag: [...f.bag, { ...f.offer, level: 1 }] } });
+}
+
+/** Put a bag piece into the active loadout (the piece it replaces stays in the bag). */
+export function equipFromBag(state: IdleState, id: number): IdleState {
+  const f = forgeOf(state);
+  const piece = f.bag.find((p) => p.id === id);
+  if (!piece || f.loadouts[f.active][piece.slot] === id) return state;
+  const loadouts = f.loadouts.map((lo, i) => (i === f.active ? { ...lo, [piece.slot]: id } : lo));
+  return syncGear({ ...state, forge: { ...f, loadouts } });
+}
+
+/** Salvage a bag piece no loadout uses. */
+export function salvagePiece(state: IdleState, id: number): IdleState {
+  const f = forgeOf(state);
+  if (!f.bag.some((p) => p.id === id) || pieceInUse(f, id)) return state;
+  return syncGear({ ...state, forge: salvageUnused(f, [id]) });
+}
+
+/** Salvage every bag piece no loadout uses. */
+export function salvageAllUnused(state: IdleState): IdleState {
+  const f = forgeOf(state);
+  const ids = f.bag.filter((p) => !pieceInUse(f, p.id)).map((p) => p.id);
+  if (!ids.length) return state;
+  return syncGear({ ...state, forge: salvageUnused(f, ids) });
+}
+
+/** Switch the loadout the fights use. */
+export function setActiveLoadout(state: IdleState, index: number): IdleState {
+  const f = forgeOf(state);
+  if (index < 0 || index >= f.loadouts.length || index === f.active) return state;
+  return syncGear({ ...state, forge: { ...f, active: index } });
+}
+
+/** Choose the loadout the Arena dragon defends and fights with. */
+export function setArenaLoadout(state: IdleState, index: number): IdleState {
+  const f = forgeOf(state);
+  if (index < 0 || index >= f.loadouts.length || index === f.arenaLoadout) return state;
+  return { ...state, forge: { ...f, arenaLoadout: index } };
+}
+
+/** Copy the active loadout's pieces into another loadout. */
+export function copyLoadout(state: IdleState, to: number): IdleState {
+  const f = forgeOf(state);
+  if (to < 0 || to >= f.loadouts.length || to === f.active) return state;
+  const loadouts = f.loadouts.map((lo, i) => (i === to ? { ...f.loadouts[f.active] } : lo));
+  return syncGear({ ...state, forge: { ...f, loadouts } });
 }
 
 export type ForgeAllResult = { forged: number; equipped: GearPiece[]; salvaged: number; shards: number; best: number };
@@ -224,7 +353,7 @@ export function forgeAll(state: IdleState, rng: () => number = Math.random): { s
   while (canForge(s)) {
     s = forgeGear(s, rng);
     const offer = s.forge.offer!;
-    const current = s.gear?.[offer.slot];
+    const current = syncGear(s).gear?.[offer.slot];
     result.forged += 1;
     result.best = Math.max(result.best, offer.rarity);
     if (!current || gearPotential(offer) > gearPotential(current)) {
@@ -246,27 +375,28 @@ export function salvageOffer(state: IdleState): IdleState {
   return { ...state, forge: { ...f, offer: null, shards: f.shards + salvageValue(f.offer) } };
 }
 
-function upgradeCostAt(rarity: number, level: number) {
-  const { upgradeBase, upgradeGrowth } = G();
-  return Math.ceil(upgradeBase * G().rarities[rarity].upgradeCostMultiplier * Math.pow(upgradeGrowth, level - 1));
+/** A slot's level. */
+export function slotLevel(state: Pick<IdleState, "forge"> & Partial<Pick<IdleState, "gear">>, slot: GearSlot) {
+  return forgeOf(state as Pick<IdleState, "forge" | "gear">).slotLevels[slot];
 }
 
-/** Shards to raise a piece one level (Infinity at its rarity's max). */
-export function upgradeCost(piece: GearPiece) {
-  return piece.level >= maxGearLevel(piece) ? Infinity : upgradeCostAt(piece.rarity, piece.level);
+/** Shards to raise a slot from `level` (Infinity at the max). */
+export function slotUpgradeCost(level: number) {
+  const { upgradeBase, upgradeGrowth, slotLevel: sl } = G();
+  return level >= sl.max ? Infinity : Math.ceil(upgradeBase * sl.costMultiplier * Math.pow(upgradeGrowth, level - 1));
 }
 
-/** Level up the piece in a slot with Shards. */
+/** Shards to raise a slot one level. */
+export function upgradeCost(state: Pick<IdleState, "forge"> & Partial<Pick<IdleState, "gear">>, slot: GearSlot) {
+  return slotUpgradeCost(slotLevel(state, slot));
+}
+
+/** Level up a slot with Shards (every loadout's piece in it gets the level). */
 export function upgradeGear(state: IdleState, slot: GearSlot): IdleState {
-  const piece = state.gear?.[slot];
-  if (!piece) return state;
-  const cost = upgradeCost(piece);
-  if (!Number.isFinite(cost) || state.forge.shards < cost) return state;
-  return {
-    ...state,
-    gear: { ...state.gear, [slot]: { ...piece, level: piece.level + 1 } },
-    forge: { ...state.forge, shards: state.forge.shards - cost }
-  };
+  const f = forgeOf(state);
+  const cost = slotUpgradeCost(f.slotLevels[slot]);
+  if (!Number.isFinite(cost) || f.shards < cost) return state;
+  return syncGear({ ...state, forge: { ...f, shards: f.shards - cost, slotLevels: { ...f.slotLevels, [slot]: f.slotLevels[slot] + 1 } } });
 }
 
 // ---------- Saves ----------
@@ -303,11 +433,72 @@ export function cleanGear(raw: unknown): Partial<Record<GearSlot, GearPiece>> {
   return out;
 }
 
+/**
+ * The forge from a save. `gear` is the save's equipped pieces: an older save
+ * (no bag yet) moves them into the bag, every loadout starts with them, and
+ * each slot starts at its piece's level, so nothing is lost.
+ */
 export function cleanForge(raw: unknown, gear: Partial<Record<GearSlot, GearPiece>>): ForgeState {
   const f = (raw ?? {}) as Partial<ForgeState>;
   const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const offer = cleanPiece(f.offer);
-  const ids = [...Object.values(gear).map((p) => p?.id ?? 0), offer?.id ?? 0];
   const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
-  return { ore: amount(f.ore), shards: count(f.shards), xp: count(f.xp), offer, nextId: Math.max(count(f.nextId), ...ids.map((i) => i + 1), 1) };
+  const base = createForge();
+  const n = base.loadouts.length;
+  const max = G().slotLevel.max;
+  let bag: GearPiece[] = [];
+  let loadouts: Loadout[] = base.loadouts;
+  let slotLevels = base.slotLevels;
+  let active = 0;
+  let arenaLoadout = 0;
+  let nextId = count(f.nextId);
+  if (Array.isArray(f.bag)) {
+    const seen = new Set<number>();
+    for (const r of f.bag) {
+      const p = cleanPiece(r);
+      if (p && p.id > 0 && !seen.has(p.id)) {
+        seen.add(p.id);
+        bag.push({ ...p, level: 1 });
+      }
+    }
+    bag = bag.slice(0, G().bagMax + SLOT_IDS().length * n);
+    const byId = new Map(bag.map((p) => [p.id, p]));
+    loadouts = base.loadouts.map((_, i) => {
+      const lo = (Array.isArray(f.loadouts) ? f.loadouts[i] : null) as Record<string, unknown> | null;
+      const out: Loadout = {};
+      for (const slot of SLOT_IDS()) {
+        const id = lo?.[slot];
+        if (typeof id === "number" && byId.get(id)?.slot === slot) out[slot] = id;
+      }
+      return out;
+    });
+    const sl = (f.slotLevels ?? {}) as Record<string, unknown>;
+    slotLevels = Object.fromEntries(SLOT_IDS().map((s) => [s, Number.isInteger(sl[s]) ? Math.min(max, Math.max(1, sl[s] as number)) : 1])) as Record<GearSlot, number>;
+    const idx = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : 0);
+    active = idx(f.active);
+    arenaLoadout = idx(f.arenaLoadout);
+  } else {
+    const lo: Loadout = {};
+    slotLevels = { ...base.slotLevels };
+    for (const slot of SLOT_IDS()) {
+      const p = gear[slot];
+      if (!p) continue;
+      const id = p.id > 0 ? p.id : 0;
+      bag.push({ ...p, id, level: 1 });
+      lo[slot] = id;
+      slotLevels[slot] = Math.min(max, Math.max(1, p.level));
+    }
+    // Pieces from very old saves may have no id: give them fresh ones.
+    let next = Math.max(nextId, ...bag.map((p) => p.id + 1), offer ? offer.id + 1 : 1, 1);
+    bag = bag.map((p) => {
+      if (p.id > 0) return p;
+      const id = next++;
+      lo[p.slot] = id;
+      return { ...p, id };
+    });
+    loadouts = base.loadouts.map(() => ({ ...lo }));
+    nextId = next;
+  }
+  const ids = [...bag.map((p) => p.id), offer?.id ?? 0];
+  return { ore: amount(f.ore), shards: count(f.shards), xp: count(f.xp), offer, nextId: Math.max(nextId, ...ids.map((i) => i + 1), 1), slotLevels, bag, loadouts, active, arenaLoadout };
 }

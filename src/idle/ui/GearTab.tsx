@@ -1,7 +1,8 @@
 // Gear tab: the Forge (spend Ore on a random piece; it levels up with Ore
 // spent, raising the odds of better rarities), the piece just forged next to
-// the one it would replace (Equip or Salvage), the six slots (tap one to see
-// its stats and level it with Shards) and the totals. Rules in idleGear.
+// the one it would replace (Equip, Keep or Salvage), the three loadouts, the
+// six slots (tap one to level the slot with Shards and swap in a piece from
+// the bag), the bag and the totals. Rules in idleGear.
 
 import { createContext, useContext, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -15,11 +16,14 @@ import {
   forgeLevel,
   forgeXpFor,
   gearStat,
+  loadoutsUsing,
   maxGearLevel,
+  pieceInUse,
   rarityOdds,
   nextForgeRarity,
   rollAt,
   salvageValue,
+  slotLevel,
   upgradeCost,
   type GearPiece
 } from "../idleGear";
@@ -147,31 +151,84 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
       </View>
 
       {/* The piece just forged */}
-      {f.offer ? <OfferCard offer={f.offer} current={state.gear[f.offer.slot] ?? null} onEquip={idle.equipGear} onSalvage={idle.salvageGear} /> : null}
+      {f.offer ? (
+        <OfferCard
+          offer={f.offer}
+          current={state.gear[f.offer.slot] ?? null}
+          level={slotLevel(state, f.offer.slot)}
+          oldStays={(() => {
+            const cur = state.gear[f.offer.slot];
+            return !!cur && loadoutsUsing(f, cur.id).some((i) => i !== f.active);
+          })()}
+          bagFull={f.bag.length >= G.bagMax}
+          onEquip={idle.equipGear}
+          onKeep={idle.keepGear}
+          onSalvage={idle.salvageGear}
+        />
+      ) : null}
+
+      {/* Loadouts */}
+      <View style={styles.card}>
+        <Text style={styles.title}>Loadouts</Text>
+        <View style={styles.loadRow}>
+          {f.loadouts.map((_, i) => (
+            <Pressable key={i} onPress={() => idle.useLoadout(i)} style={[styles.loadChip, f.active === i && styles.loadOn]} accessibilityRole="tab" accessibilityState={{ selected: f.active === i }} accessibilityLabel={`Use loadout ${i + 1}`}>
+              <Text style={[styles.loadText, f.active === i && styles.loadTextOn]}>Loadout {i + 1}</Text>
+              <Text style={[styles.loadSub, f.active === i && styles.loadTextOn]}>
+                {f.active === i ? "fighting" : "tap to use"}
+                {f.arenaLoadout === i ? " · Arena" : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.small}>Arena dragon uses</Text>
+          {f.loadouts.map((_, i) => (
+            <Pressable key={i} onPress={() => idle.pickArenaLoadout(i)} style={[styles.mini, f.arenaLoadout === i && styles.miniOn]} accessibilityRole="button" accessibilityLabel={`Arena uses loadout ${i + 1}`}>
+              <Text style={[styles.miniText, f.arenaLoadout === i && styles.miniTextOn]}>{i + 1}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.small}>Copy loadout {f.active + 1} to</Text>
+          {f.loadouts.map((_, i) =>
+            i === f.active ? null : (
+              <Pressable key={i} onPress={() => idle.copyToLoadout(i)} style={styles.mini} accessibilityRole="button" accessibilityLabel={`Copy to loadout ${i + 1}`}>
+                <Text style={styles.miniText}>{i + 1}</Text>
+              </Pressable>
+            )
+          )}
+        </View>
+        <Text style={styles.small}>Each loadout picks a piece per slot: say damage for pushing, gold for farming, crit and dodge for the Arena. Slot levels count in every loadout. Your Arena dragon defends with its loadout's pieces.</Text>
+      </View>
 
       {/* Slots */}
       <View style={styles.grid}>
         {SLOTS.map((slot) => {
           const p = state.gear[slot];
+          const lv = slotLevel(state, slot);
           return (
             <Pressable key={slot} onPress={() => setOpen(open === slot ? null : slot)} style={[styles.slot, p && { borderColor: rarityColor(p.rarity) }, open === slot && styles.slotOpen]} accessibilityRole="button">
               <GameIcon name={SLOT_ICON[slot]} size={24} />
               <Text style={styles.slotName}>{G.slots[slot].name}</Text>
               {p ? (
                 <>
-                  <Text style={[styles.slotRarity, { color: rarityColor(p.rarity) }]}>{rarityName(p.rarity)} · Lv {p.level}</Text>
+                  <Text style={[styles.slotRarity, { color: rarityColor(p.rarity) }]}>{rarityName(p.rarity)} · Lv {lv}</Text>
                   <Text style={styles.slotStat}>
                     {statLabel(p.main.stat, state.element)} {pctText(rollAt(p, p.main))}
                   </Text>
                 </>
               ) : (
-                <Text style={styles.faint}>Empty</Text>
+                <Text style={styles.faint}>Empty · Lv {lv}</Text>
               )}
             </Pressable>
           );
         })}
       </View>
-      {open && state.gear[open] ? <PieceDetail piece={state.gear[open]!} shards={f.shards} onUpgrade={() => idle.upgradeGear(open)} /> : null}
+      {open ? <SlotDetail idle={idle} slot={open} /> : null}
+
+      {/* Bag */}
+      <BagCard idle={idle} />
 
       {/* Totals */}
       <View style={styles.card}>
@@ -226,7 +283,9 @@ function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | nul
   );
 }
 
-function OfferCard({ offer, current, onEquip, onSalvage }: { offer: GearPiece; current: GearPiece | null; onEquip: () => void; onSalvage: () => void }) {
+function OfferCard({ offer, current, level, oldStays, bagFull, onEquip, onKeep, onSalvage }: { offer: GearPiece; current: GearPiece | null; level: number; oldStays: boolean; bagFull: boolean; onEquip: () => void; onKeep: () => void; onSalvage: () => void }) {
+  // Show the new piece at the slot's level, the level it would have once equipped.
+  const atLevel = { ...offer, level };
   return (
     <View style={[styles.card, styles.offer, { borderColor: rarityColor(offer.rarity) }]}>
       <View style={styles.row}>
@@ -236,37 +295,103 @@ function OfferCard({ offer, current, onEquip, onSalvage }: { offer: GearPiece; c
             New {rarityName(offer.rarity)} {G.slots[offer.slot].name}
           </Text>
           <Text style={styles.small}>
-            {current ? `Compared with your ${rarityName(current.rarity)} Lv ${current.level} ${G.slots[offer.slot].name}` : "Your slot is empty"}
+            {current ? `Compared with your ${rarityName(current.rarity)} ${G.slots[offer.slot].name} (slot Lv ${level})` : `Your slot is empty (slot Lv ${level})`}
           </Text>
         </View>
       </View>
-      <Rolls piece={offer} compare={current} />
+      <Rolls piece={atLevel} compare={current} />
+      <Text style={styles.small}>
+        {current ? (oldStays ? "Equip: the old piece stays in the bag (another loadout uses it)." : `Equip: the old piece is salvaged (+${salvageValue(current)} Shards).`) : "Equip: also fills this slot in loadouts where it's empty."}
+      </Text>
       <View style={styles.row}>
         <Pressable onPress={onSalvage} style={({ pressed }) => [styles.button, styles.buttonGhost, styles.flex, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.ghostText}>Salvage · +{salvageValue(offer)} Shards</Text>
+          <Text style={styles.ghostText}>Salvage +{salvageValue(offer)}</Text>
+        </Pressable>
+        <Pressable onPress={onKeep} disabled={bagFull} style={({ pressed }) => [styles.button, styles.buttonGhost, styles.flex, bagFull && styles.buttonOff, pressed && styles.pressed]} accessibilityRole="button">
+          <Text style={[styles.ghostText, bagFull && styles.buttonTextOff]}>{bagFull ? "Bag full" : "Keep"}</Text>
         </Pressable>
         <Pressable onPress={onEquip} style={({ pressed }) => [styles.button, styles.flex, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.buttonText}>Equip{current ? ` (+${salvageValue(current)} Shards)` : ""}</Text>
+          <Text style={styles.buttonText}>Equip</Text>
         </Pressable>
       </View>
     </View>
   );
 }
 
-function PieceDetail({ piece, shards, onUpgrade }: { piece: GearPiece; shards: number; onUpgrade: () => void }) {
-  const cost = upgradeCost(piece);
-  const can = Number.isFinite(cost) && shards >= cost;
+/** A slot: its level (Shards), the piece in it, and the bag's other pieces for it. */
+function SlotDetail({ idle, slot }: { idle: IdleLoop; slot: GearSlot }) {
+  const state = idle.state;
+  const f = state.forge;
+  const lv = slotLevel(state, slot);
+  const cost = upgradeCost(state, slot);
+  const can = Number.isFinite(cost) && f.shards >= cost;
+  const piece = state.gear[slot];
+  const others = f.bag.filter((p) => p.slot === slot && p.id !== piece?.id).sort((a, b) => b.rarity - a.rarity);
   return (
-    <View style={[styles.card, { borderColor: rarityColor(piece.rarity) }]}>
-      <Text style={[styles.title, { color: rarityColor(piece.rarity) }]}>
-        {rarityName(piece.rarity)} {G.slots[piece.slot].name} · Lv {piece.level} / {maxGearLevel(piece)}
+    <View style={[styles.card, piece && { borderColor: rarityColor(piece.rarity) }]}>
+      <Text style={styles.title}>
+        {G.slots[slot].name} slot · Lv {lv} / {maxGearLevel()}
       </Text>
-      <Rolls piece={piece} />
-      <Pressable onPress={onUpgrade} disabled={!can} style={({ pressed }) => [styles.button, !can && styles.buttonOff, pressed && styles.pressed]} accessibilityRole="button">
+      {piece ? (
+        <>
+          <Text style={[styles.small, { color: rarityColor(piece.rarity), fontWeight: "800" }]}>{rarityName(piece.rarity)} {G.slots[slot].name}</Text>
+          <Rolls piece={piece} />
+        </>
+      ) : (
+        <Text style={styles.small}>Nothing in this slot in loadout {f.active + 1}.</Text>
+      )}
+      <Pressable onPress={() => idle.upgradeGear(slot)} disabled={!can} style={({ pressed }) => [styles.button, !can && styles.buttonOff, pressed && styles.pressed]} accessibilityRole="button">
         <Text style={[styles.buttonText, !can && styles.buttonTextOff]}>
-          {Number.isFinite(cost) ? `Level up · ${cost} Shards (+${Math.round(G.levelGrowth * 100)}% of base)` : "Max level"}
+          {Number.isFinite(cost) ? `Level up slot · ${cost} Shards (+${Math.round(G.levelGrowth * 100)}% of base)` : "Max level"}
         </Text>
       </Pressable>
+      <Text style={styles.small}>The level stays with the slot: any piece you put here gets it, in every loadout.</Text>
+      {others.length ? <Text style={styles.subTitle}>In your bag</Text> : null}
+      {others.map((p) => {
+        const used = loadoutsUsing(f, p.id);
+        return (
+          <View key={p.id} style={styles.bagRow}>
+            <View style={styles.flex}>
+              <Text style={[styles.bagName, { color: rarityColor(p.rarity) }]}>
+                {rarityName(p.rarity)} {G.slots[slot].name}
+                {used.length ? <Text style={styles.faint}> · loadout {used.map((i) => i + 1).join(", ")}</Text> : null}
+              </Text>
+              <Rolls piece={{ ...p, level: lv }} compare={piece ?? null} />
+            </View>
+            <View style={{ gap: 6 }}>
+              <Pressable onPress={() => idle.equipBagPiece(p.id)} style={styles.mini} accessibilityRole="button">
+                <Text style={styles.miniText}>Equip</Text>
+              </Pressable>
+              {used.length === 0 ? (
+                <Pressable onPress={() => idle.salvageBagPiece(p.id)} style={styles.mini} accessibilityRole="button" accessibilityLabel={`Salvage for ${salvageValue(p)} Shards`}>
+                  <Text style={styles.miniText}>+{salvageValue(p)}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function BagCard({ idle }: { idle: IdleLoop }) {
+  const f = idle.state.forge;
+  const unused = f.bag.filter((p) => !pieceInUse(f, p.id));
+  const shards = unused.reduce((a, p) => a + salvageValue(p), 0);
+  return (
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <Text style={[styles.title, styles.flex]}>
+          Bag · {f.bag.length} pieces ({unused.length} unused)
+        </Text>
+        {unused.length ? (
+          <Pressable onPress={idle.salvageUnusedGear} style={styles.mini} accessibilityRole="button">
+            <Text style={styles.miniText}>Salvage unused · +{shards}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={styles.small}>Kept pieces wait here (up to {G.bagMax} unused). Tap a slot above to swap one in.</Text>
     </View>
   );
 }
@@ -307,5 +432,18 @@ const styles = StyleSheet.create({
   mainStat: { fontWeight: "900" },
   statValue: { color: c.text, fontSize: 13, fontWeight: "800" },
   up: { color: c.green, fontWeight: "800" },
-  down: { color: c.danger, fontWeight: "800" }
+  down: { color: c.danger, fontWeight: "800" },
+  loadRow: { flexDirection: "row", gap: 8 },
+  loadChip: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: c.border },
+  loadOn: { backgroundColor: c.gold, borderColor: c.gold },
+  loadText: { color: c.text, fontSize: 13, fontWeight: "900" },
+  loadSub: { color: c.muted, fontSize: 10 },
+  loadTextOn: { color: c.goldDark },
+  mini: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: c.borderStrong, alignItems: "center" },
+  miniOn: { backgroundColor: c.gold, borderColor: c.gold },
+  miniText: { color: c.text, fontSize: 12, fontWeight: "800" },
+  miniTextOn: { color: c.goldDark },
+  subTitle: { color: c.text, fontSize: 13, fontWeight: "900", marginTop: 4 },
+  bagRow: { flexDirection: "row", gap: 10, alignItems: "center", paddingTop: 8, borderTopWidth: 1, borderTopColor: c.border },
+  bagName: { fontSize: 12, fontWeight: "900" }
 });

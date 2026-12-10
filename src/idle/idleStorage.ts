@@ -6,7 +6,7 @@ import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
-import { cleanForge, cleanGear } from "./idleGear";
+import { cleanForge, cleanGear, loadoutGear } from "./idleGear";
 import { createIdleState, createStats, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
@@ -118,8 +118,8 @@ export function parseSave(raw: unknown): IdleState | null {
     // Bounties: keep well-formed slots (refreshBounties fills the rest on load).
     loaded.bounties = cleanBounties(parsed.bounties);
     loaded.hoard = cleanHoard(parsed.hoard);
-    loaded.gear = cleanGear(parsed.gear);
-    loaded.forge = cleanForge(parsed.forge, loaded.gear);
+    loaded.forge = cleanForge(parsed.forge, cleanGear(parsed.gear));
+    loaded.gear = loadoutGear(loaded, loaded.forge.active);
     // Spirit essence: a finite, non-negative number.
     const ess = Number(parsed.spiritEssence);
     loaded.spiritEssence = Number.isFinite(ess) && ess > 0 ? ess : 0;

@@ -7,6 +7,7 @@
 
 import { IDLE_CONFIG, type IdleElement } from "./idleConfig";
 import { signatureMods } from "./idleElements";
+import { loadoutGear } from "./idleGear";
 import { currentFormName } from "./idleForms";
 import {
   assistDamage,
@@ -55,7 +56,8 @@ export type DragonSnapshot = {
 /** The dragon's fight numbers, without abilities or anything about the current stage. */
 export function snapshotOf(state: IdleState, name?: string): DragonSnapshot | null {
   if (!state.element) return null;
-  const s: IdleState = { ...state, abilities: {} as IdleState["abilities"] };
+  // The Arena dragon wears its own loadout (Gear > Loadouts).
+  const s: IdleState = { ...state, abilities: {} as IdleState["abilities"], gear: state.forge ? loadoutGear(state, state.forge.arenaLoadout ?? 0) : state.gear };
   const crit = critMultiplier(s);
   const sig = signatureMods(s.element, signaturePower(s), false);
   const combo = combatStat(s, "doubleStrike");
