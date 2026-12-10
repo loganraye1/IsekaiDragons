@@ -44,9 +44,9 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#ffd45d",
     fantasy: "Aggressive burn pressure and molten bruiser bodies.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_young_path_contact_sheet.png"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_dragon_path_contact_sheet.png"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_ancient_path_contact_sheet.png"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_young_path_contact_sheet.jpg"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_dragon_path_contact_sheet.jpg"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_ancient_path_contact_sheet.jpg"),
     },
     branches: [
       {
@@ -136,9 +136,9 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#b8f3ff",
     fantasy: "Control, evasive flow, frost locks, and misty sustain.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_young_path_contact_sheet.png"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_dragon_path_contact_sheet.png"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_ancient_path_contact_sheet.png"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_young_path_contact_sheet.jpg"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_dragon_path_contact_sheet.jpg"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_ancient_path_contact_sheet.jpg"),
     },
     branches: [
       {
@@ -228,9 +228,9 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#d9f99d",
     fantasy: "Durable stone, thorn counterplay, and crystal scaling.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_young_path_contact_sheet.png"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_dragon_path_contact_sheet.png"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_ancient_path_contact_sheet.png"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_young_path_contact_sheet.jpg"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_dragon_path_contact_sheet.jpg"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_ancient_path_contact_sheet.jpg"),
     },
     branches: [
       {
@@ -320,9 +320,9 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#fff8c9",
     fantasy: "Radiant tempo, stormlight crits, and sacred protection.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_young_path_contact_sheet.png"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_dragon_path_contact_sheet.png"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_ancient_path_contact_sheet.png"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_young_path_contact_sheet.jpg"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_dragon_path_contact_sheet.jpg"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_ancient_path_contact_sheet.jpg"),
     },
     branches: [
       {
@@ -412,9 +412,9 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#ffc4f6",
     fantasy: "Shadow dodge, blood drain, curse marks, and lethal capstones.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_young_path_contact_sheet.png"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_dragon_path_contact_sheet.png"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_ancient_path_contact_sheet.png"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_young_path_contact_sheet.jpg"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_dragon_path_contact_sheet.jpg"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_ancient_path_contact_sheet.jpg"),
     },
     branches: [
       {

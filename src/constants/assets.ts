@@ -67,17 +67,17 @@ export const sceneImages: Record<AdventureNode["scene"], ImageSourcePropType> = 
   shrine: require("../../assets/optimized/battle/ancient-shrine-fast.jpg"),
   camp: require("../../assets/optimized/battle/dragon-camp-fast.jpg"),
   boss: require("../../assets/optimized/battle/rift-boss-fast.jpg"),
-  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.png"),
-  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.png"),
-  chapter2Light: require("../../assets/adventure/chapter-2-light.png"),
-  chapter3Water: require("../../assets/adventure/chapter-3-water.png"),
-  chapter4Water: require("../../assets/adventure/chapter-4-water.png"),
-  chapter5Earth: require("../../assets/adventure/chapter-5-earth.png"),
-  chapter6Earth: require("../../assets/adventure/chapter-6-earth.png"),
-  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.png"),
-  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.png"),
-  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.png"),
-  chapter10Dark: require("../../assets/adventure/chapter-10-dark.png"),
+  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.jpg"),
+  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.jpg"),
+  chapter2Light: require("../../assets/adventure/chapter-2-light.jpg"),
+  chapter3Water: require("../../assets/adventure/chapter-3-water.jpg"),
+  chapter4Water: require("../../assets/adventure/chapter-4-water.jpg"),
+  chapter5Earth: require("../../assets/adventure/chapter-5-earth.jpg"),
+  chapter6Earth: require("../../assets/adventure/chapter-6-earth.jpg"),
+  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.jpg"),
+  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.jpg"),
+  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.jpg"),
+  chapter10Dark: require("../../assets/adventure/chapter-10-dark.jpg"),
 };
 
 export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { label: string; source: ImageSourcePropType }> = {
@@ -88,11 +88,11 @@ export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { labe
 };
 
 export const elementDenBackgrounds: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/den/fire-hatchling-den-v1.png"),
-  water: require("../../assets/den/water-hatchling-den-v1.png"),
-  earth: require("../../assets/den/earth-hatchling-den-v1.png"),
-  light: require("../../assets/den/light-hatchling-den-v1.png"),
-  dark: require("../../assets/den/dark-hatchling-den-v1.png"),
+  fire: require("../../assets/den/fire-hatchling-den-v1.jpg"),
+  water: require("../../assets/den/water-hatchling-den-v1.jpg"),
+  earth: require("../../assets/den/earth-hatchling-den-v1.jpg"),
+  light: require("../../assets/den/light-hatchling-den-v1.jpg"),
+  dark: require("../../assets/den/dark-hatchling-den-v1.jpg"),
 };
 
 export const hatchlingImages: Record<DragonElement, ImageSourcePropType> = {
@@ -136,11 +136,11 @@ export function getDragonStageImage(stage: DragonStage, element: DragonElement) 
 }
 
 export const drakeConceptImages: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/dragons/concepts/fire_drake_concept.png"),
-  water: require("../../assets/dragons/concepts/water_drake_concept.png"),
-  earth: require("../../assets/dragons/concepts/earth_drake_concept.png"),
-  light: require("../../assets/dragons/concepts/fire_drake_concept.png"),
-  dark: require("../../assets/dragons/concepts/fire_drake_concept.png")
+  fire: require("../../assets/dragons/concepts/fire_drake_concept.jpg"),
+  water: require("../../assets/dragons/concepts/water_drake_concept.jpg"),
+  earth: require("../../assets/dragons/concepts/earth_drake_concept.jpg"),
+  light: require("../../assets/dragons/concepts/fire_drake_concept.jpg"),
+  dark: require("../../assets/dragons/concepts/fire_drake_concept.jpg")
 };
 
 export const auraEffects: Record<DragonElement, any> = {
