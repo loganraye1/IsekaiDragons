@@ -49,6 +49,7 @@ export type DragonSnapshot = {
   lifesteal: number;
   freeze: number; // Water: share of the foe's damage held back
   power: number; // one number to compare dragons by
+  title: string; // the title the player shows (season and tournament titles), "" for none
 };
 
 /** The dragon's fight numbers, without abilities or anything about the current stage. */
@@ -83,7 +84,8 @@ export function snapshotOf(state: IdleState, name?: string): DragonSnapshot | nu
     dodge: combatStat(s, "dodge"),
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(s, "lifesteal") + sig.lifesteal),
     freeze: s.element === "water" ? 1 - sig.bite : 0,
-    power: 0
+    power: 0,
+    title: state.arena?.title ?? ""
   };
   snap.power = snapshotPower(snap);
   return snap;
@@ -142,7 +144,8 @@ export function readSnapshot(x: unknown): DragonSnapshot | null {
     dodge: num("dodge", 0, caps.dodge ?? 1),
     lifesteal: num("lifesteal", 0, caps.lifesteal ?? 1),
     freeze: num("freeze", 0, IDLE_CONFIG.signature.freezeCap),
-    power: 0
+    power: 0,
+    title: String(o.title ?? "").replace(/[^\p{L}\p{N} '\-_.·]/gu, "").slice(0, 40)
   };
   const sp = o.spirits as Record<string, unknown> | undefined;
   if (sp && typeof sp === "object") {
@@ -309,10 +312,15 @@ export type ArenaState = {
   losses: number;
   fights: number;
   refillAt: number; // when the last fight refill was counted (ms)
+  season?: string; // the ladder week the server last reported, e.g. 2026-W50
+  ladderClaimed?: string; // the last ladder week whose reward was claimed
+  tournamentClaimed?: string; // the last tournament whose reward was claimed
+  titles: string[]; // titles earned (newest last)
+  title: string; // the one shown ("" for none)
 };
 
 export function createArena(now: number): ArenaState {
-  return { name: "", trophies: A().startTrophies, best: A().startTrophies, glory: 0, wins: 0, losses: 0, fights: A().fights.max, refillAt: now };
+  return { name: "", trophies: A().startTrophies, best: A().startTrophies, glory: 0, wins: 0, losses: 0, fights: A().fights.max, refillAt: now, titles: [], title: "" };
 }
 
 export function arenaUnlocked(state: IdleState) {
@@ -419,8 +427,102 @@ export function cleanArena(x: unknown, now: number): ArenaState | undefined {
     wins: int("wins", 0, 0),
     losses: int("losses", 0, 0),
     fights: Math.min(int("fights", 0, A().fights.max), 99),
-    refillAt: Number.isFinite(refill) && refill <= now ? refill : now
+    refillAt: Number.isFinite(refill) && refill <= now ? refill : now,
+    ...(typeof o.season === "string" ? { season: o.season.slice(0, 20) } : {}),
+    ...(typeof o.ladderClaimed === "string" ? { ladderClaimed: o.ladderClaimed.slice(0, 20) } : {}),
+    ...(typeof o.tournamentClaimed === "string" ? { tournamentClaimed: o.tournamentClaimed.slice(0, 20) } : {}),
+    titles: Array.isArray(o.titles) ? (o.titles as unknown[]).filter((t): t is string => typeof t === "string").map((t) => t.slice(0, 40)).slice(-30) : [],
+    title: typeof o.title === "string" ? o.title.slice(0, 40) : ""
   };
+}
+
+// ---------- The weekly ladder and the tournament ----------
+
+/** The server's record after a sync or a fight: trophies are the server's. */
+export function applyServerRecord(state: IdleState, rec: { trophies: number; wins?: number; losses?: number; season?: string }, now: number): IdleState {
+  const a = arenaNow(state, now);
+  const trophies = Math.max(0, Math.floor(rec.trophies));
+  return {
+    ...state,
+    arena: {
+      ...a,
+      trophies,
+      best: Math.max(a.best, trophies),
+      ...(rec.wins !== undefined ? { wins: rec.wins } : {}),
+      ...(rec.losses !== undefined ? { losses: rec.losses } : {}),
+      ...(rec.season ? { season: rec.season } : {})
+    }
+  };
+}
+
+function earnTitle(a: ArenaState, title: string): ArenaState {
+  const titles = [...a.titles.filter((t) => t !== title), title].slice(-30);
+  return { ...a, titles, title };
+}
+
+/** What finishing a ladder week with these trophies pays. */
+export function ladderReward(trophies: number) {
+  const r = rankOf(trophies);
+  return { rank: r.name, color: r.color, essence: r.essence, ore: r.ore };
+}
+
+/** "2026-W50" -> "Week 50". */
+export function weekLabel(season: string) {
+  const m = /W(\d+)$/.exec(season);
+  return m ? `Week ${Number(m[1])}` : season;
+}
+
+/** Claim last week's ladder reward (once per week; the same state back if already claimed). */
+export function claimLadder(state: IdleState, season: string, trophies: number, now: number): IdleState {
+  const a = arenaNow(state, now);
+  if (!season || a.ladderClaimed === season) return state;
+  const r = ladderReward(trophies);
+  const forge = state.forge ? { ...state.forge, ore: state.forge.ore + r.ore } : state.forge;
+  return { ...state, spiritEssence: (state.spiritEssence ?? 0) + r.essence, forge, arena: earnTitle({ ...a, ladderClaimed: season }, `${r.rank} · ${weekLabel(season)}`) };
+}
+
+/** The tournament cycle at a time (display only; the server keeps the real schedule). */
+export function tournamentCycle(now: number) {
+  const t = A().tournament;
+  const day = 86400_000;
+  const k = Math.floor((now - t.epoch) / (14 * day));
+  const startsAt = t.epoch + k * 14 * day;
+  const bracketAt = startsAt + t.signupDays * day;
+  const d = new Date(startsAt);
+  const id = `T${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  return { id, startsAt, bracketAt, endsAt: startsAt + 14 * day, roundOpens: (round: number) => bracketAt + (round - 1) * t.roundGapDays * day, signupOpen: now < bracketAt };
+}
+
+/** What a tournament run pays: taking part, each round won, and winning the bracket. */
+export function tournamentReward(roundsWon: number, champion: boolean) {
+  const t = A().tournament;
+  return {
+    essence: t.reward.essence + roundsWon * t.perWin.essence + (champion ? t.championBonus.essence : 0),
+    ore: t.reward.ore + roundsWon * t.perWin.ore + (champion ? t.championBonus.ore : 0)
+  };
+}
+
+/** Claim a finished tournament's reward (once). Title for the champion and the finalist. */
+export function claimTournament(state: IdleState, id: string, roundsWon: number, place: "champion" | "finalist" | null, now: number): IdleState {
+  const a = arenaNow(state, now);
+  if (a.tournamentClaimed === id) return state;
+  const r = tournamentReward(roundsWon, place === "champion");
+  const forge = state.forge ? { ...state.forge, ore: state.forge.ore + r.ore } : state.forge;
+  let arena: ArenaState = { ...a, tournamentClaimed: id };
+  if (place) arena = earnTitle(arena, `Tournament ${place === "champion" ? "Champion" : "Finalist"} · ${id.slice(1)}`);
+  return { ...state, spiritEssence: (state.spiritEssence ?? 0) + r.essence, forge, arena };
+}
+
+/** Show one of the titles you've earned ("" for none). */
+export function setTitle(state: IdleState, title: string, now: number): IdleState {
+  const a = arenaNow(state, now);
+  if (title && !a.titles.includes(title)) return state;
+  return { ...state, arena: { ...a, title } };
+}
+
+/** The seed a tournament match is fought with (the same on every phone). */
+export function matchSeed(matchId: number) {
+  return Math.imul(matchId, 2654435761) >>> 0;
 }
 
 // ---------- Practice rivals (no server needed; no trophies or glory) ----------

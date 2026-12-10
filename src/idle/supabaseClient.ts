@@ -153,7 +153,17 @@ export async function rest<T>(path: string, init: { method?: string; body?: unkn
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body)
   });
-  if (!res.ok) throw new Error(`Server error (${res.status})`);
+  if (!res.ok) {
+    // A database function's own message (raise exception) is meant for the player.
+    let msg = `Server error (${res.status})`;
+    try {
+      const j = (await res.json()) as { code?: string; message?: string };
+      if (j?.code === "P0001" && j.message) msg = j.message;
+    } catch {
+      // not JSON
+    }
+    throw new Error(msg);
+  }
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }

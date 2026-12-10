@@ -1,5 +1,7 @@
-// The Arena's server calls (Supabase tables arena_dragons and arena_battles;
-// see supabase/arena.sql). The connection itself is in supabaseClient.ts.
+// The Arena's server calls (Supabase; see supabase/arena.sql and
+// arena-seasons.sql). Trophies live on the server and only change through its
+// functions (arena_sync, arena_record_fight); the weekly ladder and the
+// biweekly tournament are kept there too. The connection is in supabaseClient.ts.
 
 import { IDLE_CONFIG } from "./idleConfig";
 import { readSnapshot, type DragonSnapshot } from "./idlePvp";
@@ -11,7 +13,7 @@ export function arenaOnline() {
 
 export type ArenaPlayer = { id: string; name: string; snapshot: DragonSnapshot; trophies: number; wins: number; losses: number; updatedAt: string };
 
-type PlayerRow = { id: string; name: string; snapshot: unknown; trophies: number; wins: number; losses: number; updated_at: string };
+type PlayerRow = { id: string; name: string; snapshot: unknown; trophies: number; wins: number; losses: number; updated_at: string; season?: string };
 
 function player(r: PlayerRow): ArenaPlayer | null {
   const snapshot = readSnapshot(r.snapshot);
@@ -23,17 +25,19 @@ export async function myId() {
   return (await signedIn()).userId;
 }
 
-/** Upload (or update) this player's defending dragon and record. */
-export async function uploadDragon(snapshot: DragonSnapshot, trophies: number, wins: number, losses: number) {
-  const id = await myId();
-  await rest("arena_dragons?on_conflict=id", {
+export type ServerRecord = { trophies: number; wins: number; losses: number; season: string; lastSeason: string | null; lastSeasonTrophies: number | null };
+
+/** Put up (or refresh) this player's defending dragon; the server's record back (this week's). */
+export async function uploadDragon(snapshot: DragonSnapshot): Promise<ServerRecord> {
+  await myId();
+  const r = await rest<{ trophies: number; wins: number; losses: number; season: string; last_season: string | null; last_season_trophies: number | null }>("rpc/arena_sync", {
     method: "POST",
-    prefer: "resolution=merge-duplicates,return=minimal",
-    body: { id, name: snapshot.name, snapshot, power: snapshot.power, trophies, wins, losses, updated_at: new Date().toISOString() }
+    body: { p_name: snapshot.name, p_snapshot: snapshot, p_power: snapshot.power }
   });
+  return { trophies: r.trophies, wins: r.wins, losses: r.losses, season: r.season, lastSeason: r.last_season, lastSeasonTrophies: r.last_season_trophies };
 }
 
-const COLS = "id,name,snapshot,trophies,wins,losses,updated_at";
+const COLS = "id,name,snapshot,trophies,wins,losses,updated_at,season";
 
 /** Up to `count` opponents near these trophies (widening if few are close), never yourself. */
 export async function findOpponents(trophies: number, count = 3): Promise<ArenaPlayer[]> {
@@ -57,9 +61,9 @@ export async function findOpponents(trophies: number, count = 3): Promise<ArenaP
   return closest.slice(0, count).sort((a, b) => b.trophies - a.trophies);
 }
 
-/** The top of the leaderboard. */
-export async function leaderboard(limit = 20): Promise<ArenaPlayer[]> {
-  const rows = await rest<PlayerRow[]>(`arena_dragons?select=${COLS}&order=trophies.desc&limit=${limit}`);
+/** The top of this week's ladder (players who have fought or synced this week). */
+export async function leaderboard(season: string, limit = 20): Promise<ArenaPlayer[]> {
+  const rows = await rest<PlayerRow[]>(`arena_dragons?select=${COLS}&season=eq.${encodeURIComponent(season)}&order=trophies.desc&limit=${limit}`);
   return rows.map(player).filter((p): p is ArenaPlayer => !!p);
 }
 
@@ -71,27 +75,95 @@ export type ArenaBattleRecord = {
   attacker: DragonSnapshot;
   defender: DragonSnapshot;
   at: string;
+  defenderDelta: number; // what the fight did to your trophies
 };
 
-/** Log a fight so the defender can see (and replay) it. */
-export async function logBattle(defenderId: string, attacker: DragonSnapshot, defender: DragonSnapshot, seed: number, attackerWon: boolean) {
-  await rest("arena_battles", {
+/** Record a fight on the server: it moves both dragons' trophies and logs it for the defender. */
+export async function recordServerFight(defenderId: string, attacker: DragonSnapshot, defender: DragonSnapshot, seed: number, attackerWon: boolean) {
+  return rest<{ trophies: number; delta: number; defender_delta: number }>("rpc/arena_record_fight", {
     method: "POST",
-    prefer: "return=minimal",
-    body: { defender: defenderId, attacker_name: attacker.name, attacker_won: attackerWon, seed, attacker_snapshot: attacker, defender_snapshot: defender }
+    body: { p_defender: defenderId, p_won: attackerWon, p_seed: seed, p_attacker_snapshot: attacker, p_defender_snapshot: defender }
   });
 }
 
 /** Recent fights where someone attacked this player's dragon. */
 export async function defenseLog(limit = 10): Promise<ArenaBattleRecord[]> {
   const id = await myId();
-  type Row = { id: number; attacker_name: string; attacker_won: boolean; seed: number; attacker_snapshot: unknown; defender_snapshot: unknown; created_at: string };
-  const rows = await rest<Row[]>(`arena_battles?select=id,attacker_name,attacker_won,seed,attacker_snapshot,defender_snapshot,created_at&defender=eq.${id}&order=created_at.desc&limit=${limit}`);
+  type Row = { id: number; attacker_name: string; attacker_won: boolean; seed: number; attacker_snapshot: unknown; defender_snapshot: unknown; created_at: string; defender_delta?: number };
+  const rows = await rest<Row[]>(`arena_battles?select=id,attacker_name,attacker_won,seed,attacker_snapshot,defender_snapshot,created_at,defender_delta&defender=eq.${id}&order=created_at.desc&limit=${limit}`);
   const out: ArenaBattleRecord[] = [];
   for (const r of rows) {
     const attacker = readSnapshot(r.attacker_snapshot), defender = readSnapshot(r.defender_snapshot);
     if (!attacker || !defender) continue;
-    out.push({ id: r.id, attackerName: attacker.name, attackerWon: !!r.attacker_won, seed: Number(r.seed) || 0, attacker, defender, at: r.created_at });
+    out.push({ id: r.id, attackerName: attacker.name, attackerWon: !!r.attacker_won, seed: Number(r.seed) || 0, attacker, defender, at: r.created_at, defenderDelta: Number(r.defender_delta) || 0 });
   }
   return out;
+}
+
+// ---------- The biweekly tournament ----------
+
+export type TournamentEntry = { userId: string; name: string; snapshot: DragonSnapshot; power: number };
+export type TournamentMatch = { id: number; bracket: number; round: number; slot: number; a: string | null; b: string | null; winner: string | null };
+export type TournamentView = {
+  id: string;
+  startsAt: number;
+  bracketAt: number;
+  serverNow: number;
+  entries: TournamentEntry[]; // everyone signed up
+  joined: boolean;
+  seeded: boolean;
+  myBracket: number | null; // null: not in a bracket (not signed up, or the odd one out)
+  matches: TournamentMatch[]; // my bracket's matches
+};
+
+type Cur = { id: string; starts_at: string; bracket_at: string; now: string };
+
+/** The current tournament as this player sees it (makes the brackets if sign-ups just closed). */
+export async function tournamentView(): Promise<TournamentView> {
+  const me = await myId();
+  let cur = await rest<Cur>("rpc/tournament_current", { method: "POST", body: {} });
+  const bracketAt = Date.parse(cur.bracket_at);
+  if (Date.parse(cur.now) >= bracketAt) cur = await rest<Cur>("rpc/tournament_seed", { method: "POST", body: {} });
+  const id = encodeURIComponent(cur.id);
+  type E = { user_id: string; name: string; snapshot: unknown; power: number };
+  const rows = await rest<E[]>(`tournament_entries?select=user_id,name,snapshot,power&tournament=eq.${id}&order=power.desc&limit=512`);
+  const entries: TournamentEntry[] = [];
+  for (const r of rows) {
+    const snapshot = readSnapshot(r.snapshot);
+    if (snapshot) entries.push({ userId: r.user_id, name: snapshot.name, snapshot, power: Number(r.power) || 0 });
+  }
+  const t = await rest<{ seeded_at: string | null }[]>(`tournaments?select=seeded_at&id=eq.${id}`);
+  const seeded = !!t[0]?.seeded_at;
+  let myBracket: number | null = null;
+  let matches: TournamentMatch[] = [];
+  if (seeded) {
+    type M = { id: number; bracket: number; round: number; slot: number; a: string | null; b: string | null; winner: string | null };
+    const mine = await rest<M[]>(`tournament_matches?select=bracket&tournament=eq.${id}&round=eq.1&or=(a.eq.${me},b.eq.${me})&limit=1`);
+    if (mine.length) {
+      myBracket = mine[0].bracket;
+      matches = await rest<M[]>(`tournament_matches?select=id,bracket,round,slot,a,b,winner&tournament=eq.${id}&bracket=eq.${myBracket}&order=round.asc,slot.asc`);
+    }
+  }
+  return {
+    id: cur.id,
+    startsAt: Date.parse(cur.starts_at),
+    bracketAt,
+    serverNow: Date.parse(cur.now),
+    entries,
+    joined: entries.some((e) => e.userId === me),
+    seeded,
+    myBracket,
+    matches
+  };
+}
+
+/** Sign up (or update the dragon you've locked in) while sign-ups are open. */
+export async function tournamentJoin(snapshot: DragonSnapshot) {
+  await myId();
+  await rest("rpc/tournament_join", { method: "POST", body: { p_name: snapshot.name, p_snapshot: snapshot, p_power: snapshot.power } });
+}
+
+/** Report a match's winner (the fight is seeded, so every phone gets the same one). */
+export async function tournamentReport(matchId: number, winner: string) {
+  await rest("rpc/tournament_report", { method: "POST", prefer: "return=minimal", body: { p_match: matchId, p_winner: winner } });
 }

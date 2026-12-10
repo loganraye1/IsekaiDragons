@@ -313,14 +313,26 @@ export const IDLE_CONFIG = {
     minLoss: 2,
     fights: { max: 5, refillHours: 2 },
     glory: { win: 10, loss: 2, rankBonus: 2 }, // + rankBonus per rank above Bronze, on a win
+    // Weekly ladder tiers (a season is one ISO week, Monday to Monday UTC; trophies
+    // soft-reset on the server: above the start they're halved). Reward: what
+    // finishing the week in that tier pays, plus the tier's title.
     ranks: [
-      { name: "Bronze", trophies: 0, color: "#d08a52" },
-      { name: "Silver", trophies: 300, color: "#c9d2e0" },
-      { name: "Gold", trophies: 600, color: "#ffd25e" },
-      { name: "Platinum", trophies: 1000, color: "#7fe0d8" },
-      { name: "Diamond", trophies: 1500, color: "#8fb8ff" },
-      { name: "Dragonlord", trophies: 2200, color: "#ff7ad9" }
+      { name: "Bronze", trophies: 0, color: "#d08a52", essence: 2, ore: 10 },
+      { name: "Silver", trophies: 200, color: "#c9d2e0", essence: 4, ore: 20 },
+      { name: "Gold", trophies: 350, color: "#ffd25e", essence: 7, ore: 35 },
+      { name: "Platinum", trophies: 550, color: "#7fe0d8", essence: 10, ore: 50 },
+      { name: "Diamond", trophies: 800, color: "#8fb8ff", essence: 14, ore: 70 },
+      { name: "Dragonlord", trophies: 1100, color: "#ff7ad9", essence: 20, ore: 100 }
     ],
+    // The biweekly tournament (schedule kept by the server; this is for display).
+    tournament: {
+      epoch: Date.UTC(2026, 11, 7), // Monday 2026-12-07: cycles of 14 days from here
+      signupDays: 7, // sign up during the first week
+      roundGapDays: 2, // round 1 opens on day 7, round 2 on day 9, round 3 on day 11
+      reward: { essence: 4, ore: 20 }, // for taking part
+      perWin: { essence: 5, ore: 25 }, // for each round won
+      championBonus: { essence: 10, ore: 50 }
+    },
     shop: {
       essence: { name: "Spirit essence", amount: 1, cost: 15 },
       ore: { name: "Ore", amount: 5, cost: 10 },
