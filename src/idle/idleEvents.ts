@@ -216,7 +216,7 @@ export function shopItems(theme: EventTheme) {
   return [
     { id: "title" as const, name: `Title "${theme.title}"`, cost: s.title, limit: 1, exclusive: true },
     { id: "aura" as const, name: theme.aura, cost: s.aura, limit: 1, exclusive: true },
-    { id: "piece" as const, name: `${theme.piece.name} (Legendary)`, cost: s.piece, limit: 1, exclusive: true },
+    { id: "piece" as const, name: `${theme.piece.name} (${IDLE_CONFIG.gear.rarities[4].name})`, cost: s.piece, limit: 1, exclusive: true },
     { id: "ore" as const, name: `${s.ore.amount} Ore`, cost: s.ore.cost, limit: s.ore.limit, exclusive: false },
     { id: "shards" as const, name: `${s.shards.amount} Shards`, cost: s.shards.cost, limit: s.shards.limit, exclusive: false },
     { id: "essence" as const, name: `${s.essence.amount} spirit essence`, cost: s.essence.cost, limit: s.essence.limit, exclusive: false },
@@ -224,7 +224,7 @@ export function shopItems(theme: EventTheme) {
   ];
 }
 
-/** The event's Legendary piece: top rolls in the theme's stats. */
+/** The event's Mythic piece: top rolls in the theme's stats. */
 export function eventPiece(theme: EventTheme, id: number): GearPiece {
   const G = IDLE_CONFIG.gear;
   const mult = G.rarities[4].statMultiplier * (1 + G.strikes.strikeBonus);

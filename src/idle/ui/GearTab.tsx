@@ -13,13 +13,17 @@ import { SIGNATURE } from "../idleElements";
 import {
   canForge,
   forgeCost,
+  forgeLevelBonus,
+  forgeRarity,
+  loadoutGearScore,
+  pieceGearScore,
+  totalGearScore,
   forgeLevel,
   forgeXpFor,
   gearStat,
   loadoutsUsing,
   maxGearLevel,
   pieceInUse,
-  rarityOdds,
   nextForgeRarity,
   rollAt,
   salvageValue,
@@ -101,7 +105,9 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
   const atMax = level >= G.forge.maxLevel;
   const from = forgeXpFor(level);
   const to = forgeXpFor(level + 1);
-  const odds = rarityOdds(level);
+  const rarity = forgeRarity(state);
+  const next = nextForgeRarity(state);
+  const score = totalGearScore(state);
   const totals = (Object.keys(G.extras) as GearStat[]).map((s) => ({ stat: s, value: gearStat(state, s) })).filter((t) => t.value > 0);
   return (
     <ElementContext.Provider value={state.element}>
@@ -118,19 +124,22 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
             <Text style={styles.small}>{atMax ? "Max level" : `${f.xp - from} / ${to - from} Ore to Lv ${level + 1}`}</Text>
           </View>
         </View>
-        <View style={styles.oddsRow}>
-          {odds.map((o, r) =>
-            o > 0 ? (
-              <Text key={r} style={[styles.odds, { color: rarityColor(r) }]}>
-                {rarityName(r)} {o * 100 < 1 ? (o * 100).toFixed(1) : Math.round(o * 100)}%
-              </Text>
-            ) : null
-          )}
-          {nextForgeRarity(level) ? (
-            <Text style={[styles.odds, styles.faint]}>
-              {rarityName(nextForgeRarity(level)!.rarity)} from Lv {nextForgeRarity(level)!.level}
-            </Text>
-          ) : null}
+        <View style={styles.ladder}>
+          {G.rarities.map((r, i) => (
+            <View key={r.name} style={[styles.rung, i <= rarity && { borderColor: r.color }, i === rarity && { backgroundColor: `${r.color}26` }]}>
+              <Text style={[styles.rungText, { color: i <= rarity ? r.color : c.faint }]}>{i <= rarity ? r.name : "?"}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={styles.small}>
+          Forging <Text style={{ color: rarityColor(rarity), fontWeight: "900" }}>{rarityName(rarity)}</Text> pieces
+          {level > 1 ? ` · Forge Lv ${level}: +${(forgeLevelBonus(level) * 100).toFixed(1).replace(/.0$/, "")}% to every roll` : ""}.
+          {next ? ` ${rarityName(next.rarity)} unlocks with Chapter ${next.number}, ${next.chapter.title} (${next.chapter.goal.toLowerCase()}).` : " The Forge has reached its peak."}
+        </Text>
+        <View style={styles.scoreRow}>
+          <Text style={styles.scoreLabel}>GEAR SCORE</Text>
+          <Text style={styles.score}>{formatNumber(score)}</Text>
+          <Text style={styles.small}>loadout {f.active + 1}</Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.wallet}>
@@ -145,7 +154,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
             <Text style={[styles.buttonText, !canForge(state) && styles.buttonTextOff]}>{bulk > 1 ? `Forge all · ${bulk}` : "Forge all"}</Text>
           </Pressable>
         </View>
-        <Text style={styles.small}>Forge one at the anvil above: strike in the glow and Perfect strikes raise its stats up to +{Math.round(G.strikes.strikeBonus * 100)}%. Forge all makes every piece you can afford with plain strikes, keeps what beats your gear and salvages the rest.</Text>
+        <Text style={styles.small}>Forge one above: your dragon breathes on the ore, and letting go at the perfect heat raises its stats up to +{Math.round(G.strikes.strikeBonus * 100)}%. Forge all makes every piece you can afford at a plain heat, keeps what beats your gear and salvages the rest.</Text>
         {summary ? <Text style={styles.summary}>{summary}</Text> : null}
         <Text style={styles.small}>Ore comes from stage bosses ({G.ore.boss}), elite waves ({G.ore.elite}), bounties ({G.ore.bounty}) and the daily gift, also while you're away.</Text>
       </View>
@@ -174,6 +183,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
           {f.loadouts.map((_, i) => (
             <Pressable key={i} onPress={() => idle.useLoadout(i)} style={[styles.loadChip, f.active === i && styles.loadOn]} accessibilityRole="tab" accessibilityState={{ selected: f.active === i }} accessibilityLabel={`Use loadout ${i + 1}`}>
               <Text style={[styles.loadText, f.active === i && styles.loadTextOn]}>Loadout {i + 1}</Text>
+              <Text style={[styles.loadScore, f.active === i && styles.loadTextOn]}>GS {formatNumber(loadoutGearScore(state, i))}</Text>
               <Text style={[styles.loadSub, f.active === i && styles.loadTextOn]}>
                 {f.active === i ? "fighting" : "tap to use"}
                 {f.arenaLoadout === i ? " · Arena" : ""}
@@ -214,6 +224,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
               {p ? (
                 <>
                   <Text style={[styles.slotRarity, { color: rarityColor(p.rarity) }]}>{rarityName(p.rarity)} · Lv {lv}</Text>
+                  <Text style={styles.slotGs}>GS {formatNumber(pieceGearScore(p, lv))}</Text>
                   <Text style={styles.slotStat}>
                     {statLabel(p.main.stat, state.element)} {pctText(rollAt(p, p.main))}
                   </Text>
@@ -299,6 +310,7 @@ function OfferCard({ offer, current, level, oldStays, bagFull, onEquip, onKeep, 
           </Text>
         </View>
       </View>
+      <GsLine score={pieceGearScore(offer, level)} compare={current ? pieceGearScore(current, level) : 0} />
       <Rolls piece={atLevel} compare={current} />
       <Text style={styles.small}>
         {current ? (oldStays ? "Equip: the old piece stays in the bag (another loadout uses it)." : `Equip: the old piece is salvaged (+${salvageValue(current)} Shards).`) : "Equip: also fills this slot in loadouts where it's empty."}
@@ -326,7 +338,7 @@ function SlotDetail({ idle, slot }: { idle: IdleLoop; slot: GearSlot }) {
   const cost = upgradeCost(state, slot);
   const can = Number.isFinite(cost) && f.shards >= cost;
   const piece = state.gear[slot];
-  const others = f.bag.filter((p) => p.slot === slot && p.id !== piece?.id).sort((a, b) => b.rarity - a.rarity);
+  const others = f.bag.filter((p) => p.slot === slot && p.id !== piece?.id).sort((a, b) => pieceGearScore(b, lv) - pieceGearScore(a, lv));
   return (
     <View style={[styles.card, piece && { borderColor: rarityColor(piece.rarity) }]}>
       <Text style={styles.title}>
@@ -334,7 +346,7 @@ function SlotDetail({ idle, slot }: { idle: IdleLoop; slot: GearSlot }) {
       </Text>
       {piece ? (
         <>
-          <Text style={[styles.small, { color: rarityColor(piece.rarity), fontWeight: "800" }]}>{rarityName(piece.rarity)} {G.slots[slot].name}</Text>
+          <Text style={[styles.small, { color: rarityColor(piece.rarity), fontWeight: "800" }]}>{rarityName(piece.rarity)} {G.slots[slot].name} · GS {formatNumber(pieceGearScore(piece, lv))}</Text>
           <Rolls piece={piece} />
         </>
       ) : (
@@ -356,6 +368,7 @@ function SlotDetail({ idle, slot }: { idle: IdleLoop; slot: GearSlot }) {
                 {rarityName(p.rarity)} {G.slots[slot].name}
                 {used.length ? <Text style={styles.faint}> · loadout {used.map((i) => i + 1).join(", ")}</Text> : null}
               </Text>
+              <GsLine score={pieceGearScore(p, lv)} compare={piece ? pieceGearScore(piece, lv) : 0} />
               <Rolls piece={{ ...p, level: lv }} compare={piece ?? null} />
             </View>
             <View style={{ gap: 6 }}>
@@ -372,6 +385,17 @@ function SlotDetail({ idle, slot }: { idle: IdleLoop; slot: GearSlot }) {
         );
       })}
     </View>
+  );
+}
+
+/** A piece's Gear Score, with the change against the piece it would replace. */
+function GsLine({ score, compare }: { score: number; compare: number }) {
+  const d = score - compare;
+  return (
+    <Text style={styles.gsLine}>
+      GS {formatNumber(score)}
+      {d !== 0 ? <Text style={d > 0 ? styles.up : styles.down}> ({d > 0 ? "+" : "−"}{formatNumber(Math.abs(d))})</Text> : null}
+    </Text>
   );
 }
 
@@ -408,8 +432,15 @@ const styles = StyleSheet.create({
   faint: { color: c.faint, fontSize: 11 },
   track: { height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", overflow: "hidden", marginVertical: 3 },
   fill: { height: "100%", backgroundColor: c.gold },
-  oddsRow: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 2 },
-  odds: { fontSize: 11, fontWeight: "800" },
+  ladder: { flexDirection: "row", gap: 4 },
+  rung: { flex: 1, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingVertical: 4, alignItems: "center" },
+  rungText: { fontSize: 9.5, fontWeight: "900" },
+  scoreRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  scoreLabel: { color: c.muted, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
+  score: { color: c.gold, fontSize: 22, fontWeight: "900" },
+  gsLine: { color: c.text, fontSize: 13, fontWeight: "900" },
+  slotGs: { color: c.text, fontSize: 11, fontWeight: "900" },
+  loadScore: { color: c.muted, fontSize: 12, fontWeight: "900" },
   wallet: { flex: 1, color: c.muted, fontSize: 13 },
   ore: { color: c.gold, fontWeight: "900", fontSize: 16 },
   shards: { color: c.info, fontWeight: "900", fontSize: 16 },

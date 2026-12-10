@@ -1,6 +1,7 @@
 // Gear: six slots of equipment made at the Forge. Ore (from stage-end bosses,
 // elites, bounties and the daily gift) buys a random piece; the Forge levels
-// up with Ore spent, which raises the odds of better rarities. Unwanted pieces
+// up with Ore spent (each level raises every roll a little); its rarity climbs
+// with the story (Common .. Mythic, one per chapter milestone). Unwanted pieces
 // salvage into Shards, which level up the SLOTS: a slot's level powers
 // whatever piece is in it, so a new piece is as leveled as the one it
 // replaces. Kept pieces wait in the bag; three loadouts each pick a piece per
@@ -13,12 +14,13 @@
 
 import { IDLE_CONFIG, type GearSlot, type GearStat } from "./idleConfig";
 import type { IdleState } from "./idleState";
+import { CHAPTERS, chapterReached, type ChapterId } from "./idleChapters";
 
 export type GearRoll = { stat: GearStat; value: number };
 export type GearPiece = {
   id: number;
   slot: GearSlot;
-  rarity: number; // 0 Common .. 4 Legendary
+  rarity: number; // 0 Common, 1 Uncommon, 2 Rare, 3 Legendary, 4 Mythic
   level: number; // from 1
   main: GearRoll; // value at level 1
   extras: GearRoll[]; // values at level 1
@@ -111,27 +113,41 @@ export function forgeLevel(state: Pick<IdleState, "forge">) {
   return level;
 }
 
-/** Rarity weights (Common..Legendary) at a Forge level; they sum to 1. */
-/** The rarity every forged piece has: the best one the Forge level has unlocked. */
-export function forgeRarity(level: number) {
+type Reach = Parameters<typeof chapterReached>[0];
+
+/** The rarity every forged piece has: the best one the story has unlocked. */
+export function forgeRarity(state: Reach) {
   let best = 0;
-  G().rarities.forEach((r, i) => {
-    if (level >= r.fromLevel && r.weight > 0) best = i;
+  G().rarityChapters.forEach((ch, i) => {
+    if (chapterReached(state, ch as ChapterId)) best = i;
   });
   return best;
 }
 
 /** Odds per rarity: all on the best unlocked one (every piece is the top quality the Forge can make). */
-export function rarityOdds(level: number): number[] {
-  const best = forgeRarity(level);
+export function rarityOdds(state: Reach): number[] {
+  const best = forgeRarity(state);
   return G().rarities.map((_, i) => (i === best ? 1 : 0));
 }
 
-/** The next rarity the Forge unlocks, and at what level (null at the top). */
-export function nextForgeRarity(level: number): { rarity: number; level: number } | null {
-  const best = forgeRarity(level);
-  const next = G().rarities[best + 1];
-  return next ? { rarity: best + 1, level: next.fromLevel } : null;
+/** The next rarity the Forge unlocks, and the chapter that unlocks it (null at the top). */
+export function nextForgeRarity(state: Reach): { rarity: number; chapter: (typeof CHAPTERS)[number]; number: number } | null {
+  const next = forgeRarity(state) + 1;
+  const id = G().rarityChapters[next];
+  if (!id) return null;
+  const index = CHAPTERS.findIndex((c) => c.id === id);
+  return { rarity: next, chapter: CHAPTERS[index], number: index + 1 };
+}
+
+/** The rarity a chapter unlocks at the Forge, if any. */
+export function rarityUnlockedBy(id: ChapterId): number | null {
+  const i = (G().rarityChapters as readonly string[]).indexOf(id);
+  return i > 0 ? i : null;
+}
+
+/** Every forged roll's bonus from the Forge level. */
+export function forgeLevelBonus(level: number) {
+  return G().levelRollBonus * (Math.max(1, level) - 1);
 }
 
 // ---------- Rolling a piece ----------
@@ -146,21 +162,20 @@ function pick<T>(items: T[], weights: number[], rng: () => number): T {
   return items[items.length - 1];
 }
 
-function rollValue(range: readonly [number, number], rarity: number, rng: () => number, quality = 0) {
+function rollValue(range: readonly [number, number], rarity: number, rng: () => number, quality = 0, level = 1) {
   const [lo, hi] = range;
-  const v = (lo + (hi - lo) * rng()) * G().rarities[rarity].statMultiplier * (1 + G().strikes.strikeBonus * quality);
+  const v = (lo + (hi - lo) * rng()) * G().rarities[rarity].statMultiplier * (1 + G().strikes.strikeBonus * quality) * (1 + forgeLevelBonus(level));
   return Math.round(v * 10000) / 10000;
 }
 
-/** Make a random piece at the given Forge level. */
-export function rollPiece(level: number, id: number, rng: () => number, quality = 0): GearPiece {
+/** Make a random piece of a rarity at the given Forge level. */
+export function rollPiece(level: number, id: number, rng: () => number, quality = 0, rarity = 0): GearPiece {
   const q = Math.min(1, Math.max(0, quality));
   const { slots, extras, extraTiers } = G();
   const slotIds = Object.keys(slots) as GearSlot[];
   const slot = slotIds[Math.floor(rng() * slotIds.length) % slotIds.length];
-  const rarity = pick([0, 1, 2, 3, 4], rarityOdds(level), rng);
   const mainStat = slots[slot].main;
-  const main = { stat: mainStat, value: rollValue(slots[slot].range, rarity, rng, q) };
+  const main = { stat: mainStat, value: rollValue(slots[slot].range, rarity, rng, q, level) };
   const rolls: GearRoll[] = [];
   const count = G().rarities[rarity].extras;
   for (let n = 0; n < count; n += 1) {
@@ -171,7 +186,7 @@ export function rollPiece(level: number, id: number, rng: () => number, quality 
     if (pool.length === 0) pool = (Object.keys(extras) as GearStat[]).filter((s) => !taken.has(s));
     if (pool.length === 0) break;
     const stat = pool[Math.floor(rng() * pool.length) % pool.length];
-    rolls.push({ stat, value: rollValue(extras[stat].range, rarity, rng, q) });
+    rolls.push({ stat, value: rollValue(extras[stat].range, rarity, rng, q, level) });
   }
   return { id, slot, rarity, level: 1, main, extras: rolls };
 }
@@ -224,6 +239,26 @@ export function gearScore(piece: GearPiece) {
   return [piece.main, ...piece.extras].reduce((a, r) => a + rollAt(piece, r) * w(r.stat), 0) * 100;
 }
 
+// ---------- Gear Score ----------
+// The number players see: a piece's rolls at a slot level, weighted like
+// gearScore, as a whole number (a fresh Common piece is about 50).
+
+/** Gear Score of a piece in a slot of this level. */
+export function pieceGearScore(piece: GearPiece, level: number) {
+  return Math.round(gearScore({ ...piece, level: Math.max(1, level) }) * 10);
+}
+
+/** Gear Score of a loadout: its pieces at their slots' levels. */
+export function loadoutGearScore(state: Pick<IdleState, "forge"> & Partial<Pick<IdleState, "gear">>, index: number) {
+  const gear = loadoutGear(state, index);
+  return (Object.keys(gear) as GearSlot[]).reduce((a, slot) => a + (gear[slot] ? pieceGearScore(gear[slot]!, slotLevel(state, slot)) : 0), 0);
+}
+
+/** Gear Score of the gear being fought in (the active loadout). */
+export function totalGearScore(state: Pick<IdleState, "forge"> & Partial<Pick<IdleState, "gear">>) {
+  return loadoutGearScore(state, forgeOf(state as Pick<IdleState, "forge" | "gear">).active);
+}
+
 // ---------- Actions ----------
 
 export function forgeCost() {
@@ -246,7 +281,7 @@ export function forgeGear(state: IdleState, rng: () => number = Math.random, qua
   if (!canForge(state)) return state;
   const f = state.forge;
   const level = forgeLevel(state);
-  const piece = rollPiece(level, f.nextId, rng, quality);
+  const piece = rollPiece(level, f.nextId, rng, quality, forgeRarity(state));
   return {
     ...state,
     forge: { ...f, ore: f.ore - forgeCost(), xp: f.xp + forgeCost(), offer: piece, nextId: f.nextId + 1 },

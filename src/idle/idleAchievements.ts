@@ -65,8 +65,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     [100, "Master Smith", "Forge 100 pieces of gear"]
   ]),
   ...tiered("rarity", "anvil", (s) => (s.stats.bestRarity ?? -1) + 1, [
-    [4, "Epic Find", "Forge an Epic piece"],
-    [5, "Legend Forged", "Forge a Legendary piece"]
+    [4, "Legendary Find", "Forge a Legendary piece"],
+    [5, "Mythic Forged", "Forge a Mythic piece"]
   ]),
   ...tiered("gold", "coin", st("goldEarned"), [
     [1e6, "Hoard Starter", "Earn 1M gold in total"],

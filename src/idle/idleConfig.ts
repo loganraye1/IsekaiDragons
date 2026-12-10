@@ -160,12 +160,18 @@ export const IDLE_CONFIG = {
     // their average (the strike quality, 0..1) raises every roll on the piece
     // by up to strikeBonus. Rarity never changes. Forge all uses quality 0.
     strikes: { count: 3, strikeBonus: 0.15, perfect: 1, good: 0.5 },
+    // The Forge's rarity climbs with the story: each rarity (Common .. Mythic)
+    // unlocks at a chapter (idleChapters), and every piece is forged at the best
+    // one unlocked. (fromLevel/weight above are no longer used for rarity.)
+    rarityChapters: ["shell", "gate", "drake", "rises", "memory"] as const,
+    // Each Forge level above 1 raises every forged roll by this much (Lv 20: +9.5%).
+    levelRollBonus: 0.005,
     rarities: [
       { name: "Common", color: "#c9c3dc", weight: 80, perLevel: -3.5, fromLevel: 1, statMultiplier: 1, extras: 0, maxLevel: 10, salvage: 1, upgradeCostMultiplier: 1 },
       { name: "Uncommon", color: "#7fe08a", weight: 18, perLevel: 0.7, fromLevel: 1, statMultiplier: 1.4, extras: 1, maxLevel: 15, salvage: 3, upgradeCostMultiplier: 1.5 },
       { name: "Rare", color: "#6fb8ff", weight: 2, perLevel: 1.3, fromLevel: 1, statMultiplier: 1.9, extras: 2, maxLevel: 20, salvage: 8, upgradeCostMultiplier: 2 },
-      { name: "Epic", color: "#c48bff", weight: 0.9, perLevel: 0.9, fromLevel: 6, statMultiplier: 2.6, extras: 3, maxLevel: 25, salvage: 20, upgradeCostMultiplier: 3 },
-      { name: "Legendary", color: "#ffb340", weight: 0.6, perLevel: 0.6, fromLevel: 12, statMultiplier: 3.5, extras: 4, maxLevel: 30, salvage: 50, upgradeCostMultiplier: 4 }
+      { name: "Legendary", color: "#ffb340", weight: 0.9, perLevel: 0.9, fromLevel: 6, statMultiplier: 2.6, extras: 3, maxLevel: 25, salvage: 20, upgradeCostMultiplier: 3 },
+      { name: "Mythic", color: "#ff5a7a", weight: 0.6, perLevel: 0.6, fromLevel: 12, statMultiplier: 3.5, extras: 4, maxLevel: 30, salvage: 50, upgradeCostMultiplier: 4 }
     ],
     levelGrowth: 0.1,
     upgradeBase: 2,

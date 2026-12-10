@@ -8,11 +8,13 @@
 // first time the dragon is Ancient. It gives a bonus, a title and an aura,
 // shapes the later chapters, and can be switched at the start of each life.
 
-import { IDLE_CONFIG, MAX_TIER, type DestinyId, type IdleElement, type RelicStat, type TemperamentId, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, type DestinyId, type IdleElement, type RelicStat, type TemperamentId } from "./idleConfig";
 import { grantTitle } from "./idlePvp";
+import { rarityUnlockedBy } from "./idleGear";
 import type { IdleState } from "./idleState";
 
-export type ChapterId = "shell" | "gate" | "drake" | "remember" | "rises" | "offers" | "memory" | "heralds" | "voidnest" | "nightmare" | "choice" | "epilogue";
+import { CHAPTERS, everAncient, type ChapterId } from "./idleChapters";
+export { CHAPTERS, type ChapterId };
 export type StoryState = { seen: ChapterId[]; destiny: DestinyId | null };
 export type Speaker = "narrator" | "kindle" | "grizzle" | "maren" | "seraphine" | "vesper" | "herald" | "echo" | "nightmare";
 export type Mood = "happy" | "excited" | "surprised" | "thinking" | "wink" | "calm";
@@ -31,24 +33,6 @@ export const SPEAKER_NAME: Record<Speaker, string> = {
 };
 
 const D = () => IDLE_CONFIG.story.destinies;
-const everAncient = (s: IdleState) => s.tier >= MAX_TIER || s.depth > 0;
-
-// List order = story order; `when` is "this has happened at some point".
-export const CHAPTERS: Array<{ id: ChapterId; title: string; floor: VaultFloor; goal: string; when: (s: IdleState) => boolean }> = [
-  { id: "shell", title: "The Cracked Shell", floor: "light", goal: "Hatch your egg", when: (s) => s.phase === "fight" },
-  { id: "gate", title: "The Warden's Gate", floor: "light", goal: "Beat a Zone Guardian", when: (s) => (s.stats.guardiansBeaten?.length ?? 0) > 0 },
-  { id: "drake", title: "The Drake Wakes", floor: "water", goal: "Evolve into a Drake", when: (s) => s.tier >= 1 || s.depth > 0 },
-  { id: "remember", title: "Things That Remember", floor: "earth", goal: "Become a Young Dragon", when: (s) => s.tier >= 2 || s.depth > 0 },
-  { id: "rises", title: "The Dragon Rises", floor: "fire", goal: "Become a Dragon", when: (s) => s.tier >= 3 || s.depth > 0 },
-  { id: "offers", title: "Two Offers", floor: "dark", goal: "Become Ancient", when: everAncient },
-  { id: "memory", title: "The Memory Cycle", floor: "light", goal: "Rebirth for the first time", when: (s) => s.depth > 0 || s.stats.rebirths > 0 },
-  { id: "heralds", title: "The Herald's Net", floor: "water", goal: "Reach depth 2", when: (s) => s.depth >= 2 },
-  { id: "voidnest", title: "The Void Nest", floor: "dark", goal: "Reach depth 3", when: (s) => s.depth >= 3 },
-  { id: "nightmare", title: "The Nightmare Wyrm", floor: "dark", goal: "Reach depth 5", when: (s) => s.depth >= 5 },
-  { id: "choice", title: "The Wyrm's Choice", floor: "dark", goal: "Reach depth 8", when: (s) => s.depth >= 8 },
-  { id: "epilogue", title: "The Shell She Made", floor: "light", goal: "Reach depth 12", when: (s) => s.depth >= 12 }
-];
-
 export function storyOf(state: Pick<IdleState, "story">): StoryState {
   return state.story ?? { seen: [], destiny: null };
 }
@@ -134,7 +118,22 @@ const N = (text: string): Line => ({ who: "narrator", text });
 const K = (text: string, mood: Mood = "happy"): Line => ({ who: "kindle", text, mood });
 const S = (who: Speaker, text: string): Line => ({ who, text });
 
+// What Kindle says when a chapter raises the Forge's rarity.
+const FORGE_LINE: Record<number, string> = {
+  1: "Oh! All that fighting made your breath hotter. The Forge can make Uncommon gear now!",
+  2: "Your Drake fire burns hotter than ever. Rare gear at the Forge now!",
+  3: "A Dragon's breath can melt anything. The Forge makes Legendary gear now!",
+  4: "And something came back with you from your last life: breath hot enough for Mythic gear!"
+};
+
+/** A chapter's lines, ending with Kindle's Forge news if it unlocks a rarity. */
 export function chapterLines(id: ChapterId, ctx: ScriptContext): Line[] {
+  const lines = scriptLines(id, ctx);
+  const r = rarityUnlockedBy(id);
+  return r !== null && FORGE_LINE[r] ? [...lines, K(FORGE_LINE[r], "excited")] : lines;
+}
+
+function scriptLines(id: ChapterId, ctx: ScriptContext): Line[] {
   const { element, temperament, destiny } = ctx;
   switch (id) {
     case "shell":

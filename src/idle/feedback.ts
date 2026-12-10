@@ -69,6 +69,7 @@ const CUES = {
   hatch: { sfx: "hatch", volume: 0.9, haptic: "success", minGapMs: 0 },
   collect: { sfx: "collect", volume: 0.7, haptic: "light", minGapMs: 0 },
   // Forge minigame
+  forgeBreath: { sfx: "breath", volume: 0.55, haptic: "light", minGapMs: 0 },
   strikeGood: { sfx: "clang", volume: 0.7, haptic: "light", minGapMs: 0 },
   strikePerfect: { sfx: "clangPerfect", volume: 0.8, haptic: "medium", minGapMs: 0 },
   strikeMiss: { sfx: "clangMiss", volume: 0.6, haptic: "select", minGapMs: 0 },
