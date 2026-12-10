@@ -1,6 +1,6 @@
-// Crowd combat: each wave is a crowd that walks down the path and piles in
-// around the dragon (the first one arriving firstArrive seconds in, then one
-// every gap). Attacks have range: Claw only reaches an enemy that has arrived
+// Crowd combat: each wave is a crowd that walks down the path as one clump and
+// piles in around the dragon (the first one arriving firstArrive seconds in,
+// the rest right behind it, one every gap). Attacks have range: Claw only reaches an enemy that has arrived
 // (with nobody there it misses, though it still charges the Breath), Tail Swipe
 // also the ones about to arrive (up to tailTargets), Breath the whole path;
 // companions' magic reaches the front enemy anywhere. Melee enemies bite once

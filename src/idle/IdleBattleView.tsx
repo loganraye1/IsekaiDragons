@@ -87,6 +87,8 @@ type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit
 // bottom), its drawn size at full scale (box) and its distance scale.
 type Place = { cx: number; feet: number; box: number; s: number };
 type Ghost = Place & { key: string; look: IdleEnemyLook };
+// x, y: where the coins burst from (y measured up from the bottom of the fight).
+type CoinBurstInfo = { key: string; x: number; y: number; n: number };
 // One enemy in the lane: in the wave being fought (rank 0 = the front one), or marching up behind.
 // d: how far up the lane (0 = front, 1 = the far end); heavy: a stage boss, Zone Guardian or Giant (stomps).
 // around: in the melee ring round the dragon, shooting from range just behind it, or still coming (null).
@@ -219,23 +221,40 @@ export default function IdleBattleView({
       for (let j = 0; j < n; j += 1) coming.push({ i: j, stage: next });
     }
     if (coming.length > 0 || boss) {
-      const packWide = coming.length >= 12 ? 5 : coming.length >= 7 ? 4 : 3;
-      const rows = Math.ceil(coming.length / packWide) + (boss !== null ? 1 : 0);
-      const packStart = around > ring ? 0.42 : 0.32;
-      const step = Math.min(0.13, (0.95 - packStart) / Math.max(1, rows));
-      for (let r = 0; r * packWide < coming.length; r += 1) {
-        const rowMembers = coming.slice(r * packWide, r * packWide + packWide);
-        rowMembers.forEach(({ i, stage }, j) => {
-          // Uneven on purpose: a crowd, not a parade (the same every time for the same enemy).
+      // Each crowd still to come waits as its own clump: the next one halfway
+      // down the path, ready to charge; the ones after it at the crest, tiny.
+      // When a crowd starts it all charges in together (see crowd in idleConfig).
+      const groups: Array<Array<{ i: number; stage: number }>> = [];
+      let groupStart = -1;
+      let groupStage = -1;
+      for (const c of coming) {
+        const ws = waveAt(c.stage, state.depth, c.i, state.tier).start;
+        if (ws !== groupStart || c.stage !== groupStage) groups.push([]);
+        groups[groups.length - 1].push(c);
+        groupStart = ws;
+        groupStage = c.stage;
+      }
+      const nextAt = around > ring ? 0.58 : 0.5;
+      const crestAt = 0.86;
+      groups.forEach((members, g) => {
+        // Later clumps queue up at the crest, each a little further back (the far ones lost in the haze).
+        const base = g === 0 ? nextAt : Math.min(MAX_DEPTH - 0.04, crestAt + (g - 1) * 0.04);
+        const wide = members.length >= 7 ? 4 : 3;
+        const rows = Math.ceil(members.length / wide);
+        members.forEach(({ i, stage }, n) => {
+          // A loose blob, not a parade (the same every time for the same enemy).
           const k = keyAt(stage, i);
-          const jx = (jitter(`${k}x`) - 1) * 1.1;
-          const dd = packStart + r * step + (jitter(`${k}d`) - 1) * 0.12;
-          const offset = (j - (rowMembers.length - 1) / 2) * 0.62 + jx;
+          const row = Math.floor(n / wide);
+          const inRow = Math.min(wide, members.length - row * wide);
+          const jx = (jitter(`${k}x`) - 1) * 0.9;
+          const dd = Math.min(MAX_DEPTH, base + (row - (rows - 1) / 2) * 0.045 + (jitter(`${k}d`) - 1) * 0.05);
+          const offset = (n % wide - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0);
           spots.push({ i, cx: laneCx + offset * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
         });
-      }
+      });
       if (boss !== null) {
-        const dd = Math.min(MAX_DEPTH, packStart + Math.ceil(coming.length / packWide) * step + 0.04);
+        // The stage boss waits behind its stage's last clump.
+        const dd = Math.min(MAX_DEPTH, (groups.length <= 1 ? nextAt + 0.16 : crestAt + (groups.length - 1) * 0.04) + 0.04);
         spots.push({ i: boss.i, cx: laneCx, feet: feetAt(dd), around: null, d: dd, eta: null, stage: state.stage });
       }
     }
@@ -278,6 +297,8 @@ export default function IdleBattleView({
   const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage)));
 
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
+  // Coins spraying out of the fallen, then flying down to the gold counter under the fight.
+  const [coinBursts, setCoinBursts] = useState<CoinBurstInfo[]>([]);
   // Where each enemy is on screen right now (they walk on their own clock), so one that falls mid-walk falls where it is.
   const walkers = useRef(new Map<string, () => Walk>()).current;
   const [goldText, setGoldText] = useState("");
@@ -317,6 +338,9 @@ export default function IdleBattleView({
   const knocked = useRef(new Animated.Value(0)).current; // knocked back a stage
   // Banner over the fight: knocked back, or a new zone reached.
   const [banner, setBanner] = useState<{ title: string; text: string; zone: boolean }>({ title: "", text: "", zone: false });
+  // A stage cleared: a short "Stage N" beat up the path while the next crowd comes over the hill.
+  const [stageShown, setStageShown] = useState(0);
+  const stageBeat = useRef(new Animated.Value(1)).current;
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
@@ -381,6 +405,20 @@ export default function IdleBattleView({
             })
           ].slice(-8)
         );
+        if (lastKills && lastKills.gold > 0 && killId !== p.killId) {
+          setCoinBursts((list) =>
+            [
+              ...list,
+              ...fallen.slice(0, 8).map((s) => {
+                const w = walkers.get(s.key)?.();
+                const sc = w ? w.s : s.s;
+                const cx = w ? w.x + s.box / 2 : s.cx;
+                const feet = w ? -w.y - ((sc - 1) * s.box) / 2 : s.feet;
+                return { key: `coins:${s.key}:${killId}`, x: cx, y: feet + s.box * sc * 0.35, n: s.heavy ? 8 : fallen.length > 4 ? 2 : 3 };
+              })
+            ].slice(-10)
+          );
+        }
         if (walkers.size > 300) for (const k of [...walkers.keys()].slice(0, 150)) walkers.delete(k);
       }
       if (killId !== p.killId && lastKills) {
@@ -395,6 +433,11 @@ export default function IdleBattleView({
           setBanner({ title: zoneName(floor, z), text: `Zone ${z + 1} · Guardian at stage ${zoneStages(z).guardian}`, zone: true });
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }).start();
+        } else if (state.tier === p.tier && state.stage === p.stage + 1) {
+          // One stage on (not a catch-up jump): the stage beat.
+          setStageShown(state.stage);
+          stageBeat.setValue(0);
+          Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           playAttack(lastKills.lastAttack);
@@ -472,7 +515,11 @@ export default function IdleBattleView({
 
   // ---- Motion curves ----
   // Claw: a lunge up the lane. Breath: a kick back down.
-  const lungeY = lunge.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -height * 0.07, 0] });
+  // It leaps up the path to meet the front enemy (looming a little bigger), then settles back.
+  const lungeY = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, -height * 0.11, -height * 0.1, 0] });
+  const lungeScale = lunge.interpolate({ inputRange: [0, 0.3, 1], outputRange: [1, 1.07, 1] });
+  // Tail Swipe steps into the crowd as it turns.
+  const stepY = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -height * 0.03, 0] });
   const recoilY = breathPulse.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, height * 0.015, 0] });
   const twistDeg = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: ["0deg", "-24deg", "0deg"] });
   const twistX = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.04, 0] });
@@ -480,6 +527,8 @@ export default function IdleBattleView({
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -7, 6, -4, 2, 0] });
   const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
+  const stageBeatOpacity = stageBeat.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] });
+  const stageBeatScale = stageBeat.interpolate({ inputRange: [0, 0.12, 0.22, 1], outputRange: [0.6, 1.12, 1, 1.04] });
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
   const knockScale = knocked.interpolate({ inputRange: [0, 0.08, 0.2, 1], outputRange: [0.7, 1.1, 1, 1] });
   const hpRatio = Math.max(0, Math.min(1, dragonHp(state) / dragonMaxHp(state)));
@@ -605,6 +654,9 @@ export default function IdleBattleView({
             // The ones hanging back behind the ring, and ranged kinds in range (there, or close: they shoot on the way in).
             .filter((m) => m.inWave && (m.around === "ranged" || (m.ranged && (m.around !== null || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.shootRange * 1000)))))
             .map((m) => <RangedShot key={`shot-${m.key}`} seed={m.key} from={{ x: m.cx, y: m.feet + sizeOf(m) * 0.55 }} to={{ x: laneCx, y: ringCy + dragonSize * 0.15 }} color={SHOT_COLOR[floor]} />)}
+      {coinBursts.map((b) => (
+        <CoinBurst key={b.key} burst={b} to={{ x: width * 0.14, y: -24 }} onDone={() => setCoinBursts((list) => list.filter((x) => x.key !== b.key))} />
+      ))}
       {ghosts.map((g) => (
         <FallingEnemy key={g.key} ghost={g} onDone={() => setGhosts((list) => list.filter((x) => x.key !== g.key))} />
       ))}
@@ -640,7 +692,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateY: lungeY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }]
+            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }]
           }
         ]}
       >
@@ -699,6 +751,12 @@ export default function IdleBattleView({
         />
       ))}
 
+      {/* Stage cleared: the next stage's number, up the path */}
+      {stageShown > 0 ? (
+        <Animated.View pointerEvents="none" style={[styles.stageBeat, { opacity: stageBeatOpacity, transform: [{ scale: stageBeatScale }] }]}>
+          <Text style={styles.stageBeatText}>Stage {stageShown}</Text>
+        </Animated.View>
+      ) : null}
       {/* Knocked back a stage */}
       <Animated.View pointerEvents="none" style={[styles.knock, banner.zone && styles.zoneBanner, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
         <Text style={[styles.knockTitle, banner.zone && styles.zoneTitle]}>{banner.title}</Text>
@@ -1071,6 +1129,41 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
   );
 }
 
+/** A few coins pop out of a fallen enemy, bounce on the path, then fly down to `to` (the gold counter's way). */
+function CoinBurst({ burst, to, onDone }: { burst: CoinBurstInfo; to: { x: number; y: number }; onDone: () => void }) {
+  const t = useRef(new Animated.Value(0)).current;
+  // Each coin's own spray: sideways spread, how high it pops, a slight delay.
+  const coins = useRef(
+    Array.from({ length: burst.n }, (_, i) => ({
+      dx: (Math.random() - 0.5) * 90 + (i - (burst.n - 1) / 2) * 12,
+      up: 14 + Math.random() * 26,
+      lag: Math.random() * 0.08
+    }))
+  ).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 1050, easing: Easing.linear, useNativeDriver: true }).start(() => onDone());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const tx = to.x - burst.x;
+  const ty = burst.y - to.y;
+  return (
+    <>
+      {coins.map((c, i) => {
+        const a = c.lag;
+        const x = t.interpolate({ inputRange: [0, a + 0.001, a + 0.4, a + 0.5, 1], outputRange: [0, 0, c.dx, c.dx, tx], extrapolate: "clamp" });
+        const y = t.interpolate({ inputRange: [0, a + 0.001, a + 0.18, a + 0.4, a + 0.5, 1], outputRange: [0, 0, -(c.up + 30), -c.up * 0.2, -c.up * 0.2, ty], extrapolate: "clamp" });
+        const opacity = t.interpolate({ inputRange: [0, a + 0.001, a + 0.05, 0.9, 1], outputRange: [0, 0, 1, 1, 0], extrapolate: "clamp" });
+        const scale = t.interpolate({ inputRange: [0, a + 0.1, 0.8, 1], outputRange: [0.5, 1, 0.85, 0.55], extrapolate: "clamp" });
+        return (
+          <Animated.View key={i} pointerEvents="none" style={[styles.coin, { left: burst.x - 8, bottom: burst.y - 8 }, { opacity, transform: [{ translateX: x }, { translateY: y }, { scale }] }]}>
+            <GoldIcon size={16} />
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+
 function FloatingNumber({ text, color, style, onDone }: { text: string; color: string; style: object | Array<object | false>; onDone: () => void }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -1252,6 +1345,9 @@ const styles = StyleSheet.create({
   chargePip: { width: 10, height: 6, borderRadius: 2, backgroundColor: "rgba(0,0,0,0.6)" },
   chargePipOn: { backgroundColor: "#ff9a3c" },
   chargePipFull: { backgroundColor: "#ffd25e" },
+  coin: { position: "absolute", zIndex: 7 },
+  stageBeat: { position: "absolute", top: "46%", alignSelf: "center", zIndex: 8 },
+  stageBeatText: { color: "#fff6de", fontSize: 26, fontWeight: "900", letterSpacing: 1, textShadowColor: "rgba(0,0,0,0.75)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
   knock: { position: "absolute", top: "52%", alignSelf: "center", alignItems: "center", paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "rgba(40,8,16,0.82)", borderWidth: 1, borderColor: "#ff6b7d", zIndex: 9 },
   knockTitle: { color: "#ff8f9c", fontSize: 18, fontWeight: "900" },
   knockText: { color: c.text, fontSize: 12, fontWeight: "700" },
