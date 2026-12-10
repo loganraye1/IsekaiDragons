@@ -9,13 +9,15 @@ import { sceneImages } from "../../constants/assets";
 import { finishReplay, useReplay, type ArenaReplay } from "../arenaReplay";
 import { cue } from "../feedback";
 import { formatNumber } from "../formatNumber";
+import { IDLE_CONFIG } from "../idleConfig";
 import { SIGNATURE } from "../idleElements";
 import { arenaNow, rankOf, snapshotOf, type BattleEvent, type DragonSnapshot } from "../idlePvp";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 import type { IdleLoop } from "../useIdleLoop";
 import { SceneFrame } from "./SceneParts";
 
-const SPEED = 1.6; // replay runs this much faster than the fight's own clock
+const TURN_MS = 1150; // one turn on screen (a combo's second strike comes halfway)
+const ATTACK_NAME = { claw: "Claw", tail: "Tail Swipe", breath: "Breath!" } as const;
 
 export default function ArenaScene({ idle, width, height, onBattle }: { idle: IdleLoop; width: number; height: number; onBattle: () => void }) {
   const state = idle.state;
@@ -63,6 +65,7 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
   const lunge = useRef([new Animated.Value(0), new Animated.Value(0)]).current; // by screen side: 0 left (me), 1 right (foe)
   const flash = useRef(new Animated.Value(0)).current;
   const [flashColor, setFlashColor] = useState("#ff9a3c");
+  const [banner, setBanner] = useState<{ key: number; name: string; attack: string; color: string; kindColor: string } | null>(null);
   const start = useRef(Date.now());
   const idRef = useRef(0);
 
@@ -77,13 +80,21 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
     start.current = Date.now();
     let i = 0;
     const tick = setInterval(() => {
-      const t = ((Date.now() - start.current) / 1000) * SPEED;
+      const t = (Date.now() - start.current) / TURN_MS;
       const fresh: BattleEvent[] = [];
       while (i < events.length && events[i].t <= t) fresh.push(events[i++]);
       if (fresh.length) {
         setShown(i);
         const last = fresh[fresh.length - 1];
         const who = screen(last.side);
+        const attackerSnap = last.side === meSide ? me : foe;
+        setBanner({
+          key: i,
+          name: attackerSnap.name,
+          attack: last.combo ? "Combo!" : ATTACK_NAME[last.kind],
+          color: who === 0 ? "#9fdcff" : "#ffb0b8",
+          kindColor: last.kind === "breath" ? SIGNATURE[attackerSnap.element].color : last.combo ? "#ffe066" : "#fff"
+        });
         lunge[who].setValue(0);
         Animated.sequence([
           Animated.timing(lunge[who], { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }),
@@ -105,13 +116,13 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
           ...fresh.map((e) => ({
             id: (idRef.current += 1),
             side: (1 - screen(e.side)) as 0 | 1, // numbers float over the one hit
-            text: e.dodged ? "Dodge" : `${e.kind === "breath" ? "Breath " : ""}${formatNumber(e.damage)}${e.crit ? "!" : ""}`,
+            text: e.dodged ? "Dodged!" : `${e.crit ? "CRIT " : ""}-${formatNumber(e.damage)}`,
             color: e.dodged ? "#9fdcff" : e.kind === "breath" ? "#ffb347" : e.crit ? "#ffe066" : "#ffffff",
             big: e.crit || e.kind === "breath"
           }))
         ]);
       }
-      if (i >= events.length && t >= end + 0.4) {
+      if (i >= events.length && t >= end + 0.9) {
         clearInterval(tick);
         cue(result.winner === meSide ? "stageClear" : "defeat");
         finishReplay(replay.key);
@@ -127,11 +138,29 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
   const hpFoe = last ? last.hp[(1 - meSide) as 0 | 1] : foe.hp;
   const size = Math.min(width * 0.36, height * 0.46);
   const won = result.winner === meSide;
+  // Breath charge for a battle side: turns since its last Breath (from what's been shown).
+  const chargeOf = (s: 0 | 1) => {
+    for (let k = shown - 1; k >= 0; k -= 1) if (events[k].side === s) return events[k].turn % IDLE_CONFIG.arena.breathEvery;
+    return 0;
+  };
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <HpBar snap={me} hp={hpMe} left={10} top={height * 0.3} width={width * 0.42} />
-      <HpBar snap={foe} hp={hpFoe} right={10} top={height * 0.3} width={width * 0.42} alignRight />
+      <HpBar snap={me} hp={hpMe} charge={chargeOf(meSide)} left={10} top={height * 0.3} width={width * 0.42} />
+      <HpBar snap={foe} hp={hpFoe} charge={chargeOf((1 - meSide) as 0 | 1)} right={10} top={height * 0.3} width={width * 0.42} alignRight />
+      {banner && !replay.done ? (
+        <View key={banner.key} style={[styles.banner, { top: height * 0.47 }]} pointerEvents="none">
+          <Text style={[styles.bannerWho, { color: banner.color }]} numberOfLines={1}>
+            {banner.name}
+          </Text>
+          <Text style={[styles.bannerAttack, { color: banner.kindColor }]}>{banner.attack}</Text>
+        </View>
+      ) : !replay.done ? (
+        <View style={[styles.banner, { top: height * 0.47 }]} pointerEvents="none">
+          <Text style={styles.bannerAttack}>Fight!</Text>
+          <Text style={styles.bannerWho}>{(result.first === meSide ? me : foe).name} goes first</Text>
+        </View>
+      ) : null}
       <Animated.View style={{ position: "absolute", left: 0, bottom: 0, width, height, transform: [{ translateX: lunge[0].interpolate({ inputRange: [0, 1], outputRange: [0, width * 0.06] }) }] }} pointerEvents="none">
         <Fighter snap={me} size={size} left={width * 0.04} bottom={height * 0.1} faceRight />
       </Animated.View>
@@ -157,7 +186,8 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
   );
 }
 
-function HpBar({ snap, hp, left, right, top, width, alignRight }: { snap: DragonSnapshot; hp: number; left?: number; right?: number; top: number; width: number; alignRight?: boolean }) {
+function HpBar({ snap, hp, charge, left, right, top, width, alignRight }: { snap: DragonSnapshot; hp: number; charge: number; left?: number; right?: number; top: number; width: number; alignRight?: boolean }) {
+  const pips = IDLE_CONFIG.arena.breathEvery - 1;
   const ratio = Math.max(0, Math.min(1, hp / snap.hp));
   return (
     <View style={{ position: "absolute", left, right, top, width, alignItems: alignRight ? "flex-end" : "flex-start" }} pointerEvents="none">
@@ -170,6 +200,14 @@ function HpBar({ snap, hp, left, right, top, width, alignRight }: { snap: Dragon
       <View style={[styles.track, { width }]}>
         <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: ratio > 0.5 ? "#6fe39a" : ratio > 0.25 ? "#ffd25e" : "#ff6b7d", alignSelf: alignRight ? "flex-end" : "flex-start" }]} />
       </View>
+      {snap.breath > 0 ? (
+        <View style={[styles.pips, alignRight && { flexDirection: "row-reverse" }]}>
+          <Text style={styles.pipLabel}>Breath</Text>
+          {Array.from({ length: pips }, (_, k) => (
+            <View key={k} style={[styles.pip, k < charge && { backgroundColor: charge >= pips ? "#ffd25e" : SIGNATURE[snap.element].color }]} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -177,14 +215,14 @@ function HpBar({ snap, hp, left, right, top, width, alignRight }: { snap: Dragon
 function FloatText({ f, x, y }: { f: Floater; x: number; y: number }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(a, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    Animated.timing(a, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   }, [a]);
   return (
     <Animated.Text
       pointerEvents="none"
       style={[
         styles.float,
-        { left: x + ((f.id * 37) % 40) - 20, top: y, color: f.color, fontSize: f.big ? 20 : 15 },
+        { left: x + ((f.id * 37) % 40) - 20, top: y, color: f.color, fontSize: f.big ? 24 : 18 },
         { opacity: a.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, -50] }) }] }
       ]}
     >
@@ -207,6 +245,12 @@ const styles = StyleSheet.create({
   resultTitle: { fontSize: 26, fontWeight: "900" },
   resultText: { color: "#fff", fontSize: 13, fontWeight: "800", marginTop: 2 },
   resultSub: { color: "rgba(255,255,255,0.6)", fontSize: 11, marginTop: 2 },
+  banner: { position: "absolute", alignSelf: "center", alignItems: "center", maxWidth: "86%", paddingVertical: 6, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "rgba(10,6,24,0.72)" },
+  bannerWho: { color: "#fff", fontSize: 12, fontWeight: "800", textAlign: "center" },
+  bannerAttack: { color: "#fff", fontSize: 22, fontWeight: "900" },
+  pips: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 4 },
+  pipLabel: { color: "rgba(255,255,255,0.7)", fontSize: 10, fontWeight: "800", marginHorizontal: 2 },
+  pip: { width: 16, height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.6)", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
   skip: { position: "absolute", right: 10, bottom: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.55)" },
   skipText: { color: "#fff", fontSize: 13, fontWeight: "800" }
 });

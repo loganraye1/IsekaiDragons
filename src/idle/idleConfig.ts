@@ -297,7 +297,15 @@ export const IDLE_CONFIG = {
   arena: {
     unlockTier: 1, // opens with the first Evolve
     hpMultiplier: 2.5, // PvP HP x the dragon's max HP, so fights last 20-30 seconds
-    maxSeconds: 60, // then the dragon with more HP left (as a share) wins
+    // Turn-based: the dragons take turns, one attack each (a combo adds a second
+    // strike). The faster dragon goes first, and attack speed makes its turns hit harder.
+    maxTurns: 30, // per dragon; then the dragon with more HP left (as a share) wins
+    // Each fight sets its own pace: both dragons' damage is scaled by the same
+    // amount so it takes about this many turns each (who is stronger doesn't change).
+    targetTurns: 10,
+    damageSpread: 0.2, // each hit rolls 80%-120% of its damage, so close fights can go either way
+    breathEvery: 4, // Breath fires on every 4th turn (3 turns of Claws charge it)
+    tailEvery: 3, // Tail Swipe on every 3rd turn (Breath wins when both line up)
     elementEdge: 0.1, // +damage when your own element beats theirs
     startTrophies: 100,
     trophyK: 32, // Elo-style: a win against an equal gains about half of this

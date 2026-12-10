@@ -91,12 +91,18 @@ export function snapshotOf(state: IdleState, name?: string): DragonSnapshot | nu
 
 /** Average damage per attack over one rotation (before crits). */
 function rotationAverage(d: Pick<DragonSnapshot, "claw" | "tail" | "breath" | "assist">) {
-  const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
+  const { breathEvery, tailEvery } = A();
+  const len = (breathEvery * tailEvery) / gcd(breathEvery, tailEvery);
   let sum = 0;
-  for (let n = 1; n <= breathEvery; n += 1) {
-    sum += d.breath > 0 && n % breathEvery === 0 ? d.breath : d.tail > 0 && n % tailEvery === 0 ? d.tail : d.claw;
+  for (let n = 1; n <= len; n += 1) {
+    const k = arenaAttack(d, n);
+    sum += k === "breath" ? d.breath : k === "tail" ? d.tail : d.claw;
   }
-  return sum / breathEvery + d.assist;
+  return sum / len + d.assist;
+}
+
+function gcd(x: number, y: number): number {
+  return y === 0 ? x : gcd(y, x % y);
 }
 
 /** sqrt(damage per second x HP): doubles when both damage and HP double. */
@@ -172,7 +178,8 @@ export function matchup(me: DragonSnapshot, foe: DragonSnapshot) {
 // ---------- The battle ----------
 
 export type BattleEvent = {
-  t: number; // seconds into the fight
+  t: number; // turn number (from 1); a combo's second strike is half a turn later
+  turn: number; // the attacking dragon's own turn count (Breath charge)
   side: 0 | 1; // who attacked (0: attacker, 1: defender)
   kind: AttackKind;
   damage: number;
@@ -183,7 +190,7 @@ export type BattleEvent = {
   hp: [number, number]; // both dragons' HP after this strike
 };
 
-export type BattleResult = { winner: 0 | 1; events: BattleEvent[]; seconds: number; hpShare: [number, number]; timeout: boolean };
+export type BattleResult = { winner: 0 | 1; events: BattleEvent[]; turns: number; first: 0 | 1; hpShare: [number, number]; timeout: boolean };
 
 /** mulberry32: small, fast, and the same on every device. */
 export function seededRandom(seed: number) {
@@ -197,28 +204,43 @@ export function seededRandom(seed: number) {
   };
 }
 
-const MAX_EVENTS = 4000;
+/** Which attack a dragon makes on its n-th turn: Claws charge the Breath, which fires every breathEvery-th turn. */
+export function arenaAttack(d: Pick<DragonSnapshot, "tail" | "breath">, n: number): AttackKind {
+  const { breathEvery, tailEvery } = A();
+  if (d.breath > 0 && n % breathEvery === 0) return "breath";
+  if (d.tail > 0 && n % tailEvery === 0) return "tail";
+  return "claw";
+}
+
+/** Each side's damage per turn from attack speed: its speed over the pair's average (1 for equals). */
+export function speedFactors(a: DragonSnapshot, b: DragonSnapshot): [number, number] {
+  const sa = 1 / a.interval, sb = 1 / b.interval;
+  const avg = (sa + sb) / 2;
+  return [sa / avg, sb / avg];
+}
 
 /**
- * Fight two snapshots. Both attack on their own: Claws, a Tail Swipe every
- * tailEvery-th attack, and the Breath ultimate when its charge is full (every
- * breathEvery-th attack, never the opening blow). Crits, combos, dodges and
- * lifesteal are rolled from the seed. After maxSeconds the dragon with more of
- * its HP left wins; the defender wins exact ties.
+ * Fight two snapshots, turn by turn. The faster dragon goes first (a coin
+ * flip when equal), then they alternate, one attack a turn: Claws, a Tail
+ * Swipe every tailEvery-th turn, and the Breath ultimate every breathEvery-th
+ * (never the opening blow). A combo strikes twice in one turn. Crits, combos
+ * and dodges are rolled from the seed; attack speed makes turns hit harder.
+ * After maxTurns each, the dragon with more of its HP left wins; the defender
+ * wins exact ties.
  */
 export function simulateBattle(attacker: DragonSnapshot, defender: DragonSnapshot, seed: number): BattleResult {
   const rng = seededRandom(seed);
   const side = [attacker, defender] as const;
   const edge = [matchup(attacker, defender), matchup(defender, attacker)] as const;
+  const speed = speedFactors(attacker, defender);
+  const pace = fightPace(attacker, defender, speed, edge);
   const hp: [number, number] = [attacker.hp, defender.hp];
-  // Each opens after a random part of its interval, so neither side always strikes first.
-  const next = [attacker.interval * (0.5 + rng() * 0.5), defender.interval * (0.5 + rng() * 0.5)];
   const count = [0, 0];
   const events: BattleEvent[] = [];
-  const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
-  const maxT = A().maxSeconds;
-  let t = 0;
+  const coin = rng();
+  const first: 0 | 1 = Math.abs(speed[0] - speed[1]) < 1e-9 ? (coin < 0.5 ? 0 : 1) : speed[0] > speed[1] ? 0 : 1;
   let winner: 0 | 1 | null = null;
+  let turn = 0;
 
   const strike = (s: 0 | 1, kind: AttackKind, combo: boolean) => {
     const me = side[s];
@@ -227,31 +249,46 @@ export function simulateBattle(attacker: DragonSnapshot, defender: DragonSnapsho
     const base = (kind === "breath" ? me.breath : kind === "tail" ? me.tail : me.claw) + me.assist;
     const dodged = rng() < foe.dodge;
     const crit = !dodged && rng() < me.critChance;
-    let damage = dodged ? 0 : base * (crit ? 1 + me.critBonus : 1) * edge[s].damage * (1 - foe.freeze) * (1 - edge[o].guard);
+    const roll = 1 - A().damageSpread + 2 * A().damageSpread * rng();
+    let damage = dodged ? 0 : base * roll * pace * speed[s] * (crit ? 1 + me.critBonus : 1) * edge[s].damage * (1 - foe.freeze) * (1 - edge[o].guard);
     damage = Math.min(damage, hp[o]);
     hp[o] -= damage;
     const heal = Math.min(me.hp - hp[s], damage * me.lifesteal);
     hp[s] += heal;
-    events.push({ t, side: s, kind, damage, crit, dodged, combo, heal, hp: [hp[0], hp[1]] });
+    events.push({ t: turn + (combo ? 0.5 : 0), turn: count[s], side: s, kind, damage, crit, dodged, combo, heal, hp: [hp[0], hp[1]] });
     if (hp[o] <= 0) winner = s;
   };
 
-  while (winner === null && events.length < MAX_EVENTS) {
-    const s: 0 | 1 = next[0] <= next[1] ? 0 : 1;
-    t = next[s];
-    if (t > maxT) break;
+  const maxTurns = A().maxTurns * 2;
+  while (winner === null && turn < maxTurns) {
+    turn += 1;
+    const s: 0 | 1 = turn % 2 === 1 ? first : ((1 - first) as 0 | 1);
     count[s] += 1;
-    const me = side[s];
-    const n = count[s];
-    const kind: AttackKind = me.breath > 0 && n % breathEvery === 0 ? "breath" : me.tail > 0 && n % tailEvery === 0 ? "tail" : "claw";
+    const kind = arenaAttack(side[s], count[s]);
     strike(s, kind, false);
-    if (winner === null && rng() < me.combo) strike(s, kind, true);
-    next[s] += me.interval;
+    if (winner === null && rng() < side[s].combo) strike(s, kind, true);
   }
   const share: [number, number] = [hp[0] / attacker.hp, hp[1] / defender.hp];
   const timeout = winner === null;
   if (winner === null) winner = share[0] > share[1] ? 0 : 1;
-  return { winner, events, seconds: Math.min(t, maxT), hpShare: share, timeout };
+  return { winner, events, turns: turn, first, hpShare: share, timeout };
+}
+
+/** Expected damage a dragon deals in one turn (before the fight's pace). */
+function turnDamage(me: DragonSnapshot, foe: DragonSnapshot, speed: number, edge: ReturnType<typeof matchup>, foeEdge: ReturnType<typeof matchup>) {
+  return rotationAverage(me) * speed * (1 + me.critChance * me.critBonus) * (1 + me.combo) * edge.damage * (1 - foe.freeze) * (1 - foeEdge.guard) * (1 - foe.dodge);
+}
+
+/** One damage scale for both dragons, so the fight takes about targetTurns turns each (who wins doesn't change). */
+export function fightPace(a: DragonSnapshot, b: DragonSnapshot, speed = speedFactors(a, b), edge = [matchup(a, b), matchup(b, a)] as const) {
+  const da = turnDamage(a, b, speed[0], edge[0], edge[1]);
+  const db = turnDamage(b, a, speed[1], edge[1], edge[0]);
+  const ta = da > 0 ? b.hp / da : Infinity; // turns a needs to beat b
+  const tb = db > 0 ? a.hp / db : Infinity;
+  const finite = [ta, tb].filter(Number.isFinite);
+  if (finite.length === 0) return 1;
+  // The quicker of the two kills sets the pace: the winner needs about targetTurns turns.
+  return Math.max(1e-12, Math.min(...finite) / A().targetTurns);
 }
 
 /** Chance the attacker wins, from a few seeded fights (for showing the odds). */
