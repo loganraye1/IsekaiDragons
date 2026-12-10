@@ -204,7 +204,7 @@ export function createIdleState(now = Date.now()): IdleState {
     tier: 0,
     stage: 1,
     killsInStage: 0,
-    upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0, scales: 0 },
+    upgrades: { claws: 0, tail: 0, breath: 0, ferocity: 0, plunder: 0, scales: 0 },
     companions: {},
     spiritEssence: 0,
     seenHints: ["kindleHello"], // new games meet Kindle in the intro
@@ -252,8 +252,13 @@ function signatureFor(state: IdleState) {
 }
 
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
+/** Ferocity's damage multiplier (the gold upgrade). */
+export function ferocityMultiplier(state: Pick<IdleState, "upgrades">) {
+  return 1 + (state.upgrades.ferocity ?? 0) * IDLE_CONFIG.upgrades.ferocity.effectPerLevel;
+}
+
 function damageMultiplier(state: IdleState) {
-  return eggBoostMultiplier(state, "might") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
+  return ferocityMultiplier(state) * eggBoostMultiplier(state, "might") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
 }
 
 /** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
@@ -465,12 +470,20 @@ export function eggBoostMultiplier(state: IdleState, id: EggBoostId) {
   return 1 + (state.eggBoosts?.[id] ?? 0) * IDLE_CONFIG.egg.boosts[id].effectPerLevel;
 }
 
+/** Speed multiplier after the soft cap: x up to softCapFrom, then easing toward softCapMax. */
+export function softCapSpeed(x: number) {
+  const { softCapFrom: from, softCapMax: max } = IDLE_CONFIG.speed;
+  if (x <= from) return x;
+  const room = max - from;
+  const over = x - from;
+  return from + over / (1 + over / room);
+}
+
 export function attacksPerSecond(state: IdleState) {
-  const { dragon, upgrades } = IDLE_CONFIG;
+  const { dragon } = IDLE_CONFIG;
   return (
     dragon.baseAttacksPerSecond *
-    (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
-    (1 + statBonus(state, "speed")) *
+    softCapSpeed(1 + statBonus(state, "speed")) *
     // Double strike: that share of attacks hit twice; the fight counts it as more attacks.
     (1 + combatStat(state, "doubleStrike")) *
     (abilityActive(state, "frenzy") ? IDLE_CONFIG.abilities.list.frenzy.power : 1)

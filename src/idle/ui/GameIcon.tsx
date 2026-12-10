@@ -14,6 +14,7 @@ export type IconName =
   | "tail"
   | "breath"
   | "quickening"
+  | "ferocity"
   | "plunder"
   | "coin"
   | "soulfire"
@@ -162,6 +163,22 @@ function renderIcon(name: IconName) {
           </Defs>
           <Path d="M13.6 1.8 L3.6 13.6 H10.6 L8.8 22.2 L20.6 9.4 H13.4 L15.6 1.8 Z" fill="url(#gi-bolt)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
           <Path d="M12.4 4.6 L7.4 11.4" stroke="#ffffff" strokeWidth={1.1} strokeLinecap="round" opacity={0.8} />
+        </>
+      );
+
+    // Ferocity: three red claw slashes.
+    case "ferocity":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-fero" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#ffd0b8" />
+              <Stop offset="1" stopColor="#ff3b2f" />
+            </LinearGradient>
+          </Defs>
+          <Path d="M5 3.5 C8.5 8 10.5 13 10.8 20.5 L8.6 20.8 C8 14 6.6 9 3.4 4.6 Z" fill="url(#gi-fero)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M10.4 2.2 C13.6 7 15 12.6 15 20 L12.8 20.2 C12.6 13.4 11.4 8 8.8 3.2 Z" fill="url(#gi-fero)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M15.8 3.4 C18.8 8 20 13 19.8 19.4 L17.6 19.4 C17.6 13.2 16.6 8.6 14.2 4.4 Z" fill="url(#gi-fero)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
         </>
       );
 

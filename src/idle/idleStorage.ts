@@ -100,6 +100,16 @@ function cleanEggBoosts(raw: unknown): IdleState["eggBoosts"] {
   };
 }
 
+// Upgrade levels; Quickening (attack speed) became Ferocity (damage) at the same costs, so its levels carry over.
+function upgradesOf(fresh: IdleState["upgrades"], raw: unknown): IdleState["upgrades"] {
+  const o = { ...((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>) };
+  if (o.ferocity === undefined && o.quickening !== undefined) o.ferocity = o.quickening;
+  delete o.quickening;
+  const out = { ...fresh };
+  for (const k of Object.keys(fresh) as Array<keyof IdleState["upgrades"]>) if (o[k] !== undefined) out[k] = o[k] as number;
+  return out;
+}
+
 export async function loadIdleState(): Promise<IdleState | null> {
   try {
     const raw = await AsyncStorage.getItem(IDLE_SAVE_KEY);
@@ -125,7 +135,7 @@ export function parseSave(raw: unknown): IdleState | null {
       ...fresh,
       ...parsed,
       version: 2,
-      upgrades: { ...fresh.upgrades, ...parsed.upgrades },
+      upgrades: upgradesOf(fresh.upgrades, parsed.upgrades),
       eggBoosts: cleanEggBoosts(parsed.eggBoosts),
       temperament: typeof parsed.temperament === "string" && parsed.temperament in IDLE_CONFIG.egg.temperaments ? parsed.temperament : null,
       companions: cleanCompanions(parsed),

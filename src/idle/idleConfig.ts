@@ -2,7 +2,7 @@
 // change enemy growth, upgrade cost growth, or the Evolve threshold
 // independently. No global multipliers.
 
-export type UpgradeId = "claws" | "tail" | "breath" | "quickening" | "plunder" | "scales";
+export type UpgradeId = "claws" | "tail" | "breath" | "ferocity" | "plunder" | "scales";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
 export type EggBoostId = "might" | "vitality" | "swiftness" | "fortune" | "instinct";
@@ -90,14 +90,21 @@ export const IDLE_CONFIG = {
     // Breath damage per level: opens each wave and repeats, hitting every enemy (0 = not learned)
     breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 70 },
     // +5% attack speed per level (additive on base speed)
-    quickening: { name: "Quickening", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
+    // +5% to all damage (Claws, Tail Swipe, Breath, spirits) per level, multiplying
+    // the rest. Replaced Quickening (+5% attack speed), with the same costs, so
+    // total damage is unchanged: the dragon hits harder instead of faster.
+    ferocity: { name: "Ferocity", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
     // +10% gold per kill per level (additive)
     plunder: { name: "Plunder", baseCost: 150, costGrowth: 1.25, effectPerLevel: 0.1 },
     // +10% max HP per level (additive): survive longer waves
     scales: { name: "Scales", baseCost: 20, costGrowth: 1.15, effectPerLevel: 0.1 }
   } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
 
-  upgradeOrder: ["claws", "tail", "breath", "quickening", "scales", "plunder"] as UpgradeId[],
+  upgradeOrder: ["claws", "tail", "breath", "ferocity", "scales", "plunder"] as UpgradeId[],
+  // Attack speed from gear, egg, temperament and relics: full value up to
+  // softCapFrom x the base rate, then diminishing returns toward softCapMax x.
+  // (Combo and Frenzy apply on top.)
+  speed: { softCapFrom: 2, softCapMax: 3.5 },
   // Milestones: Claws, Tail Swipe, Breath and every companion double their
   // damage at each of these levels, then every `thenEvery` levels after the last.
   milestones: { levels: [10, 25, 50, 100], thenEvery: 50 },
@@ -420,7 +427,10 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.1e8, 1.1e12, 6.5e16, 7.5e20],
+    // (The first two came down when Quickening became Ferocity: the Hatchling
+    // and Drake fight one enemy at a time and one-shot it, so damage can't
+    // speed those kills up the way attack speed did.)
+    thresholds: [1.5e7, 6e11, 6.5e16, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,

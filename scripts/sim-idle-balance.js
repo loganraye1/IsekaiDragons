@@ -99,18 +99,6 @@ function bestBuy(state) {
         const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
         if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
       }
-      // Companions add damage too (with x2 milestones): weigh them the same way.
-      for (const el of S.clutchMates(state.element)) {
-        if (!S.companionUnlocked(state, el)) continue;
-        const level = S.companionLevel(state, el);
-        const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
-        for (const n of new Set([1, toMilestone])) {
-          const cost = S.companionBulkCost(state, el, n);
-          const next = danger({ ...state, companions: { ...state.companions, [el]: level + n } });
-          const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
-          if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "companion", id: el, n, cost, gain };
-        }
-      }
       if (pick) return pick;
     }
   }
@@ -124,16 +112,21 @@ function bestBuy(state) {
     const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
     consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
   }
-  for (const el of S.clutchMates(state.element)) {
-    if (!S.companionUnlocked(state, el)) continue;
-    const level = S.companionLevel(state, el);
-    const toMilestone = (S.nextCompanionMilestone(level) ?? level + 1) - level;
-    for (const n of new Set([1, toMilestone])) {
-      const cost = S.companionBulkCost(state, el, n);
-      consider({ kind: "companion", id: el, n, cost }, { ...state, companions: { ...state.companions, [el]: level + n } });
-    }
-  }
   return best;
+}
+
+// Spirits cost essence, not gold: spend it on the lowest-level unlocked spirit
+// (as the timeline sim does), so the gold buyer only weighs upgrades.
+function spendEssence(state) {
+  for (let guard = 0; guard < 1000; guard += 1) {
+    const open = S.clutchMates(state.element).filter((el) => S.companionUnlocked(state, el));
+    if (open.length === 0) break;
+    const el = open.sort((x, y) => S.companionLevel(state, x) - S.companionLevel(state, y))[0];
+    const next = S.buyCompanion(state, el, 1);
+    if (next === state) break;
+    state = next;
+  }
+  return state;
 }
 
 // Evolution form: the option that gives the most gold/sec on the current
@@ -213,6 +206,7 @@ for (let t = 0; t < tiersToRun; t += 1) {
   let runTime = 0;
   while (!S.canEvolve(state)) {
     // Buy the best upgrade whenever it's affordable (waiting for it, not cheaper ones).
+    state = spendEssence(state);
     for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) {
       state = applyBuy(state, b);
     }
@@ -244,13 +238,14 @@ rows.forEach((row, t) => {
   const u = row.upgrades;
   const relics = Object.entries(row.relics).map(([id, n]) => `${id} ${Math.round((n / SEEDS) * 100)}%`).join(", ");
   console.log(
-    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${[u.claws, u.tail, u.breath, u.quickening, u.plunder, u.scales].map((x) => Math.round(x ?? 0)).join("/").padEnd(22)}  ${row.companions.padEnd(10)}  ${String(Math.round(row.defeats ?? 0)).padStart(7)}${useRelics ? "  " + relics : ""}`
+    `${S.tierName(t).padEnd(12)} -> ${S.tierName(t + 1).padEnd(12)} ${row.minutes.toFixed(1).padStart(6)}  ${total.toFixed(1).padStart(6)}  ${String(Math.round(row.stage)).padStart(5)}  ${[u.claws, u.tail, u.breath, u.ferocity, u.plunder, u.scales].map((x) => Math.round(x ?? 0)).join("/").padEnd(22)}  ${row.companions.padEnd(10)}  ${String(Math.round(row.defeats ?? 0)).padStart(7)}${useRelics ? "  " + relics : ""}`
   );
 });
 
 // ---------- Lives (Rebirth) ----------
 
 function buyAll(state) {
+  state = spendEssence(state);
   for (let b = bestBuy(state); b && state.gold >= b.cost; b = bestBuy(state)) state = applyBuy(state, b);
   return state;
 }

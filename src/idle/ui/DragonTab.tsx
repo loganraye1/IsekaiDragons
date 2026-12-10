@@ -48,7 +48,7 @@ import CompanionList from "./CompanionList";
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
 
-const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", tail: "tail", breath: "breath", quickening: "quickening", plunder: "plunder", scales: "scales" };
+const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", tail: "tail", breath: "breath", ferocity: "ferocity", plunder: "plunder", scales: "scales" };
 
 /** "· x2 at Lv 25" for the attack upgrades (milestones double their damage). */
 function milestoneNote(level: number) {
@@ -73,8 +73,8 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
         ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on every enemy`
         : `${formatNumber(breathDamage(state))} damage to every enemy · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
     }
-    case "quickening":
-      return `+${Math.round(level * u.effectPerLevel * 100)}% attack speed`;
+    case "ferocity":
+      return `+${Math.round(level * u.effectPerLevel * 100)}% damage · Claws, Tail Swipe, Breath and spirits all hit harder`;
     case "plunder":
       return `+${Math.round(level * u.effectPerLevel * 100)}% gold per kill`;
     case "scales":

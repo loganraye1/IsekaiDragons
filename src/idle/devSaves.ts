@@ -29,7 +29,7 @@ export function buildDevSave(id: DevSaveId, current: IdleState): IdleState {
     abilities: unlockAbilities(current.abilities, MAX_TIER),
     soulfire: 4,
     stage: id === "ancientReady" ? 70 : 66,
-    upgrades: { claws: 15, tail: 12, breath: 6, quickening: 36, plunder: 29, scales: 20 },
+    upgrades: { claws: 15, tail: 12, breath: 6, ferocity: 36, plunder: 29, scales: 20 },
     companions: {},
     gold: 3_200_000,
     goldEarnedThisRun: 80_000_000,
