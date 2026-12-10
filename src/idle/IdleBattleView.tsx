@@ -14,7 +14,7 @@
 // ring), Breath (fired up the lane through the whole crowd).
 
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
+import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import DragonImage from "../components/DragonImage";
 import { auraColor } from "./idleEvents";
@@ -295,10 +295,8 @@ export default function IdleBattleView({
   const GROUND_TILT = 55;
   const groundPerspective = height * 1.19;
   const groundPlaneH = height * 7;
-  const groundPlaneW = width * 4;
   const groundStripW = width * 1.15;
   const groundTileH = groundStripW * 2;
-  const groundTiles = Math.ceil(groundPlaneH / groundTileH) + 2;
   // Where the plane's far edge lands on screen (from the bottom).
   const groundTop = (() => {
     const a = (GROUND_TILT * Math.PI) / 180;
@@ -603,29 +601,18 @@ export default function IdleBattleView({
       {ground ? (
         <>
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: (width - groundPlaneW) / 2,
-              bottom: 0,
-              width: groundPlaneW,
-              height: groundPlaneH,
-              backgroundColor: ground.fill,
-              overflow: "hidden",
-              transformOrigin: "50% 100%",
-              transform: [{ perspective: groundPerspective }, { rotateX: `${GROUND_TILT}deg` }]
-            }}
-          >
-            <Animated.View style={{ position: "absolute", left: (groundPlaneW - groundStripW) / 2, width: groundStripW, bottom: -groundTileH, height: groundTiles * groundTileH, transform: [{ translateY: groundScroll }] }}>
-              {Array.from({ length: groundTiles }, (_, t) => (
-                <Image key={t} source={ground.image} resizeMode="stretch" style={{ width: groundStripW, height: groundTileH }} />
-              ))}
-            </Animated.View>
-            {/* The strip's sides melt into the ground round it. */}
-            <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[ground.fill, `${ground.fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: (groundPlaneW - groundStripW) / 2 - 1, width: groundStripW * 0.14 }} />
-            <LinearGradient start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }} colors={[ground.fill, `${ground.fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: (groundPlaneW + groundStripW) / 2 - groundStripW * 0.14 + 1, width: groundStripW * 0.14 }} />
-          </View>
+          <GroundPlane
+            image={ground.image}
+            fill={ground.fill}
+            width={width}
+            laneCx={laneCx}
+            stripW={groundStripW}
+            tileH={groundTileH}
+            perspective={groundPerspective}
+            tilt={GROUND_TILT}
+            top={groundTop}
+            scroll={groundScroll}
+          />
           {/* Its far edge fades into a misty horizon. */}
           <LinearGradient
             pointerEvents="none"
@@ -1205,6 +1192,76 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
     >
       <Image source={ghost.look.image} resizeMode="contain" style={styles.fill} />
     </Animated.View>
+  );
+}
+
+/**
+ * The ground: a flat strip that repeats up the path, seen in perspective (a
+ * plane tilted `tilt` degrees back from the bottom edge, viewed from
+ * `perspective` px away). Drawn as thin horizontal slices, each the strip
+ * scaled for its distance, plain 2D scaling only, so it looks the same on every
+ * platform (a real 3D-tilted layer this big doesn't draw on iOS). `scroll` (px
+ * of the flat strip, 0..tileH) slides it toward the camera; `top` is how high
+ * up the screen it reaches.
+ */
+function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
+  image: ImageSourcePropType;
+  fill: string;
+  width: number;
+  laneCx: number;
+  stripW: number;
+  tileH: number;
+  perspective: number;
+  tilt: number;
+  top: number;
+  scroll: Animated.Value;
+}) {
+  const cos = Math.cos((tilt * Math.PI) / 180);
+  const sin = Math.sin((tilt * Math.PI) / 180);
+  // Screen height Y (from the bottom) <-> distance y along the flat strip.
+  const along = (Y: number) => (Y * p) / (cos * p - Y * sin);
+  const BANDS = 40;
+  const bandH = top / BANDS;
+  const fade = stripW * 0.14;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height: top }}>
+      {Array.from({ length: BANDS }, (_, i) => {
+        const ya = along(i * bandH);
+        const yb = along((i + 1) * bandH);
+        const ym = along((i + 0.5) * bandH);
+        const k = p / (p + ym * sin);
+        const kx = k;
+        const ky = cos * k * k;
+        // The strip tiles this band can show, scrolled by up to one tile.
+        const t0 = Math.floor(ya / tileH);
+        const n = Math.floor((yb + tileH) / tileH) - t0 + 1;
+        const boxH = n * tileH;
+        const mid = boxH / 2;
+        // Put strip point ym (counted from the box's bottom) at the band's middle, after scaling round the box's center.
+        const bottom = bandH / 2 - (ym - t0 * tileH - mid) * ky - mid;
+        return (
+          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: i * bandH, height: bandH + 1, overflow: "hidden", backgroundColor: fill }}>
+            <Animated.View
+              style={{
+                position: "absolute",
+                left: laneCx - stripW / 2,
+                width: stripW,
+                bottom,
+                height: boxH,
+                transform: [{ translateY: Animated.multiply(scroll, ky) }, { scaleX: kx }, { scaleY: ky }]
+              }}
+            >
+              {Array.from({ length: n }, (_, j) => (
+                <Image key={j} source={image} resizeMode="stretch" style={{ position: "absolute", left: 0, bottom: j * tileH, width: stripW, height: tileH + 1 }} />
+              ))}
+              {/* The strip's sides melt into the ground round it. */}
+              <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[fill, `${fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: -1, width: fade }} />
+              <LinearGradient start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }} colors={[fill, `${fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, right: -1, width: fade }} />
+            </Animated.View>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
