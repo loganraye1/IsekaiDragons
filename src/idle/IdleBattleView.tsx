@@ -14,7 +14,7 @@
 // ring), Breath (fired up the lane through the whole crowd).
 
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Animated, AppState, Easing, Image, ImageBackground, PixelRatio, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import DragonImage from "../components/DragonImage";
 import { auraColor } from "./idleEvents";
@@ -358,7 +358,7 @@ export default function IdleBattleView({
   const groundOffset = useRef(0);
   const lastHpRatio = useRef(1);
 
-  const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
+  const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, kills: state.killsInStage, slots });
   // Animation callbacks read the newest state, not the one from when they started.
   const latest = useRef(state);
   latest.current = state;
@@ -448,8 +448,8 @@ export default function IdleBattleView({
           setBanner({ title: zoneName(floor, z), text: `Zone ${z + 1} · Guardian at stage ${zoneStages(z).guardian}`, zone: true });
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }).start();
-        } else if (state.tier === p.tier && state.stage === p.stage + 1) {
-          // One stage on (not a catch-up jump): the stage beat.
+        } else if (state.tier === p.tier && (state.stage === p.stage + 1 || (state.stage === p.stage && state.killsInStage < p.kills))) {
+          // A stage cleared (one on, or the same one again while farming; not a catch-up jump): the stage beat.
           setStageShown(state.stage);
           stageBeat.setValue(0);
           Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
@@ -492,7 +492,7 @@ export default function IdleBattleView({
       Animated.timing(hurt, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     }
     lastHpRatio.current = ratio;
-    prev.current = { killId, tier: state.tier, stage: state.stage, slots };
+    prev.current = { killId, tier: state.tier, stage: state.stage, kills: state.killsInStage, slots };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastKills?.id, state.tier, state.stage, state.killsInStage]);
 
@@ -605,7 +605,6 @@ export default function IdleBattleView({
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
             image={ground.image}
-            fill={ground.fill}
             width={width}
             laneCx={laneCx}
             stripW={groundStripW}
@@ -1197,13 +1196,12 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
  * scaled for its distance, plain 2D scaling only, so it looks the same on every
  * platform (a real 3D-tilted layer this big doesn't draw on iOS). `scroll` (px
  * of the flat strip, 0..tileH) slides it toward the camera; `top` is how high
- * up the screen it reaches. Only the path and a shoulder of ground each side are
- * drawn: the shoulders fade out sideways, and the far part of the path fades
- * out, into the zone's painted background behind.
+ * up the screen it reaches. Only the strip is drawn: its left and right edges
+ * fade out in steps and its far part fades out, into the zone's painted
+ * background behind.
  */
-function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
+function GroundPlane({ image, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
   image: ImageSourcePropType;
-  fill: string;
   width: number;
   laneCx: number;
   stripW: number;
@@ -1217,15 +1215,23 @@ function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p
   const sin = Math.sin((tilt * Math.PI) / 180);
   // Screen height Y (from the bottom) <-> distance y along the flat strip.
   const along = (Y: number) => (Y * p) / (cos * p - Y * sin);
-  const BANDS = 40;
-  const bandH = top / BANDS;
-  const fade = stripW * 0.14;
+  const BANDS = 32;
+  const px = (v: number) => PixelRatio.roundToNearestPixel(v);
+  // Slice edges on whole screen pixels, touching exactly (an overlap or a gap shows as a line on iOS).
+  const edge = (i: number) => px((top * i) / BANDS);
+  // The strip's left and right edges fade out in steps, outermost faintest.
+  const SIDE = [0.2, 0.45, 0.72];
+  const EDGE_PART = 0.3; // of the strip's half-width
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height: top }}>
       {Array.from({ length: BANDS }, (_, i) => {
-        const ya = along(i * bandH);
-        const yb = along((i + 1) * bandH);
-        const ym = along((i + 0.5) * bandH);
+        const Ya = edge(i);
+        const Yb = edge(i + 1);
+        const bandH = Yb - Ya;
+        if (bandH <= 0) return null;
+        const ya = along(Ya);
+        const yb = along(Yb);
+        const ym = along((Ya + Yb) / 2);
         const k = p / (p + ym * sin);
         const kx = k;
         const ky = cos * k * k;
@@ -1237,39 +1243,40 @@ function GroundPlane({ image, fill, width, laneCx, stripW, tileH, perspective: p
         // Put strip point ym (counted from the box's bottom) at the band's middle, after scaling round the box's center.
         const bottom = bandH / 2 - (ym - t0 * tileH - mid) * ky - mid;
         // Fading out over the far 45% of its height.
-        const Ym = (i + 0.5) * bandH;
-        const opacity = Math.max(0, Math.min(1, (top - Ym) / (top * 0.45)));
-        // The strip's half-width on screen here, and a shoulder of ground beyond it each side.
+        const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.45)));
+        if (opacity <= 0.01) return null;
+        // The strip on screen here, and its columns: faded steps at each edge, the middle solid.
         const hw = (stripW * kx) / 2;
-        const shoulder = hw * 0.8;
-        const at = (x: number) => Math.max(0, Math.min(1, x / width));
-        const stops: [number, number, number, number] = [at(laneCx - hw - shoulder), at(laneCx - hw * 0.8), at(laneCx + hw * 0.8), at(laneCx + hw + shoulder)];
+        const step = (hw * EDGE_PART) / SIDE.length;
+        const cols: Array<{ x0: number; x1: number; o: number }> = [];
+        SIDE.forEach((o, j) => cols.push({ x0: laneCx - hw + j * step, x1: laneCx - hw + (j + 1) * step, o }));
+        cols.push({ x0: laneCx - hw + SIDE.length * step, x1: laneCx + hw - SIDE.length * step, o: 1 });
+        [...SIDE].reverse().forEach((o, j) => cols.push({ x0: laneCx + hw - (SIDE.length - j) * step, x1: laneCx + hw - (SIDE.length - j - 1) * step, o }));
         return (
-          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: i * bandH, height: bandH + 0.5, overflow: "hidden", opacity }}>
-            <LinearGradient
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              colors={[`${fill}00`, fill, fill, `${fill}00`]}
-              locations={stops}
-              style={StyleSheet.absoluteFill}
-            />
-            <Animated.View
-              style={{
-                position: "absolute",
-                left: laneCx - stripW / 2,
-                width: stripW,
-                bottom,
-                height: boxH,
-                transform: [{ translateY: Animated.multiply(scroll, ky) }, { scaleX: kx }, { scaleY: ky }]
-              }}
-            >
-              {Array.from({ length: n }, (_, j) => (
-                <Image key={j} source={image} resizeMode="stretch" style={{ position: "absolute", left: 0, bottom: j * tileH, width: stripW, height: tileH + 1 }} />
-              ))}
-              {/* The strip's sides melt into the ground round it. */}
-              <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[fill, `${fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, left: -1, width: fade }} />
-              <LinearGradient start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }} colors={[fill, `${fill}00`]} style={{ position: "absolute", top: 0, bottom: 0, right: -1, width: fade }} />
-            </Animated.View>
+          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH, opacity }}>
+            {cols.map((c, j) => {
+              const x0 = px(c.x0);
+              const x1 = px(c.x1);
+              if (x1 <= x0) return null;
+              return (
+                <View key={j} style={{ position: "absolute", left: x0, width: x1 - x0, top: 0, bottom: 0, overflow: "hidden", opacity: c.o }}>
+                  <Animated.View
+                    style={{
+                      position: "absolute",
+                      left: laneCx - stripW / 2 - x0,
+                      width: stripW,
+                      bottom,
+                      height: boxH,
+                      transform: [{ translateY: Animated.multiply(scroll, ky) }, { scaleX: kx }, { scaleY: ky }]
+                    }}
+                  >
+                    {Array.from({ length: n }, (_, t) => (
+                      <Image key={t} source={image} resizeMode="stretch" style={{ position: "absolute", left: 0, bottom: t * tileH, width: stripW, height: tileH + 1 }} />
+                    ))}
+                  </Animated.View>
+                </View>
+              );
+            })}
           </View>
         );
       })}
