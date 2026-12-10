@@ -622,7 +622,7 @@ seamless tileable texture, view straight down from directly above, an old broken
 ```
 
 ```
-the far end of a old broken cobblestone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, murky violet bog water, dead twisted roots, pale glowing mushrooms and drifting purple fog on both sides, night sky with a huge pale moon, distant ruined castle towers and dead trees in silhouette in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+the far end of an old broken cobblestone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, murky violet bog water, dead twisted roots, pale glowing mushrooms and drifting purple fog on both sides, night sky with a huge pale moon, distant ruined castle towers and dead trees in silhouette in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
 ```
 
 ## 5. Effects
