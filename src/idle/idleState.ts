@@ -205,7 +205,7 @@ export function createIdleState(now = Date.now()): IdleState {
     upgrades: { claws: 0, tail: 0, breath: 0, quickening: 0, plunder: 0, scales: 0 },
     companions: {},
     spiritEssence: 0,
-    seenHints: [],
+    seenHints: ["kindleHello"], // new games meet Kindle in the intro
     evolvePath: [],
     achievements: [],
     abilities: {},

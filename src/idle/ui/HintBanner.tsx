@@ -1,4 +1,4 @@
-// First-time tip banner, laid over the top of the battle scene. Play keeps
+// First-time tips, spoken by Kindle, laid over the top of the battle scene. Play keeps
 // running underneath. Tapping the card opens the tab it's about (if any) and
 // dismisses it; the x only dismisses. Which tip is due comes from idleHints.
 
@@ -10,6 +10,25 @@ import type { HintId, HintTab } from "../idleHints";
 import { clutchMates, companionBonded, rebirthMinStage, type IdleState } from "../idleState";
 import { CompanionArt, perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
+import { elementTheme } from "../../content";
+import Kindle, { type KindleMood } from "./Kindle";
+
+// Kindle's face for each tip.
+const MOOD: Partial<Record<HintId, KindleMood>> = {
+  kindleHello: "excited",
+  firstFight: "excited",
+  evolveReady: "excited",
+  evolved: "excited",
+  reborn: "calm",
+  rebirthReady: "thinking",
+  ancient: "surprised",
+  firstGuardian: "surprised",
+  firstElite: "surprised",
+  firstDefeat: "thinking",
+  firstRelic: "wink",
+  firstHoard: "happy",
+  abilityGoldRush: "wink"
+};
 
 type HintText = { title: string; body: string; icon: IconName | { hatchling: ReturnType<typeof clutchMates>[number] } };
 
@@ -17,6 +36,24 @@ function hintText(id: HintId, state: IdleState): HintText {
   const mates = clutchMates(state.element);
   const { roster, bondLevel } = IDLE_CONFIG.companions;
   switch (id) {
+    case "kindleHello":
+      return {
+        title: "Hi! I'm Kindle!",
+        body: "The last spark of the Elder Wyrm's flame. I've watched over your egg since the Vault, and now I'll pop up whenever something new opens. You can replay the opening story in Settings!",
+        icon: "evolve"
+      };
+    case "evolved":
+      return {
+        title: "You evolved! Look at you!",
+        body: "Bigger, stronger, and the world's noticed: the Arena is open, so you can test your dragon against other players' dragons. Tap to take a look. This month's event realm opened too (see the banner below).",
+        icon: "evolve"
+      };
+    case "reborn":
+      return {
+        title: "Welcome to your new life",
+        body: "Small again, but you carry everything that mattered: your egg stats, relics and starscale. Choose your temperament, and let's go deeper this time.",
+        icon: "starscale"
+      };
     case "firstFight":
       return {
         title: "Your dragon fights on its own",
@@ -159,6 +196,7 @@ export default function HintBanner({
   }, [hint.id, enter]);
 
   const text = hintText(hint.id, state);
+  const color = state.element ? elementTheme[state.element].primary : undefined;
   return (
     <Animated.View
       style={[
@@ -167,14 +205,18 @@ export default function HintBanner({
       ]}
     >
       <Pressable onPress={onGo} style={styles.card} accessibilityRole="button" accessibilityLabel={`${text.title}. ${text.body}`}>
-        <View style={styles.icon}>
-          {typeof text.icon === "string" ? (
-            <GameIcon name={text.icon} size={30} />
-          ) : (
-            <CompanionArt element={text.icon.hatchling} depth={state.depth} size={40} />
-          )}
+        <View style={styles.kindle}>
+          <Kindle size={58} mood={MOOD[hint.id] ?? "happy"} color={color} />
+          <View style={styles.icon}>
+            {typeof text.icon === "string" ? (
+              <GameIcon name={text.icon} size={18} />
+            ) : (
+              <CompanionArt element={text.icon.hatchling} depth={state.depth} size={24} />
+            )}
+          </View>
         </View>
         <View style={styles.body}>
+          <Text style={[styles.name, color ? { color } : null]}>KINDLE</Text>
           <Text style={styles.title}>{text.title}</Text>
           <Text style={styles.text}>{text.body}</Text>
           <Text style={styles.action}>{hint.tab && hint.tab !== "dragon" ? "Tap to open →" : "Tap to dismiss"}</Text>
@@ -205,10 +247,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 8
   },
+  kindle: { width: 58, alignItems: "center", justifyContent: "center" },
+  name: { color: "#b98cff", fontSize: 10, fontWeight: "900", letterSpacing: 1.5 },
   icon: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+    position: "absolute",
+    right: -4,
+    bottom: -6,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: c.borderStrong,
     backgroundColor: "rgba(0,0,0,0.35)",

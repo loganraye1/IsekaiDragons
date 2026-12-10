@@ -7,21 +7,25 @@ import { setFeedbackPrefs } from "./feedback";
 
 const PREFS_KEY = "isekai-dragons-idle-prefs-v1";
 
-export type IdlePrefs = { sound: boolean; haptics: boolean };
-const DEFAULT_PREFS: IdlePrefs = { sound: true, haptics: true };
+// introSeen: the title screen and opening comic have been shown on this device.
+export type IdlePrefs = { sound: boolean; haptics: boolean; introSeen: boolean };
+const DEFAULT_PREFS: IdlePrefs = { sound: true, haptics: true, introSeen: false };
 
 export function useIdlePrefs() {
   const [prefs, setPrefs] = useState<IdlePrefs>(DEFAULT_PREFS);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(PREFS_KEY)
       .then((raw) => {
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        setLoaded(true);
+        if (!raw) return;
         const loaded = { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<IdlePrefs>) };
         setPrefs(loaded);
       })
-      .catch(() => undefined);
+      .catch(() => setLoaded(true));
     return () => {
       cancelled = true;
     };
@@ -38,5 +42,5 @@ export function useIdlePrefs() {
     });
   }, []);
 
-  return { prefs, update };
+  return { prefs, update, loaded };
 }

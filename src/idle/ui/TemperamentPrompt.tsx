@@ -9,6 +9,7 @@ import { elementTheme } from "../../content";
 import type { TemperamentId } from "../idleConfig";
 import type { IdleLoop } from "../useIdleLoop";
 import { TemperamentChoices } from "../../screens/IdleEggScreen";
+import KindleSays from "./KindleSays";
 
 export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
   const { state } = idle;
@@ -21,9 +22,9 @@ export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
       <View style={styles.card}>
         <ScrollView contentContainerStyle={{ gap: 10 }}>
           <Text style={styles.title}>Choose a temperament</Text>
-          <Text style={styles.subtitle}>
-            {reborn && (state.stats.rebirths ?? 0) > 0 && state.tier === 0 ? "A new life, a new role. " : ""}Your dragon's temperament is a role that shapes how it fights. It stays through every Evolve; you can choose again after each Rebirth.
-          </Text>
+          <KindleSays mood="thinking" color={color}>
+            {`${reborn && (state.stats.rebirths ?? 0) > 0 && state.tier === 0 ? "A new life, a new role! " : "Something new: "}pick a temperament, a role that shapes how your dragon fights. It stays through every Evolve, and you can pick again after each Rebirth.`}
+          </KindleSays>
           <TemperamentChoices value={pick} color={color} onPick={setPick} />
           <Pressable
             disabled={!pick}

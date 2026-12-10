@@ -6,7 +6,7 @@ import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
 import { claimAchievements } from "./idleAchievements";
 import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
-import { markReachedHints } from "./idleHints";
+import { markReachedHints, upgradeHints } from "./idleHints";
 import { cleanForge, cleanGear, loadoutGear } from "./idleGear";
 import { createIdleState, createStats, eggSpent, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
@@ -197,7 +197,7 @@ export function parseSave(raw: unknown): IdleState | null {
       loaded.stats.guardiansBeaten = keys(loaded.stats.guardiansBeaten);
       loaded.stats.elitesSeen = Array.isArray(loaded.stats.elitesSeen) ? loaded.stats.elitesSeen.filter((t) => traits.includes(t)) : [];
     }
-    const hinted = Array.isArray(parsed.seenHints) ? loaded : markReachedHints(loaded);
+    const hinted = Array.isArray(parsed.seenHints) ? upgradeHints(loaded) : markReachedHints(loaded);
     // Saves from before achievements existed get what they've already earned, quietly.
     const full = Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;
     return isSane(full) ? full : null;

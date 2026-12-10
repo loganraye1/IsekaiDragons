@@ -8,9 +8,9 @@ import type { IdleLoop } from "../useIdleLoop";
 
 const c = uiTheme.colors;
 
-export default function SignInPrompt({ idle }: { idle: IdleLoop }) {
+export default function SignInPrompt({ idle, startOpen = false }: { idle: IdleLoop; startOpen?: boolean }) {
   const { cloud } = idle;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);

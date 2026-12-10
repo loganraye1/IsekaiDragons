@@ -40,6 +40,7 @@ export default function IdleSettingsPanel({
   onPrefs,
   onReset,
   onReplayTips,
+  onReplayIntro,
   onImport,
   onLoadDevSave,
   cloud
@@ -49,6 +50,7 @@ export default function IdleSettingsPanel({
   onPrefs: (patch: Partial<IdlePrefs>) => void;
   onReset: () => void;
   onReplayTips: () => void;
+  onReplayIntro?: () => void;
   onImport: (s: IdleState) => void;
   onLoadDevSave: (id: DevSaveId) => void;
   cloud?: IdleLoop["cloud"];
@@ -72,8 +74,8 @@ export default function IdleSettingsPanel({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Tips</Text>
-        <Text style={styles.muted}>Short tips appear the first time something new opens up.</Text>
+        <Text style={styles.cardTitle}>Kindle's tips</Text>
+        <Text style={styles.muted}>Kindle pops up the first time something new opens up.</Text>
         <Pressable
           onPress={() => {
             onReplayTips();
@@ -83,6 +85,11 @@ export default function IdleSettingsPanel({
         >
           <Text style={styles.tipsText}>{tipsReplayed ? "Tips will show again" : "Show tips again"}</Text>
         </Pressable>
+        {onReplayIntro ? (
+          <Pressable onPress={onReplayIntro} style={styles.tipsButton} accessibilityRole="button">
+            <Text style={styles.tipsText}>Replay the opening story</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.card}>

@@ -42,13 +42,17 @@ import EventScene from "../idle/scenes/EventScene";
 import EventTab from "../idle/ui/EventTab";
 import EventBanner from "../idle/ui/EventBanner";
 import TemperamentPrompt from "../idle/ui/TemperamentPrompt";
+import IntroFlow from "../idle/ui/IntroFlow";
 import CloudConflict from "../idle/ui/CloudConflict";
 
 const BATTLE_SHARE = 0.45;
 
 export default function IdleScreen() {
   const idle = useIdleLoop();
-  const { prefs, update: updatePrefs } = useIdlePrefs();
+  const { prefs, update: updatePrefs, loaded: prefsLoaded } = useIdlePrefs();
+  // The opening (title + comic): once per device before the egg; Settings can replay the comic.
+  const [replayIntro, setReplayIntro] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
   useEffect(() => initFeedback(), []);
   const [tab, setTabState] = useState<IdleTab>("dragon");
   // Tabs a tip pointed at that haven't been visited since (dot on the tab bar).
@@ -75,7 +79,9 @@ export default function IdleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idle.lastAchievements?.id]);
   // One tip at a time, and never on top of the away report or a relic choice.
-  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueHint(idle.state) : null;
+  // Also waits while the temperament prompt is up (after a Rebirth, or once for older saves).
+  const choosingTemperament = idle.state.phase === "fight" && !idle.state.temperament;
+  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament ? dueHint(idle.state) : null;
   useEffect(() => {
     const t = hint?.tab;
     if (t && t !== tab) setDots((d) => (d.includes(t) ? d : [...d, t]));
@@ -84,7 +90,7 @@ export default function IdleScreen() {
   const [mode, setMode] = useState<BuyMode>(1);
   const { width, height } = useWindowDimensions();
 
-  if (!idle.ready) {
+  if (!idle.ready || !prefsLoaded) {
     return (
       <View style={[styles.root, styles.center]}>
         <Text style={styles.muted}>Loading…</Text>
@@ -92,10 +98,23 @@ export default function IdleScreen() {
     );
   }
 
+  if (replayIntro) return <IntroFlow comicOnly onDone={() => setReplayIntro(false)} />;
+
+  if (idle.state.phase === "egg" && !idle.state.element && !prefs.introSeen) {
+    return (
+      <IntroFlow
+        onDone={(signIn) => {
+          updatePrefs({ introSeen: true });
+          setSignInOpen(!!signIn);
+        }}
+      />
+    );
+  }
+
   if (idle.state.phase === "egg") {
     return (
       <View style={{ flex: 1 }}>
-        <IdleEggScreen idle={idle} />
+        <IdleEggScreen idle={idle} signInOpen={signInOpen} />
         <CloudConflict idle={idle} />
       </View>
     );
@@ -128,6 +147,7 @@ export default function IdleScreen() {
               onPrefs={updatePrefs}
               onReset={idle.resetSave}
               onReplayTips={idle.replayHints}
+              onReplayIntro={() => setReplayIntro(true)}
               onImport={idle.importSave}
               onLoadDevSave={idle.loadDevSave}
               cloud={idle.cloud}

@@ -1,8 +1,9 @@
 // Egg phase of the idle core, shown once at the start of a game:
 // 1. pick one of five eggs (look only),
-// 2. charge it: essence trickles in on its own and each tap adds a burst,
-//    spend essence on egg boosts that last the whole game,
-// 3. hatch once the meter is full -> existing hatch animation -> the fight starts.
+// 2. shape it: spend a fixed essence budget on egg stats that last the whole
+//    game, and pick a temperament,
+// 3. hatch -> existing hatch animation -> the fight starts.
+// Kindle guides each step.
 // Reuses the existing egg art, crack stages, hatch animations, names and colors.
 
 import { StatusBar } from "expo-status-bar";
@@ -19,18 +20,20 @@ import { formatNumber } from "../idle/formatNumber";
 import type { IdleLoop } from "../idle/useIdleLoop";
 import { cue } from "../idle/feedback";
 import { SafeExpoImage } from "../ui/SafeMedia";
+import type { KindleMood } from "../idle/ui/Kindle";
 import SignInPrompt from "../idle/ui/SignInPrompt";
+import KindleSays from "../idle/ui/KindleSays";
 
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
 
 
-export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
+export default function IdleEggScreen({ idle, signInOpen = false }: { idle: IdleLoop; signInOpen?: boolean }) {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.kicker}>ISEKAI DRAGONS</Text>
-        <SignInPrompt idle={idle} />
+        <SignInPrompt idle={idle} startOpen={signInOpen} />
         {idle.state.element ? <Incubate idle={idle} element={idle.state.element} /> : <PickEgg onPick={idle.pickEgg} />}
         <DevReset onReset={idle.resetSave} />
       </ScrollView>
@@ -77,6 +80,15 @@ function EggDetail({ element }: { element: IdleElement }) {
   );
 }
 
+// Kindle's take on each egg.
+const KINDLE_EGG: Record<IdleElement, { mood: KindleMood; line: string }> = {
+  fire: { mood: "excited", line: "Ooh, toasty! Ember dragons hit hard and push fast. Perfect if you love big numbers." },
+  water: { mood: "calm", line: "The Tide Egg is calm and steady. Frozen enemies bite softer, so it climbs safely, even while you're away." },
+  earth: { mood: "happy", line: "Sturdy! Moss dragons smash right through the armored foes that stall everyone else." },
+  light: { mood: "excited", line: "So shiny! Light dragons land crits and heal as they fight: great in long, tough battles." },
+  dark: { mood: "wink", line: "Spooky... I like it. Umbral poison builds up and is deadliest against bosses." }
+};
+
 const ELEMENT_NAME: Record<IdleElement, string> = { fire: "Fire", water: "Water", earth: "Earth", light: "Light", dark: "Dark" };
 
 function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
@@ -84,7 +96,9 @@ function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
   return (
     <>
       <Text style={styles.title}>Choose your egg</Text>
-      <Text style={styles.muted}>Deep in the Warden's Vault, five eggs wait. Only one will hatch for you. Its element sets your dragon's signature effect for the whole game.</Text>
+      <KindleSays mood={selected ? KINDLE_EGG[selected].mood : "happy"} color={selected ? elementTheme[selected].primary : undefined}>
+        {selected ? KINDLE_EGG[selected].line : "Five eggs, five elements. Whichever you take gives your dragon its signature power for the whole game. Tap one and I'll tell you all about it!"}
+      </KindleSays>
       <View style={styles.eggGrid}>
         {IDLE_CONFIG.egg.elements.map((element) => {
           const form = eggForm(element);
@@ -164,6 +178,20 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
 
   if (hatching) return <HatchAnimation element={element} onDone={idle.hatch} />;
 
+  // What Kindle says: about the stats near the top, about the temperament and hatching near the button.
+  const cheapest = cfg.levelCosts[0];
+  const stats: { mood: KindleMood; line: string } =
+    spent === 0
+      ? { mood: "excited", line: `It's yours! I saved up ${cfg.budget} essence for it. Spend it on egg stats: they last your whole game, every life. There isn't enough to max them all, so pick a focus!` }
+      : state.essence < cheapest
+        ? { mood: "happy", line: "All spent, nice! Changed your mind? Undo is free until it hatches." }
+        : { mood: "thinking", line: `Good start! You have ${Math.floor(state.essence)} essence left. Undo is free until it hatches, so try things out.` };
+  const hatchLine: { mood: KindleMood; line: string } = !state.temperament
+    ? { mood: "thinking", line: "Last thing: a temperament, your dragon's role. It stays through every Evolve, and you can pick again after each Rebirth." }
+    : state.essence >= cheapest
+      ? { mood: "surprised", line: `${cfg.temperaments[state.temperament].name}, great pick! But wait, you still have ${Math.floor(state.essence)} essence: it fades when the egg hatches.` }
+      : { mood: "excited", line: `${cfg.temperaments[state.temperament].name}, great pick! Whenever you're ready... hatch it!` };
+
   return (
     <>
       <Text style={[styles.title, { color: theme.primary }]}>{form?.name ?? element}</Text>
@@ -173,6 +201,10 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
         {ready ? <Animated.View pointerEvents="none" style={[styles.eggGlow, { backgroundColor: theme.primary, opacity: glowOpacity, transform: [{ scale: glowScale }] }]} /> : null}
         <Animated.Image source={eggCrackStageImages[element][crackStage]} resizeMode="contain" style={[styles.eggMid, { transform: [{ rotate }, { scale: squash }] }]} />
       </Pressable>
+
+      <KindleSays mood={stats.mood} color={theme.primary}>
+        {stats.line}
+      </KindleSays>
 
       {/* Essence budget */}
       <View style={styles.card}>
@@ -185,7 +217,7 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
         <View style={styles.barTrack}>
           <View style={[styles.barFill, { width: `${(state.essence / cfg.budget) * 100}%`, backgroundColor: theme.primary }]} />
         </View>
-        <Text style={styles.muted}>Not enough to max everything: pick a focus. You can undo freely until it hatches; unspent essence fades.</Text>
+        <Text style={styles.muted}>3 levels per stat at {cfg.levelCosts.join(" / ")}. Unspent essence fades when it hatches.</Text>
       </View>
 
       {/* Stats */}
@@ -225,6 +257,10 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
       <Text style={styles.muted}>Your dragon's role. It stays through every Evolve; you can choose again after each Rebirth.</Text>
       <TemperamentChoices value={state.temperament} color={theme.primary} onPick={idle.setTemperament} />
 
+      <KindleSays mood={hatchLine.mood} color={theme.primary}>
+        {hatchLine.line}
+      </KindleSays>
+
       {/* Hatch */}
       <Pressable
         disabled={!ready}
@@ -237,7 +273,6 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
       >
         <Text style={styles.buttonText}>{ready ? "Hatch!" : "Choose a temperament to hatch"}</Text>
       </Pressable>
-      {ready && state.essence >= cfg.levelCosts[0] ? <Text style={[styles.muted, styles.center]}>You still have {Math.floor(state.essence)} essence to spend: it fades when the egg hatches.</Text> : null}
       <Pressable
         onPress={() => {
           if (confirmSwap) idle.unpickEgg();

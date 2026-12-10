@@ -10,6 +10,7 @@ import { isGuardianStage } from "./idleZones";
 import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eliteTrait, type IdleState } from "./idleState";
 
 export type HintId =
+  | "kindleHello"
   | "firstFight"
   | "companion0"
   | "companion1"
@@ -30,21 +31,28 @@ export type HintId =
   | "firstDefeat"
   | "firstElite"
   | "firstForge"
-  | "firstGuardian";
+  | "firstGuardian"
+  | "evolved"
+  | "reborn";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
-export type HintTab = "dragon" | "companions" | "gear" | "relics" | "stats" | null;
+export type HintTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "arena" | null;
 
 const companionJoined = (slot: number) => (s: IdleState) => companionUnlocked(s, clutchMates(s.element)[slot]);
 
 // List order = priority when several are due at once.
 export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => boolean }> = [
+  // Kindle greets players whose dragon hatched before Kindle existed (new games start with it seen).
+  { id: "kindleHello", tab: null, when: (s) => s.phase === "fight" },
   { id: "firstFight", tab: null, when: (s) => s.phase === "fight" },
   { id: "companion0", tab: "companions", when: companionJoined(0) },
   { id: "companion1", tab: "companions", when: companionJoined(1) },
   { id: "companion2", tab: "companions", when: companionJoined(2) },
   { id: "companion3", tab: "companions", when: companionJoined(3) },
   { id: "evolveReady", tab: "dragon", when: (s) => canEvolve(s) || s.stats.evolves > 0 },
+  // Kindle reacting to big moments.
+  { id: "evolved", tab: "arena", when: (s) => s.phase === "fight" && s.stats.evolves > 0 },
+  { id: "reborn", tab: "dragon", when: (s) => s.phase === "fight" && s.stats.rebirths > 0 },
   { id: "firstRelic", tab: "relics", when: (s) => s.stats.relicsFound > 0 },
   // Abilities: the buttons are on the battle scene, so there's no tab to open.
   { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
@@ -73,6 +81,17 @@ export function dueHint(state: IdleState) {
 export function markReachedHints(state: IdleState): IdleState {
   const reached = HINTS.filter((h) => h.when(state)).map((h) => h.id);
   return { ...state, seenHints: [...new Set([...(state.seenHints ?? []), ...reached])] };
+}
+
+// Tips added with Kindle. A save from before then has seenHints but not
+// "kindleHello": mark these as seen if their moment has passed (no "your
+// first Evolve!" for a dragon that evolved long ago), but leave the hello due.
+const KINDLE_ERA: HintId[] = ["evolved", "reborn"];
+export function upgradeHints(state: IdleState): IdleState {
+  const seen = state.seenHints ?? [];
+  if (seen.includes("kindleHello")) return state;
+  const reached = HINTS.filter((h) => KINDLE_ERA.includes(h.id) && h.when(state)).map((h) => h.id);
+  return reached.length ? { ...state, seenHints: [...new Set([...seen, ...reached])] } : state;
 }
 
 export function dismissHint(state: IdleState, id: HintId): IdleState {
