@@ -2,6 +2,8 @@
 // a raw readout of the numbers the balance sim uses.
 
 import { useState } from "react";
+import CloudSaveCard from "./CloudSaveCard";
+import type { IdleLoop } from "../useIdleLoop";
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { dragonForms } from "../../content";
@@ -39,7 +41,8 @@ export default function IdleSettingsPanel({
   onReset,
   onReplayTips,
   onImport,
-  onLoadDevSave
+  onLoadDevSave,
+  cloud
 }: {
   state: IdleState;
   prefs: IdlePrefs;
@@ -48,6 +51,7 @@ export default function IdleSettingsPanel({
   onReplayTips: () => void;
   onImport: (s: IdleState) => void;
   onLoadDevSave: (id: DevSaveId) => void;
+  cloud?: IdleLoop["cloud"];
 }) {
   const [confirm, setConfirm] = useState(false);
   const [tipsReplayed, setTipsReplayed] = useState(false);
@@ -57,6 +61,8 @@ export default function IdleSettingsPanel({
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Settings</Text>
+
+      {cloud ? <CloudSaveCard cloud={cloud} /> : null}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Sound & haptics</Text>

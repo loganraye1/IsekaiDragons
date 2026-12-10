@@ -31,6 +31,8 @@ import {
   type IdleState
 } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
+import { adoptCloud, backup, cloudAvailable, fetchCloud, lastBackupAt, startupChoice, type CloudRow } from "./cloudSave";
+import { addEmail, currentAccount, onAccountChange, signInWithEmail } from "./supabaseClient";
 import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
@@ -51,6 +53,10 @@ export function useIdleLoop() {
   const [state, setState] = useState<IdleState>(() => createIdleState());
   const [ready, setReady] = useState(false);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
+  // Cloud save: a save in the cloud that differs from this device's (the player picks one),
+  // when this device last backed up, the last problem, and the account's email.
+  const [cloudConflict, setCloudConflict] = useState<{ cloud: CloudRow; reason: "startup" | "backup" | "signIn" } | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<{ lastBackupAt: number; error: string | null; email: string | null; busy: boolean }>({ lastBackupAt: 0, error: null, email: null, busy: false });
   const [lastKills, setLastKills] = useState<KillBatch | null>(null);
   const [lastAchievements, setLastAchievements] = useState<AchievementBatch | null>(null);
   const achievementBatchRef = useRef(0);
@@ -157,10 +163,22 @@ export function useIdleLoop() {
     frameRef.current = null;
   }, []);
 
-  // ---- Launch: load, apply offline, start ----
+  // ---- Launch: load (the device save, or a newer cloud save), apply offline, start ----
   useEffect(() => {
     let cancelled = false;
-    loadIdleState().then((saved) => {
+    loadIdleState().then(async (deviceSave) => {
+      let saved = deviceSave;
+      if (cloudAvailable()) {
+        const choice = await startupChoice(deviceSave, 3500);
+        if (choice.use === "cloud") {
+          saved = choice.cloud.state;
+          await adoptCloud(choice.cloud).catch(() => undefined);
+        } else if (choice.use === "ask") {
+          setCloudConflict({ cloud: choice.cloud, reason: "startup" });
+        }
+        const at = await lastBackupAt();
+        setCloudStatus((c) => ({ ...c, lastBackupAt: at, email: currentAccount()?.email ?? null }));
+      }
       if (cancelled) return;
       loadedRef.current = true;
       if (saved) applyOffline(saved);
@@ -183,12 +201,13 @@ export function useIdleLoop() {
       previous = nextStatus;
       if (!ready) return;
       if (wasActive && nextStatus !== "active") {
-        // Settle time up to now, then stop and save with lastSeenAt = now.
+        // Settle time up to now, then stop and save with lastSeenAt = now (and back it up).
         const settled = advance(stateRef.current, pendingSecondsRef.current + (Date.now() - lastTickRef.current) / 1000).state;
         stateRef.current = settled;
         stopLoop();
         persistNow();
         setState(stateRef.current);
+        void cloudBackupRef.current();
       } else if (!wasActive && nextStatus === "active") {
         applyOffline(stateRef.current);
         startLoop();
@@ -196,6 +215,80 @@ export function useIdleLoop() {
     });
     return () => sub.remove();
   }, [ready, applyOffline, persistNow, startLoop, stopLoop]);
+
+  // ---- Cloud save ----
+  const cloudBackup = useCallback(async (force = false) => {
+    if (!cloudAvailable() || !loadedRef.current) return;
+    persistNow();
+    setCloudStatus((c) => ({ ...c, busy: true }));
+    const r = await backup(stateRef.current, force);
+    if (r.ok) setCloudStatus((c) => ({ ...c, busy: false, lastBackupAt: r.at, error: null, email: currentAccount()?.email ?? c.email }));
+    else if ("conflict" in r) {
+      setCloudStatus((c) => ({ ...c, busy: false }));
+      setCloudConflict((cur) => cur ?? { cloud: r.conflict, reason: "backup" });
+    } else setCloudStatus((c) => ({ ...c, busy: false, error: r.error }));
+  }, [persistNow]);
+  const cloudBackupRef = useRef(cloudBackup);
+  cloudBackupRef.current = cloudBackup;
+
+  // Back up every couple of minutes while playing (skipped when nothing changed or a choice is pending).
+  useEffect(() => {
+    if (!ready || !cloudAvailable()) return;
+    const t = setInterval(() => {
+      if (!cloudConflict) void cloudBackupRef.current();
+    }, IDLE_CONFIG.cloudBackupMs);
+    return () => clearInterval(t);
+  }, [ready, cloudConflict]);
+
+  useEffect(() => onAccountChange(() => setCloudStatus((c) => ({ ...c, email: currentAccount()?.email ?? null }))), []);
+
+  /** The player picked which save to keep. */
+  const resolveCloudConflict = useCallback(async (keep: "cloud" | "device") => {
+    const c = cloudConflict;
+    if (!c) return;
+    setCloudConflict(null);
+    if (keep === "cloud") {
+      await adoptCloud(c.cloud).catch(() => undefined);
+      pendingSecondsRef.current = 0;
+      applyOffline(c.cloud.state);
+      persistNow();
+      cue("collect");
+    } else {
+      await cloudBackup(true);
+    }
+  }, [cloudConflict, applyOffline, persistNow, cloudBackup]);
+
+  /** Add an email and password to this device's account (keeps the same save). */
+  const cloudAddEmail = useCallback(async (email: string, password: string) => {
+    setCloudStatus((c) => ({ ...c, busy: true, error: null }));
+    try {
+      await addEmail(email, password);
+      setCloudStatus((c) => ({ ...c, busy: false, email: currentAccount()?.email ?? null }));
+      await cloudBackup();
+      return null;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Couldn't add the email";
+      setCloudStatus((c) => ({ ...c, busy: false, error: msg }));
+      return msg;
+    }
+  }, [cloudBackup]);
+
+  /** Sign in to an existing account here; if it has a save, the player picks which to keep. */
+  const cloudSignIn = useCallback(async (email: string, password: string) => {
+    setCloudStatus((c) => ({ ...c, busy: true, error: null }));
+    try {
+      await signInWithEmail(email, password);
+      const cloud = await fetchCloud();
+      setCloudStatus((c) => ({ ...c, busy: false, email: currentAccount()?.email ?? null }));
+      if (cloud) setCloudConflict({ cloud, reason: "signIn" });
+      else await cloudBackup(true);
+      return null;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Couldn't sign in";
+      setCloudStatus((c) => ({ ...c, busy: false, error: msg }));
+      return msg;
+    }
+  }, [cloudBackup]);
 
   // ---- Actions ----
   /** Buy `count` levels, or as many as affordable for "max". */
@@ -397,6 +490,15 @@ export function useIdleLoop() {
     state,
     ready,
     offlineReport,
+    cloud: {
+      available: cloudAvailable(),
+      status: cloudStatus,
+      conflict: cloudConflict,
+      backupNow: () => cloudBackup(),
+      resolve: resolveCloudConflict,
+      addEmail: cloudAddEmail,
+      signIn: cloudSignIn
+    },
     dismissOfflineReport: () => {
       setOfflineReport(null);
       cue("collect");

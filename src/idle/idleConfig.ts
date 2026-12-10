@@ -329,6 +329,8 @@ export const IDLE_CONFIG = {
     matchRange: 150, // look for opponents within this many trophies first
     nameMax: 16
   },
+  // Cloud save: back up this often while playing (and whenever the app is put away).
+  cloudBackupMs: 120_000,
   combat: {
     // A full wave (and a Giant's size in HP and gold).
     waveSize: 5,

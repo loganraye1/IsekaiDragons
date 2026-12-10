@@ -1,89 +1,12 @@
-// The Arena's server: Supabase, through its plain web API (no SDK).
-//
-// Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (in .env, and
-// as repository variables for the web build). The anon key is meant to be
-// public: what each player may read and write is enforced by the database's
-// row-level security (see supabase/arena.sql).
-//
-// Each phone signs in anonymously once; the session is kept in AsyncStorage.
+// The Arena's server calls (Supabase tables arena_dragons and arena_battles;
+// see supabase/arena.sql). The connection itself is in supabaseClient.ts.
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { IDLE_CONFIG } from "./idleConfig";
 import { readSnapshot, type DragonSnapshot } from "./idlePvp";
-
-const URL = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
-const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
-const SESSION_KEY = "isekai-dragons/arena-session";
+import { rest, serverConfigured, signedIn } from "./supabaseClient";
 
 export function arenaOnline() {
-  return URL.length > 0 && KEY.length > 0;
-}
-
-type Session = { access: string; refresh: string; expiresAt: number; userId: string };
-let session: Session | null = null;
-
-async function auth(path: string, body: object): Promise<Session> {
-  const res = await fetch(`${URL}/auth/v1/${path}`, {
-    method: "POST",
-    headers: { apikey: KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) throw new Error(`Sign-in failed (${res.status})${res.status === 422 ? ": turn on anonymous sign-ins in Supabase" : ""}`);
-  const j = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number; user: { id: string } };
-  const s: Session = { access: j.access_token, refresh: j.refresh_token, expiresAt: Date.now() + (j.expires_in - 60) * 1000, userId: j.user.id };
-  await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(s));
-  return s;
-}
-
-// One sign-in at a time: calls made while one is in flight share it (otherwise
-// each would create its own anonymous player).
-let pending: Promise<Session> | null = null;
-
-/** A signed-in session: the saved one, refreshed if stale, or a new anonymous player. */
-function signedIn(): Promise<Session> {
-  if (session && session.expiresAt > Date.now()) return Promise.resolve(session);
-  if (!pending) pending = signIn().finally(() => (pending = null));
-  return pending;
-}
-
-async function signIn(): Promise<Session> {
-  if (!arenaOnline()) throw new Error("The Arena isn't connected to a server yet");
-  if (!session) {
-    try {
-      const raw = await AsyncStorage.getItem(SESSION_KEY);
-      session = raw ? (JSON.parse(raw) as Session) : null;
-    } catch {
-      session = null;
-    }
-  }
-  if (session && session.expiresAt > Date.now()) return session;
-  if (session) {
-    try {
-      session = await auth("token?grant_type=refresh_token", { refresh_token: session.refresh });
-      return session;
-    } catch {
-      // Refresh token gone: a new anonymous player below. (Arena progress lives in the save, not the server.)
-    }
-  }
-  session = await auth("signup", {});
-  return session;
-}
-
-async function rest<T>(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<T> {
-  const s = await signedIn();
-  const res = await fetch(`${URL}/rest/v1/${path}`, {
-    method: init.method ?? "GET",
-    headers: {
-      apikey: KEY,
-      Authorization: `Bearer ${s.access}`,
-      "Content-Type": "application/json",
-      ...(init.prefer ? { Prefer: init.prefer } : {})
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body)
-  });
-  if (!res.ok) throw new Error(`Arena server error (${res.status})`);
-  const text = await res.text();
-  return (text ? JSON.parse(text) : null) as T;
+  return serverConfigured();
 }
 
 export type ArenaPlayer = { id: string; name: string; snapshot: DragonSnapshot; trophies: number; wins: number; losses: number; updatedAt: string };

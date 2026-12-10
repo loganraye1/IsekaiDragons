@@ -38,6 +38,7 @@ import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
 import ArenaTab from "../idle/ui/ArenaTab";
+import CloudConflict from "../idle/ui/CloudConflict";
 
 const BATTLE_SHARE = 0.45;
 
@@ -88,7 +89,12 @@ export default function IdleScreen() {
   }
 
   if (idle.state.phase === "egg") {
-    return <IdleEggScreen idle={idle} />;
+    return (
+      <View style={{ flex: 1 }}>
+        <IdleEggScreen idle={idle} />
+        <CloudConflict idle={idle} />
+      </View>
+    );
   }
 
   // Phones only: cap the stage on wide windows (web/tablet) so it stays portrait-shaped.
@@ -120,6 +126,7 @@ export default function IdleScreen() {
               onReplayTips={idle.replayHints}
               onImport={idle.importSave}
               onLoadDevSave={idle.loadDevSave}
+              cloud={idle.cloud}
             />
           ) : tab === "gear" ? (
             <GearTab idle={idle} />
@@ -149,6 +156,7 @@ export default function IdleScreen() {
         ) : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
+        <CloudConflict idle={idle} />
       </View>
     </SafeAreaView>
   );
