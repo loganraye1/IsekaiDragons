@@ -11,8 +11,10 @@ import { Animated, Easing, Image, Pressable, SafeAreaView, ScrollView, StyleShee
 import { eggCrackStageImages, eggHatchAnimations, eggImages } from "../constants/assets";
 import { uiTheme } from "../constants/theme";
 import { dragonForms, elementTheme } from "../content";
-import { IDLE_CONFIG, type EggBoostId, type IdleElement } from "../idle/idleConfig";
-import { canHatch, eggBoostCost, hatchProgress } from "../idle/idleState";
+import { IDLE_CONFIG, type IdleElement, type TemperamentId } from "../idle/idleConfig";
+import { SIGNATURE } from "../idle/idleElements";
+import { currentFormName } from "../idle/idleForms";
+import { eggBoostCost, eggSpent } from "../idle/idleState";
 import { formatNumber } from "../idle/formatNumber";
 import type { IdleLoop } from "../idle/useIdleLoop";
 import { cue } from "../idle/feedback";
@@ -21,15 +23,6 @@ import SignInPrompt from "../idle/ui/SignInPrompt";
 
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
 
-const BOOST_TEXT: Record<EggBoostId, (level: number) => string> = {
-  warmth: (l) => `+${Math.round(l * IDLE_CONFIG.egg.boosts.warmth.effectPerLevel * 100)}% damage`,
-  gilding: (l) => `+${Math.round(l * IDLE_CONFIG.egg.boosts.gilding.effectPerLevel * 100)}% gold per kill`
-};
-
-function offlineRateLabel() {
-  const r: number = IDLE_CONFIG.offline.rateMultiplier;
-  return r >= 1 ? "full speed" : r === 0.5 ? "half speed" : `${Math.round(r * 100)}% speed`;
-}
 
 export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
   return (
@@ -47,12 +40,51 @@ export default function IdleEggScreen({ idle }: { idle: IdleLoop }) {
 
 // ---------- 1. Pick ----------
 
+// What each egg grows into and how it plays (the numbers come from the config).
+const PLAYSTYLE: Record<IdleElement, string> = {
+  fire: "Plays as: burst damage. Leans on Breath and Tail Swipe to push stages fast.",
+  water: "Plays as: control. Takes less damage, so it climbs steadily and safely, even while you're away.",
+  earth: "Plays as: a brawler. Breaks through Armored elites that stall other dragons.",
+  light: "Plays as: crits and healing. Outlasts enemies in long, hard fights.",
+  dark: "Plays as: boss slayer. Strongest against each stage's boss, elite or guardian wave."
+};
+
+function EggDetail({ element }: { element: IdleElement }) {
+  const theme = elementTheme[element];
+  const sig = SIGNATURE[element];
+  const beats = IDLE_CONFIG.spirits.beats[element];
+  const weakTo = (Object.keys(IDLE_CONFIG.spirits.beats) as IdleElement[]).find((e) => IDLE_CONFIG.spirits.beats[e] === element);
+  const forms = [0, 1, 2].map((tier) => currentFormName({ element, tier, evolvePath: tier > 0 ? [0] : [] }));
+  return (
+    <View style={[styles.card, { borderColor: theme.primary }]}>
+      <Text style={[styles.line, { color: theme.primary }]}>
+        {sig.name}: its signature effect
+      </Text>
+      <Text style={styles.muted}>{sig.short}</Text>
+      <Text style={styles.muted}>{PLAYSTYLE[element]}</Text>
+      <View style={styles.factRow}>
+        <Text style={styles.fact}>
+          Strong vs <Text style={{ color: elementTheme[beats].primary, fontWeight: "900" }}>{ELEMENT_NAME[beats]}</Text>
+        </Text>
+        {weakTo ? (
+          <Text style={styles.fact}>
+            Weak to <Text style={{ color: elementTheme[weakTo].primary, fontWeight: "900" }}>{ELEMENT_NAME[weakTo]}</Text>
+          </Text>
+        ) : null}
+      </View>
+      <Text style={styles.faint}>Grows into: {forms.join(" → ")} → more forms you choose as it evolves.</Text>
+    </View>
+  );
+}
+
+const ELEMENT_NAME: Record<IdleElement, string> = { fire: "Fire", water: "Water", earth: "Earth", light: "Light", dark: "Dark" };
+
 function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
   const [selected, setSelected] = useState<IdleElement | null>(null);
   return (
     <>
       <Text style={styles.title}>Choose your egg</Text>
-      <Text style={styles.muted}>Deep in the Warden's Vault, five eggs wait. Only one will hatch for you.</Text>
+      <Text style={styles.muted}>Deep in the Warden's Vault, five eggs wait. Only one will hatch for you. Its element sets your dragon's signature effect for the whole game.</Text>
       <View style={styles.eggGrid}>
         {IDLE_CONFIG.egg.elements.map((element) => {
           const form = eggForm(element);
@@ -63,9 +95,12 @@ function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
               key={element}
               onPress={() => setSelected(element)}
               style={[styles.eggCard, active && { borderColor: theme.primary, backgroundColor: `${theme.primary}22` }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${form?.name ?? element}: ${SIGNATURE[element].name}`}
             >
               <Image source={eggImages[element]} style={styles.eggThumb} resizeMode="contain" />
               <Text style={[styles.eggName, active && { color: theme.primary }]}>{form?.name ?? element}</Text>
+              <Text style={[styles.eggSig, { color: SIGNATURE[element].color }]}>{SIGNATURE[element].name}</Text>
               <Text style={styles.eggDesc} numberOfLines={3}>
                 {form?.description ?? ""}
               </Text>
@@ -73,6 +108,7 @@ function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
           );
         })}
       </View>
+      {selected ? <EggDetail element={selected} /> : <Text style={[styles.muted, styles.center]}>Tap an egg to learn about it.</Text>}
       <Pressable
         disabled={!selected}
         onPress={() => selected && onPick(selected)}
@@ -84,25 +120,25 @@ function PickEgg({ onPick }: { onPick: (element: IdleElement) => void }) {
   );
 }
 
-// ---------- 2. Charge + boosts, 3. Hatch ----------
+// ---------- 2. Shape the egg (stats + temperament), 3. Hatch ----------
 
-type Float = { id: number; x: number };
+function pct(x: number) {
+  return `${Math.round(x * 1000) / 10}%`;
+}
 
 function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
   const { state } = idle;
   const theme = elementTheme[element];
   const form = eggForm(element);
-  const progress = hatchProgress(state);
-  const ready = canHatch(state);
-  const crackStage = Math.min(3, Math.floor(progress * 4));
-
+  const cfg = IDLE_CONFIG.egg;
+  const spent = eggSpent(state.eggBoosts);
   const wobble = useRef(new Animated.Value(0)).current;
   const glow = useRef(new Animated.Value(0)).current;
-  const [floats, setFloats] = useState<Float[]>([]);
-  const floatId = useRef(0);
   const [hatching, setHatching] = useState(false);
+  const [confirmSwap, setConfirmSwap] = useState(false);
+  const ready = !!state.temperament;
+  const crackStage = Math.min(3, Math.floor((spent / cfg.budget) * 4));
 
-  // Gentle pulse once the egg is ready to hatch.
   useEffect(() => {
     if (!ready) return;
     const loop = Animated.loop(
@@ -116,13 +152,9 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
   }, [ready, glow]);
 
   function onTap() {
-    // Sound and haptic come from the tapEgg action (idle/feedback.ts).
     idle.tapEgg();
     wobble.setValue(0);
     Animated.timing(wobble, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    floatId.current += 1;
-    const f = { id: floatId.current, x: (Math.random() - 0.5) * 90 };
-    setFloats((list) => [...list.slice(-6), f]);
   }
 
   const rotate = wobble.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ["0deg", "-7deg", "6deg", "-3deg", "0deg"] });
@@ -130,79 +162,68 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
   const glowScale = glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
   const glowOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.35] });
 
-  if (hatching) {
-    return <HatchAnimation element={element} onDone={idle.hatch} />;
-  }
+  if (hatching) return <HatchAnimation element={element} onDone={idle.hatch} />;
 
   return (
     <>
       <Text style={[styles.title, { color: theme.primary }]}>{form?.name ?? element}</Text>
-      <Text style={styles.muted}>{form?.aura ?? ""}</Text>
+      <Text style={styles.muted}>{form?.aura ?? ""} Shape it before it hatches: what you choose here lasts the whole game.</Text>
 
-      {idle.offlineReport && idle.offlineReport.essenceGained > 0 ? (
-        <Pressable style={styles.banner} onPress={idle.dismissOfflineReport}>
-          <Text style={styles.line}>While you were away the egg gathered +{formatNumber(idle.offlineReport.essenceGained)} essence.</Text>
-          <Text style={styles.muted}>Tap to dismiss</Text>
-        </Pressable>
-      ) : null}
-
-      {/* The egg: tap to add essence */}
-      <Pressable onPress={onTap} style={styles.eggStage}>
-        {ready ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.eggGlow, { backgroundColor: theme.primary, opacity: glowOpacity, transform: [{ scale: glowScale }] }]}
-          />
-        ) : null}
-        <Animated.Image
-          source={eggCrackStageImages[element][crackStage]}
-          resizeMode="contain"
-          style={[styles.eggBig, { transform: [{ rotate }, { scale: squash }] }]}
-        />
-        {floats.map((f) => (
-          <TapFloat key={f.id} x={f.x} color={theme.primary} onDone={() => setFloats((list) => list.filter((g) => g.id !== f.id))} />
-        ))}
-        <Text style={styles.tapHint}>Tap the egg (+{IDLE_CONFIG.egg.essencePerTap})</Text>
+      <Pressable onPress={onTap} style={styles.eggStageSmall}>
+        {ready ? <Animated.View pointerEvents="none" style={[styles.eggGlow, { backgroundColor: theme.primary, opacity: glowOpacity, transform: [{ scale: glowScale }] }]} /> : null}
+        <Animated.Image source={eggCrackStageImages[element][crackStage]} resizeMode="contain" style={[styles.eggMid, { transform: [{ rotate }, { scale: squash }] }]} />
       </Pressable>
 
-      {/* Hatch meter */}
+      {/* Essence budget */}
       <View style={styles.card}>
         <View style={styles.row}>
-          <Text style={styles.line}>Hatch</Text>
-          <Text style={styles.muted}>
-            {formatNumber(Math.min(state.essenceEarned, IDLE_CONFIG.egg.hatchEssence))} / {formatNumber(IDLE_CONFIG.egg.hatchEssence)}
+          <Text style={styles.line}>Egg essence</Text>
+          <Text style={[styles.line, { color: theme.primary }]}>
+            {formatNumber(Math.floor(state.essence))} / {formatNumber(cfg.budget)}
           </Text>
         </View>
         <View style={styles.barTrack}>
-          <View style={[styles.barFill, { width: `${progress * 100}%`, backgroundColor: theme.primary }]} />
+          <View style={[styles.barFill, { width: `${(state.essence / cfg.budget) * 100}%`, backgroundColor: theme.primary }]} />
         </View>
-        <Text style={styles.muted}>
-          Essence {formatNumber(Math.floor(state.essence))} · +{IDLE_CONFIG.egg.essencePerSecond}/s on its own ({offlineRateLabel()} while away)
-        </Text>
+        <Text style={styles.muted}>Not enough to max everything: pick a focus. You can undo freely until it hatches; unspent essence fades.</Text>
       </View>
 
-      {/* Egg boosts */}
-      <Text style={styles.section}>Strengthen the egg</Text>
-      <Text style={styles.muted}>Boosts carry into your dragon for the whole game. Spending doesn't slow the hatch meter.</Text>
-      {IDLE_CONFIG.egg.boostOrder.map((id) => {
-        const b = IDLE_CONFIG.egg.boosts[id];
+      {/* Stats */}
+      <Text style={styles.section}>Egg stats</Text>
+      {cfg.boostOrder.map((id) => {
+        const b = cfg.boosts[id];
         const level = state.eggBoosts[id];
         const cost = eggBoostCost(id, level);
         const canBuy = cost !== null && state.essence >= cost;
         return (
-          <View key={id} style={styles.card}>
-            <View style={styles.row}>
+          <View key={id} style={styles.statCard}>
+            <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.line}>
-                {b.name} · {level}/{b.maxLevel}
+                {b.name} <Text style={styles.muted}>· +{pct(b.effectPerLevel)} {b.blurb} per level</Text>
               </Text>
-              <Text style={styles.muted}>{BOOST_TEXT[id](level)}</Text>
+              <View style={styles.pips}>
+                {cfg.levelCosts.map((_, i) => (
+                  <View key={i} style={[styles.pip, i < level && { backgroundColor: theme.primary, borderColor: theme.primary }]} />
+                ))}
+                <Text style={styles.muted}>{level > 0 ? ` +${pct(level * b.effectPerLevel)} ${b.blurb}` : " not taken"}</Text>
+              </View>
             </View>
-            <Pressable disabled={!canBuy} onPress={() => idle.buyEggBoost(id)} style={[styles.button, !canBuy && styles.buttonDisabled]}>
-              <Text style={styles.buttonText}>{cost === null ? "Maxed" : `+${Math.round(b.effectPerLevel * 100)}% — ${formatNumber(cost)} essence`}</Text>
+            <Pressable disabled={!canBuy} onPress={() => idle.buyEggBoost(id)} style={[styles.smallButton, !canBuy && styles.buttonDisabled, canBuy && { backgroundColor: theme.primary }]} accessibilityRole="button" accessibilityLabel={`Raise ${b.name}`}>
+              <Text style={styles.buttonText}>{cost === null ? "Max" : `${cost}`}</Text>
             </Pressable>
           </View>
         );
       })}
+      {spent > 0 ? (
+        <Pressable onPress={idle.resetEggBoosts} style={styles.linkButton} accessibilityRole="button">
+          <Text style={styles.link}>Undo all ({spent} essence back)</Text>
+        </Pressable>
+      ) : null}
+
+      {/* Temperament */}
+      <Text style={styles.section}>Temperament</Text>
+      <Text style={styles.muted}>Your dragon's role. It stays through every Evolve; you can choose again after each Rebirth.</Text>
+      <TemperamentChoices value={state.temperament} color={theme.primary} onPick={idle.setTemperament} />
 
       {/* Hatch */}
       <Pressable
@@ -212,27 +233,52 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
           setHatching(true);
         }}
         style={[styles.button, styles.hatchButton, { backgroundColor: theme.primary }, !ready && styles.buttonDisabled]}
+        accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>{ready ? "Hatch!" : `Hatching at ${Math.floor(progress * 100)}%`}</Text>
+        <Text style={styles.buttonText}>{ready ? "Hatch!" : "Choose a temperament to hatch"}</Text>
       </Pressable>
-      {ready ? <Text style={[styles.muted, styles.center]}>Leftover essence fades when the egg hatches.</Text> : null}
+      {ready && state.essence >= cfg.levelCosts[0] ? <Text style={[styles.muted, styles.center]}>You still have {Math.floor(state.essence)} essence to spend: it fades when the egg hatches.</Text> : null}
+      <Pressable
+        onPress={() => {
+          if (confirmSwap) idle.unpickEgg();
+          else setConfirmSwap(true);
+        }}
+        style={styles.linkButton}
+        accessibilityRole="button"
+      >
+        <Text style={styles.link}>{confirmSwap ? "Tap again to put this egg back" : "Choose a different egg"}</Text>
+      </Pressable>
     </>
   );
 }
 
-function TapFloat({ x, color, onDone }: { x: number; color: string; onDone: () => void }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(t, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onDone());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const y = t.interpolate({ inputRange: [0, 1], outputRange: [0, -70] });
-  const opacity = t.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 1, 0] });
+/** The five temperaments (also used after a Rebirth). */
+export function TemperamentChoices({ value, color, onPick }: { value: TemperamentId | null; color: string; onPick: (id: TemperamentId) => void }) {
   return (
-    <Animated.Text pointerEvents="none" style={[styles.tapFloat, { color, opacity, transform: [{ translateX: x }, { translateY: y }] }]}>
-      +{IDLE_CONFIG.egg.essencePerTap}
-    </Animated.Text>
+    <View style={styles.tempGrid}>
+      {IDLE_CONFIG.egg.temperamentOrder.map((id) => {
+        const t = IDLE_CONFIG.egg.temperaments[id];
+        const on = value === id;
+        return (
+          <Pressable key={id} onPress={() => onPick(id)} style={[styles.tempCard, on && { borderColor: color, backgroundColor: `${color}22` }]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+            <Text style={[styles.tempName, on && { color }]}>{t.name}</Text>
+            <Text style={styles.tempRole}>{t.role}</Text>
+            <Text style={styles.tempText}>{t.blurb}</Text>
+            <Text style={[styles.tempBonus, { color }]}>{temperamentText(id)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
+}
+
+const BONUS_NAME: Record<string, string> = { damage: "damage", hp: "HP", gold: "gold", speed: "attack speed", critChance: "crit chance", dodge: "dodge", doubleStrike: "combo", element: "signature power" };
+
+export function temperamentText(id: TemperamentId) {
+  const t = IDLE_CONFIG.egg.temperaments[id] as { bonuses: Record<string, number>; ore?: number };
+  const parts = Object.entries(t.bonuses).map(([k, v]) => `+${pct(v)} ${BONUS_NAME[k] ?? k}`);
+  if (t.ore) parts.push(`+${pct(t.ore)} Ore`);
+  return parts.join(" · ");
 }
 
 function HatchAnimation({ element, onDone }: { element: IdleElement; onDone: () => void }) {
@@ -318,5 +364,23 @@ const styles = StyleSheet.create({
   hatchButton: { paddingVertical: 16, marginTop: 6 },
   hatchStage: { height: 520, alignItems: "center", justifyContent: "center", gap: 10 },
   hatchAnim: { width: "100%", height: 460 },
-  resetButton: { alignItems: "center", paddingVertical: 12 }
+  resetButton: { alignItems: "center", paddingVertical: 12 },
+  faint: { color: c.faint, fontSize: 11 },
+  eggSig: { fontSize: 11, fontWeight: "900" },
+  factRow: { flexDirection: "row", gap: 14, flexWrap: "wrap" },
+  fact: { color: c.text, fontSize: 12 },
+  eggStageSmall: { height: 170, alignItems: "center", justifyContent: "center" },
+  eggMid: { width: 150, height: 150 },
+  statCard: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12, backgroundColor: c.panelRaised, borderWidth: 1, borderColor: c.border },
+  pips: { flexDirection: "row", alignItems: "center", gap: 5 },
+  pip: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: c.borderStrong },
+  smallButton: { minWidth: 62, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10, backgroundColor: c.gold, alignItems: "center" },
+  linkButton: { alignItems: "center", paddingVertical: 8 },
+  link: { color: c.muted, fontSize: 13, fontWeight: "700", textDecorationLine: "underline" },
+  tempGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tempCard: { width: "48.5%", padding: 10, borderRadius: 12, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.panelRaised, gap: 2 },
+  tempName: { color: c.text, fontSize: 15, fontWeight: "900" },
+  tempRole: { color: c.faint, fontSize: 10, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
+  tempText: { color: c.muted, fontSize: 11 },
+  tempBonus: { fontSize: 11, fontWeight: "800", marginTop: 2 }
 });

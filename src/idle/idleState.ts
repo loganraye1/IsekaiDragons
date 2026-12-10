@@ -8,6 +8,7 @@ import {
   MAX_TIER,
   type AbilityId,
   type EggBoostId,
+  type TemperamentId,
   type IdleElement,
   type RelicId,
   type RelicStat,
@@ -110,7 +111,8 @@ export type IdleState = {
   element: IdleElement | null; // chosen egg; null until picked. Look only.
   essence: number; // spendable egg essence
   essenceEarned: number; // lifetime egg essence; fills the hatch meter
-  eggBoosts: Record<EggBoostId, number>; // levels; permanent for the whole game
+  eggBoosts: Record<EggBoostId, number>; // levels (0-3); permanent for the whole game
+  temperament: TemperamentId | null; // picked at the egg and at each Rebirth; kept through Evolves
   gold: number;
   goldEarnedThisRun: number;
   soulfire: number;
@@ -190,7 +192,8 @@ export function createIdleState(now = Date.now()): IdleState {
     element: null,
     essence: 0,
     essenceEarned: 0,
-    eggBoosts: { warmth: 0, gilding: 0 },
+    eggBoosts: { might: 0, vitality: 0, swiftness: 0, fortune: 0, instinct: 0 },
+    temperament: null,
     gold: 0,
     goldEarnedThisRun: 0,
     soulfire: 0,
@@ -247,7 +250,7 @@ function signatureFor(state: IdleState) {
 
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
 function damageMultiplier(state: IdleState) {
-  return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
+  return eggBoostMultiplier(state, "might") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
 }
 
 /** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
@@ -456,7 +459,7 @@ export function dragonHp(state: IdleState) {
 
 /** 1 + level * effect for an egg boost. */
 export function eggBoostMultiplier(state: IdleState, id: EggBoostId) {
-  return 1 + state.eggBoosts[id] * IDLE_CONFIG.egg.boosts[id].effectPerLevel;
+  return 1 + (state.eggBoosts?.[id] ?? 0) * IDLE_CONFIG.egg.boosts[id].effectPerLevel;
 }
 
 export function attacksPerSecond(state: IdleState) {
@@ -484,7 +487,7 @@ export function goldMultiplier(state: IdleState) {
   const starscale = starscaleMultiplier(state.starscale);
   const rush = abilityActive(state, "goldRush") ? IDLE_CONFIG.abilities.list.goldRush.power : 1;
   const hoard = hoardPower(state, "deepPockets");
-  return plunder * eggBoostMultiplier(state, "gilding") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush;
+  return plunder * eggBoostMultiplier(state, "fortune") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush;
 }
 
 /** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
@@ -574,7 +577,7 @@ function applyKills(state: IdleState, n: number): IdleState {
   const zKey = zoneKey(currentFloor(state.tier, state.depth), zoneOf(state.stage));
   const guardianFirst = wave.guardian && stageEnd && !(st.guardiansBeaten ?? []).includes(zKey);
   const gReward = guardianFirst ? guardianReward(zoneOf(state.stage)) : { ore: 0, shards: 0 };
-  const ore = (stageEnd && !state.retreated ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore;
+  const ore = ((stageEnd && !state.retreated ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore) * oreMultiplier(state);
   // Spirit essence: elites and guardians while pushing on; a guardian's first clear pays more.
   const ess = IDLE_CONFIG.companions.essence;
   const guardianDone = !!wave.guardian && stageEnd;
@@ -763,7 +766,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
   }
 
   if (passFarming) farmSeconds += passStart - Math.max(0, t);
-  const farmOre = (farmSeconds / 3600) * IDLE_CONFIG.gear.ore.farmPerHour;
+  const farmOre = (farmSeconds / 3600) * IDLE_CONFIG.gear.ore.farmPerHour * oreMultiplier(s);
   const farmEssence = (farmSeconds / 3600) * IDLE_CONFIG.companions.essence.farmPerHour;
   if (farmOre > 0) {
     const f = s.forge ?? createForge();
@@ -1020,7 +1023,28 @@ const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = {
 
 export function statBonus(state: IdleState, stat: RelicStat) {
   const gear = GEAR_SHARED[stat];
-  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0);
+  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0) + eggStatBonus(state, stat) + temperamentBonus(state, stat);
+}
+
+/** Egg stats that add to a stat bonus (Might and Fortune multiply instead; see eggBoostMultiplier). */
+function eggStatBonus(state: IdleState, stat: RelicStat) {
+  const b = IDLE_CONFIG.egg.boosts;
+  if (stat === "hp") return (state.eggBoosts?.vitality ?? 0) * b.vitality.effectPerLevel;
+  if (stat === "speed") return (state.eggBoosts?.swiftness ?? 0) * b.swiftness.effectPerLevel;
+  if (stat === "critChance") return (state.eggBoosts?.instinct ?? 0) * b.instinct.effectPerLevel;
+  return 0;
+}
+
+/** The temperament's bonus to a stat. */
+export function temperamentBonus(state: Pick<IdleState, "temperament">, stat: RelicStat) {
+  const t = state.temperament ? IDLE_CONFIG.egg.temperaments[state.temperament] : null;
+  return (t?.bonuses as Partial<Record<RelicStat, number>> | undefined)?.[stat] ?? 0;
+}
+
+/** Ore income multiplier (Hoarder). */
+export function oreMultiplier(state: Pick<IdleState, "temperament">) {
+  const t = state.temperament ? (IDLE_CONFIG.egg.temperaments[state.temperament] as { ore?: number }) : null;
+  return 1 + (t?.ore ?? 0);
 }
 
 /** Average damage multiplier from crits: 1 + crit chance x crit bonus. */
@@ -1078,10 +1102,11 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
   const offer = rollRelicOffer(state, state.depth > 0 ? IDLE_CONFIG.floors.length - 1 : state.tier, rng);
   return {
     ...fresh,
-    // The egg is hatched once per game: element and egg boosts carry through every Evolve.
+    // The egg is hatched once per game: element, egg boosts and the temperament carry through every Evolve.
     phase: "fight",
     element: state.element,
     eggBoosts: state.eggBoosts,
+    temperament: state.temperament ?? null,
     // Relics and seen tips are kept for the whole game too.
     relics: state.relics,
     seenHints: state.seenHints,
@@ -1165,6 +1190,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     phase: "fight",
     element: state.element,
     eggBoosts: state.eggBoosts,
+    // A new life: pick a temperament again (the game asks).
+    temperament: null,
     relics: state.relics,
     seenHints: state.seenHints,
     achievements: state.achievements,
@@ -1394,34 +1421,50 @@ export function currentFloor(tier: number, depth = 0): VaultFloor {
 
 // ---------- Egg phase ----------
 
-function advanceEgg(state: IdleState, seconds: number): AdvanceResult {
-  const gained = Math.max(0, seconds) * IDLE_CONFIG.egg.essencePerSecond;
-  // No essence before an egg is picked.
-  if (!state.element || gained <= 0) return { state, kills: 0, attacks: 0, lastAttack: null, goldGained: 0, essenceGained: 0 };
-  return {
-    state: { ...state, essence: state.essence + gained, essenceEarned: state.essenceEarned + gained },
-    kills: 0,
-    attacks: 0,
-    lastAttack: null,
-    goldGained: 0,
-    essenceGained: gained
-  };
+// The egg waits for the player: nothing happens over time.
+function advanceEgg(state: IdleState, _seconds: number): AdvanceResult {
+  return { state, kills: 0, attacks: 0, lastAttack: null, goldGained: 0, essenceGained: 0 };
 }
 
+/** Take an egg: it comes with the essence budget to shape it. */
 export function chooseEgg(state: IdleState, element: IdleElement): IdleState {
   if (state.phase !== "egg" || state.element) return state;
-  return { ...state, element };
+  return { ...state, element, essence: IDLE_CONFIG.egg.budget, essenceEarned: IDLE_CONFIG.egg.hatchEssence, eggBoosts: createIdleState(0).eggBoosts };
 }
 
+/** Put the egg back to choose another (before hatching; the essence is refunded). */
+export function unpickEgg(state: IdleState): IdleState {
+  if (state.phase !== "egg" || !state.element) return state;
+  return { ...state, element: null, essence: 0, eggBoosts: createIdleState(0).eggBoosts, temperament: null };
+}
+
+/** Tapping the egg just wobbles it (and counts, for the achievement). */
 export function tapEgg(state: IdleState): IdleState {
   if (state.phase !== "egg" || !state.element) return state;
-  const add = IDLE_CONFIG.egg.essencePerTap;
-  return {
-    ...state,
-    essence: state.essence + add,
-    essenceEarned: state.essenceEarned + add,
-    stats: { ...state.stats, eggTaps: state.stats.eggTaps + 1 }
-  };
+  return { ...state, stats: { ...state.stats, eggTaps: state.stats.eggTaps + 1 } };
+}
+
+/** Essence spent on the egg's stats. */
+export function eggSpent(boosts: Record<EggBoostId, number>) {
+  let total = 0;
+  for (const id of IDLE_CONFIG.egg.boostOrder) for (let l = 0; l < (boosts[id] ?? 0); l += 1) total += IDLE_CONFIG.egg.levelCosts[l];
+  return total;
+}
+
+/** Undo every egg stat level (before hatching), refunding the essence. */
+export function resetEggBoosts(state: IdleState): IdleState {
+  if (state.phase !== "egg" || !state.element) return state;
+  const spent = eggSpent(state.eggBoosts);
+  if (spent === 0) return state;
+  return { ...state, essence: state.essence + spent, eggBoosts: createIdleState(0).eggBoosts };
+}
+
+/** Pick the temperament: at the egg, or after a Rebirth (or for an older save) when none is set. */
+export function setTemperament(state: IdleState, id: TemperamentId): IdleState {
+  if (!(id in IDLE_CONFIG.egg.temperaments)) return state;
+  if (state.phase === "egg" ? !state.element : !!state.temperament) return state;
+  if (state.temperament === id) return state;
+  return { ...state, temperament: id };
 }
 
 /** Time spent in the current life (game seconds, away time at the offline rate). */
@@ -1430,18 +1473,17 @@ export function lifeSeconds(state: IdleState) {
 }
 
 export function hatchProgress(state: IdleState) {
-  return Math.min(1, state.essenceEarned / IDLE_CONFIG.egg.hatchEssence);
+  return state.element ? 1 : 0;
 }
 
+/** The egg hatches whenever the player is ready (the screen asks for a temperament first). */
 export function canHatch(state: IdleState) {
-  return state.phase === "egg" && !!state.element && state.essenceEarned + EPSILON >= IDLE_CONFIG.egg.hatchEssence;
+  return state.phase === "egg" && !!state.element;
 }
 
-/** Cost of the next level of an egg boost, or null at max level. */
-export function eggBoostCost(id: EggBoostId, level: number) {
-  const b = IDLE_CONFIG.egg.boosts[id];
-  if (level >= b.maxLevel) return null;
-  return b.baseCost * Math.pow(b.costGrowth, level);
+/** Cost of an egg stat's next level, or null at the max (3). */
+export function eggBoostCost(_id: EggBoostId, level: number) {
+  return IDLE_CONFIG.egg.levelCosts[level] ?? null;
 }
 
 export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {

@@ -8,7 +8,7 @@ import { refreshBounties, type BountySlot } from "./idleBounties";
 import { defaultPath, formId, validFormChoice } from "./idleForms";
 import { markReachedHints } from "./idleHints";
 import { cleanForge, cleanGear, loadoutGear } from "./idleGear";
-import { createIdleState, createStats, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
+import { createIdleState, createStats, eggSpent, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -80,6 +80,25 @@ function migrate(raw: Record<string, unknown>): Partial<IdleState> | null {
   return null;
 }
 
+/**
+ * Egg stats from a save, levels 0-3. Older saves had Warm Shell (+5% damage)
+ * and Gilded Yolk (+5% gold) up to level 5: they become Might and Fortune at
+ * the level that gives at least the same bonus (8% a level).
+ */
+function cleanEggBoosts(raw: unknown): IdleState["eggBoosts"] {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const lvl = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? Math.min(3, v as number) : 0);
+  const old = (v: unknown, per: number, to: number) => (Number.isInteger(v) && (v as number) > 0 ? Math.min(3, Math.ceil(((v as number) * per) / to - 1e-9)) : 0);
+  const b = IDLE_CONFIG.egg.boosts;
+  return {
+    might: Math.max(lvl(o.might), old(o.warmth, 0.05, b.might.effectPerLevel)),
+    vitality: lvl(o.vitality),
+    swiftness: lvl(o.swiftness),
+    fortune: Math.max(lvl(o.fortune), old(o.gilding, 0.05, b.fortune.effectPerLevel)),
+    instinct: lvl(o.instinct)
+  };
+}
+
 export async function loadIdleState(): Promise<IdleState | null> {
   try {
     const raw = await AsyncStorage.getItem(IDLE_SAVE_KEY);
@@ -106,7 +125,8 @@ export function parseSave(raw: unknown): IdleState | null {
       ...parsed,
       version: 2,
       upgrades: { ...fresh.upgrades, ...parsed.upgrades },
-      eggBoosts: { ...fresh.eggBoosts, ...parsed.eggBoosts },
+      eggBoosts: cleanEggBoosts(parsed.eggBoosts),
+      temperament: typeof parsed.temperament === "string" && parsed.temperament in IDLE_CONFIG.egg.temperaments ? parsed.temperament : null,
       companions: cleanCompanions(parsed),
       ...cleanRelics(parsed),
       seenHints: Array.isArray(parsed.seenHints) ? parsed.seenHints.filter((h) => typeof h === "string") : [],
@@ -121,6 +141,8 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.hoard = cleanHoard(parsed.hoard);
     loaded.forge = cleanForge(parsed.forge, cleanGear(parsed.gear));
     loaded.gear = loadoutGear(loaded, loaded.forge.active);
+    // An egg still being shaped: the essence left is the budget minus what its stats cost.
+    if (loaded.phase === "egg" && loaded.element) loaded.essence = Math.max(0, IDLE_CONFIG.egg.budget - eggSpent(loaded.eggBoosts));
     // Spirit essence: a finite, non-negative number.
     const ess = Number(parsed.spiritEssence);
     loaded.spiritEssence = Number.isFinite(ess) && ess > 0 ? ess : 0;

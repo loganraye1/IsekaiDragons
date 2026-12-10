@@ -93,8 +93,9 @@ export default function IdleSettingsPanel({
         <Row label="Depth (Rebirths)" value={String(state.depth)} />
         <Row label="Starscale" value={`${state.starscale} (damage & gold ×${formatNumber(starscaleMultiplier(state.starscale))})`} />
         {IDLE_CONFIG.egg.boostOrder.map((id) => (
-          <Row key={id} label={IDLE_CONFIG.egg.boosts[id].name} value={`${state.eggBoosts[id]}/${IDLE_CONFIG.egg.boosts[id].maxLevel}`} />
+          <Row key={id} label={`Egg: ${IDLE_CONFIG.egg.boosts[id].name}`} value={`${state.eggBoosts[id]}/${IDLE_CONFIG.egg.levelCosts.length}`} />
         ))}
+        <Row label="Temperament" value={state.temperament ? IDLE_CONFIG.egg.temperaments[state.temperament].name : "not chosen"} />
       </View>
 
       <SaveBackupCard state={state} onImport={onImport} />

@@ -41,6 +41,7 @@ import ArenaTab from "../idle/ui/ArenaTab";
 import EventScene from "../idle/scenes/EventScene";
 import EventTab from "../idle/ui/EventTab";
 import EventBanner from "../idle/ui/EventBanner";
+import TemperamentPrompt from "../idle/ui/TemperamentPrompt";
 import CloudConflict from "../idle/ui/CloudConflict";
 
 const BATTLE_SHARE = 0.45;
@@ -164,6 +165,7 @@ export default function IdleScreen() {
         ) : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
+        <TemperamentPrompt idle={idle} />
         <CloudConflict idle={idle} />
       </View>
     </SafeAreaView>

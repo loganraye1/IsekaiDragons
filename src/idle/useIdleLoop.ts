@@ -5,11 +5,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
-import { IDLE_CONFIG, type AbilityId, type EggBoostId, type HoardId, type IdleElement, type RelicId, type UpgradeId } from "./idleConfig";
+import { IDLE_CONFIG, type AbilityId, type EggBoostId, type HoardId, type IdleElement, type RelicId, type TemperamentId, type UpgradeId } from "./idleConfig";
 import {
   buyHoard,
   advance,
   buyEggBoost,
+  resetEggBoosts,
+  setTemperament,
+  unpickEgg,
   buyUpgrade,
   buyCompanion,
   companionMaxAffordable,
@@ -438,6 +441,9 @@ export function useIdleLoop() {
     commit(next);
     cue("eggBoost");
   }, [commit]);
+  const resetBoosts = useCallback(() => gearAction(resetEggBoosts, "eggBoost"), [gearAction]);
+  const putEggBack = useCallback(() => gearAction(unpickEgg, "eggBoost"), [gearAction]);
+  const pickTemperament = useCallback((id: TemperamentId) => gearAction((s) => setTemperament(s, id), "buy"), [gearAction]);
 
   const doHatch = useCallback(() => {
     pendingSecondsRef.current = 0;
@@ -557,6 +563,9 @@ export function useIdleLoop() {
     pickEgg,
     tapEgg: tap,
     buyEggBoost: buyBoost,
+    resetEggBoosts: resetBoosts,
+    unpickEgg: putEggBack,
+    setTemperament: pickTemperament,
     hatch: doHatch,
     evolve: doEvolve,
     rebirth: doRebirth,

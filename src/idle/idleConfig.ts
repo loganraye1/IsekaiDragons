@@ -5,7 +5,8 @@
 export type UpgradeId = "claws" | "tail" | "breath" | "quickening" | "plunder" | "scales";
 export type VaultFloor = "light" | "water" | "earth" | "fire" | "dark";
 export type IdleElement = "fire" | "water" | "earth" | "light" | "dark";
-export type EggBoostId = "warmth" | "gilding";
+export type EggBoostId = "might" | "vitality" | "swiftness" | "fortune" | "instinct";
+export type TemperamentId = "striker" | "guardian" | "hoarder" | "tempest" | "mystic";
 export type RelicId =
   | "sunstoneFang"
   | "auroraFeather"
@@ -423,20 +424,34 @@ export const IDLE_CONFIG = {
   tiers: ["Hatchling", "Drake", "Young Dragon", "Dragon", "Ancient"],
 
   egg: {
-    // Essence gathered (lifetime, spending doesn't lower it) needed before Hatch unlocks.
+    // Kept for older saves and the balance sim (the hatch no longer waits on it).
     hatchEssence: 600,
-    // Trickles in on its own, offline too.
-    essencePerSecond: 1,
-    // Each tap on the egg.
-    essencePerTap: 3,
-    // Spend essence on these before hatching; they last the whole game.
+    // Picking an egg grants this much essence to shape it: not enough to max
+    // every stat, so the player picks a focus. Leftover essence fades at hatch.
+    budget: 900,
+    // Each egg stat has 3 levels; the cost of each level (essence).
+    levelCosts: [60, 150, 300],
+    // They last the whole game. Might and Fortune multiply damage and gold;
+    // the others add to the dragon's stat bonuses.
     boosts: {
-      // +5% damage per hit per level (multiplies Claws damage)
-      warmth: { name: "Warm Shell", stat: "damage", effectPerLevel: 0.05, baseCost: 50, costGrowth: 1.5, maxLevel: 5 },
-      // +5% gold per kill per level
-      gilding: { name: "Gilded Yolk", stat: "gold", effectPerLevel: 0.05, baseCost: 50, costGrowth: 1.5, maxLevel: 5 }
-    } satisfies Record<EggBoostId, { name: string; stat: "damage" | "gold"; effectPerLevel: number; baseCost: number; costGrowth: number; maxLevel: number }>,
-    boostOrder: ["warmth", "gilding"] as EggBoostId[],
+      might: { name: "Might", stat: "damage", effectPerLevel: 0.08, blurb: "damage per hit" },
+      vitality: { name: "Vitality", stat: "hp", effectPerLevel: 0.1, blurb: "max HP" },
+      swiftness: { name: "Swiftness", stat: "speed", effectPerLevel: 0.04, blurb: "attack speed" },
+      fortune: { name: "Fortune", stat: "gold", effectPerLevel: 0.08, blurb: "gold per kill" },
+      instinct: { name: "Instinct", stat: "critChance", effectPerLevel: 0.02, blurb: "crit chance" }
+    } satisfies Record<EggBoostId, { name: string; stat: "damage" | "hp" | "speed" | "gold" | "critChance"; effectPerLevel: number; blurb: string }>,
+    boostOrder: ["might", "vitality", "swiftness", "fortune", "instinct"] as EggBoostId[],
+    // A temperament is picked at the egg and again at every Rebirth (kept
+    // through Evolves). Bonuses add to the dragon's stat bonuses; ore
+    // multiplies Ore income.
+    temperaments: {
+      striker: { name: "Striker", role: "Damage", blurb: "Hits hard and lands crits.", bonuses: { damage: 0.15, critChance: 0.04 } },
+      guardian: { name: "Guardian", role: "Defense", blurb: "Tough hide; shrugs off blows and holds deep stages.", bonuses: { hp: 0.25, dodge: 0.05 } },
+      hoarder: { name: "Hoarder", role: "Wealth", blurb: "Gold and Ore pile up faster.", bonuses: { gold: 0.15 }, ore: 0.25 },
+      tempest: { name: "Tempest", role: "Speed", blurb: "Attacks faster and often strikes twice.", bonuses: { speed: 0.08, doubleStrike: 0.06 } },
+      mystic: { name: "Mystic", role: "Signature", blurb: "Its element's signature effect grows much stronger.", bonuses: { element: 0.4 } }
+    } satisfies Record<TemperamentId, { name: string; role: string; blurb: string; bonuses: Partial<Record<RelicStat, number>>; ore?: number }>,
+    temperamentOrder: ["striker", "guardian", "hoarder", "tempest", "mystic"] as TemperamentId[],
     elements: ["fire", "water", "earth", "light", "dark"] as IdleElement[]
   },
 
