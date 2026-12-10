@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { seedEnemiesMet } from "./idleRoster";
 import type { Treasure } from "./idleTreasure";
+import { cleanTalents } from "./idleTalents";
 import { cleanArena, readSnapshot } from "./idlePvp";
 import { cleanCosmetics, cleanEvent } from "./idleEvents";
 import { rotationLength } from "./idleCombat";
@@ -153,6 +154,7 @@ export function parseSave(raw: unknown): IdleState | null {
     loaded.bounties = cleanBounties(parsed.bounties);
     loaded.hoard = cleanHoard(parsed.hoard);
     loaded.treasure = cleanTreasure(parsed.treasure, loaded);
+    loaded.talents = cleanTalents(parsed.talents);
     loaded.forge = cleanForge(parsed.forge, cleanGear(parsed.gear));
     loaded.gear = loadoutGear(loaded, loaded.forge.active);
     // An egg still being shaped: the essence left is the budget minus what its stats cost.

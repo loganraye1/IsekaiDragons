@@ -42,6 +42,7 @@ import { rowStyles } from "./rowStyles";
 export { rowStyles };
 import GameIcon, { type IconName } from "./GameIcon";
 import FightStats from "./FightStats";
+import { TalentCard, TalentTreeModal } from "./TalentTree";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
 
@@ -97,6 +98,7 @@ export default function DragonTab({
   const { state } = idle;
   const evolveReady = canEvolve(state);
   const rebirthReady = canRebirth(state);
+  const [talentsOpen, setTalentsOpen] = useState(false);
 
   return (
     <View style={styles.root}>
@@ -151,6 +153,7 @@ export default function DragonTab({
           <>
             {evolveReady ? <EvolveChoice state={state} onEvolve={idle.evolve} /> : null}
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
+            <TalentCard state={state} onOpen={() => setTalentsOpen(true)} />
             {IDLE_CONFIG.upgradeOrder.map((id) => (
               <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
             ))}
@@ -158,6 +161,7 @@ export default function DragonTab({
           </>
         )}
       </ScrollView>
+      <TalentTreeModal state={state} visible={talentsOpen} onClose={() => setTalentsOpen(false)} onLearn={idle.learnTalent} onRespec={idle.respecTalents} />
     </View>
   );
 }

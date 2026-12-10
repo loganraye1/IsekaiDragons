@@ -60,6 +60,8 @@ import {
   type ForgeAllResult
 } from "./idleGear";
 import type { GearSlot } from "./idleConfig";
+import { learnTalent, respecTalents } from "./idleState";
+import type { TalentId } from "./idleTalents";
 import type { AttackKind } from "./idleCombat";
 
 export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean; jewels: JewelDrop };
@@ -460,6 +462,8 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  const learnTalentPoint = useCallback((id: TalentId) => gearAction((s) => learnTalent(s, id), "buy"), [gearAction]);
+  const respec = useCallback(() => gearAction(respecTalents, "buy"), [gearAction]);
   const doEvolve = useCallback((choice?: number) => {
     pendingSecondsRef.current = 0;
     const current = stateRef.current;
@@ -587,6 +591,8 @@ export function useIdleLoop() {
     setTemperament: pickTemperament,
     hatch: doHatch,
     evolve: doEvolve,
+    learnTalent: learnTalentPoint,
+    respecTalents: respec,
     rebirth: doRebirth,
     pickRelic,
     toggleRelic,

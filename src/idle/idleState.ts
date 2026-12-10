@@ -26,9 +26,10 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { arrived, attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrived, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
+import { addXp, canLearn, clearTalents, createTalents, learn, talentMods, TALENT_CONFIG, type TalentId, type Talents } from "./idleTalents";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -153,6 +154,8 @@ export type IdleState = {
   hoard: Partial<Record<HoardId, number>>;
   // Treasure pile (idleTreasure): jewels kept forever, and the gold earned this life (reset on Rebirth).
   treasure?: Treasure;
+  // The dragon's level (from kill XP) and talent tree; reset on Evolve and Rebirth.
+  talents?: Talents;
   // Gear (idleGear): equipped pieces and the Forge (Ore, Shards, XP, the piece waiting). Kept through every reset.
   gear: Partial<Record<GearSlot, GearPiece>>;
   forge: ForgeState;
@@ -222,6 +225,7 @@ export function createIdleState(now = Date.now()): IdleState {
     daily: { claimed: 0, lastDay: null },
     hoard: {},
     treasure: createTreasure(),
+    talents: createTalents(),
     gear: {},
     forge: createForge(),
     relics: {},
@@ -295,17 +299,17 @@ export function nextMilestone(level: number) {
 /** Claw damage to the front enemy (the dragon's own share), after multipliers. */
 export function clawDamage(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
-  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws) * damageMultiplier(state) * (1 + attackBonus(state, "claw"));
+  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws) * damageMultiplier(state) * (1 + attackBonus(state, "claw")) * talentMods(state.talents).claw;
 }
 
 /** Tail Swipe damage to each enemy around the dragon (0 until learned). */
 export function tailDamage(state: IdleState) {
-  return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * milestoneMultiplier(state.upgrades.tail ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "tail"));
+  return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * milestoneMultiplier(state.upgrades.tail ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "tail")) * talentMods(state.talents).tail;
 }
 
 /** Breath damage to every enemy in the wave (0 until learned). */
 export function breathDamage(state: IdleState) {
-  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * milestoneMultiplier(state.upgrades.breath ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "breath"));
+  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * milestoneMultiplier(state.upgrades.breath ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "breath")) * talentMods(state.talents).breath;
 }
 
 /** Companions' assist: added to the front enemy on every attack. */
@@ -350,8 +354,27 @@ export function loadout(state: IdleState): Loadout {
     bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     phase: state.wavePhase ?? 0,
+    ...talentLoadout(state),
     lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(state, "lifesteal") + sig.lifesteal)
   };
+}
+
+/** The talents' part of the loadout (only what's learned, so an empty tree changes nothing). */
+function talentLoadout(state: IdleState): Partial<Loadout> {
+  const m = talentMods(state.talents);
+  const out: Partial<Loadout> = {};
+  if (m.cleave) out.cleave = m.cleave;
+  if (m.execute) out.execute = m.execute;
+  if (m.killHeal) out.killHeal = m.killHeal * dragonMaxHp(state);
+  if (m.tailExtra) out.tailTargets = IDLE_CONFIG.combat.tailTargets + m.tailExtra;
+  if (m.wall) out.wall = m.wall;
+  if (m.tailEvery) out.tailEvery = m.tailEvery;
+  if (m.breathEvery) out.breathEvery = m.breathEvery;
+  if (m.fury) out.fury = m.fury;
+  if (m.burn) out.burn = m.burn;
+  if (m.aura) out.aura = m.aura;
+  if (m.terror) out.terror = m.terror;
+  return out;
 }
 
 // ---------- Stages and elite waves ----------
@@ -429,7 +452,7 @@ export function dragonMaxHp(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
   const floor = enemyHp(dragon.hpFloorStage, state.depth) * dragon.hpFloorMultiple;
   const scales = 1 + (state.upgrades.scales ?? 0) * upgrades.scales.effectPerLevel;
-  const hide = 1 + statBonus(state, "hp") + hoardLevel(state, "thickHide") * IDLE_CONFIG.hoard.list.thickHide.effect;
+  const hide = (1 + statBonus(state, "hp") + hoardLevel(state, "thickHide") * IDLE_CONFIG.hoard.list.thickHide.effect) * talentMods(state.talents).hp;
   return (dragon.hpPerDamage * damagePerHit(state) + floor) * scales * hide;
 }
 
@@ -631,6 +654,8 @@ function applyKills(state: IdleState, n: number): IdleState {
     forge: ore > 0 ? { ...forge, ore: forge.ore + ore } : forge,
     spiritEssence: (state.spiritEssence ?? 0) + essence,
     treasure: addJewels(state.treasure, jewels, reward),
+    // One XP a kill: the dragon levels up and earns talent points.
+    talents: addXp(state.talents, n),
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
@@ -754,7 +779,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     while (!fell && front < W) {
       const toNext = Math.max(0, l.interval - timer);
       // Everyone around the dragon wears it down until the next attack lands.
-      const rate = (arrived(l, a + 1, W, front) - front) * bite;
+      const rate = biters(l, a + 1, W, front) * bite;
       const span = Math.min(t, toNext);
       if (rate > 0 && hurt + rate * span >= maxHp) {
         t -= Math.max(0, (maxHp - hurt) / rate);
@@ -772,8 +797,10 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
       a += 1;
       attacks += 1;
       lastAttack = attackKind(l, a);
-      if (l.lifesteal) hurt = Math.max(0, hurt - l.lifesteal * attackDealt(l, a, W, front));
-      front = strike(l, a, damage, front);
+      const before = l.lifesteal ? sumOf(damage) : 0;
+      const next = strike(l, a, damage, front);
+      if (l.lifesteal || l.killHeal) hurt = Math.max(0, hurt - (l.lifesteal ? l.lifesteal * (sumOf(damage) - before) : 0) - (next - front) * (l.killHeal ?? 0));
+      front = next;
     }
     const killed = front - front0;
     if (killed > 0) {
@@ -1550,4 +1577,26 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
   return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, wavePhase: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
+}
+
+// ---------- Talents ----------
+
+/** Spend a talent point (no-op if it can't be learned). */
+export function learnTalent(state: IdleState, id: TalentId): IdleState {
+  const t = state.talents ?? createTalents();
+  if (state.phase !== "fight" || !canLearn(t, id)) return state;
+  return { ...state, talents: learn(t, id) };
+}
+
+/** Gold to take every talent point back: respecKills kills' worth at the current stage. */
+export function respecCost(state: IdleState) {
+  return killReward(state) * TALENT_CONFIG.respecKills;
+}
+
+/** Take every talent point back, for gold. */
+export function respecTalents(state: IdleState): IdleState {
+  const t = state.talents ?? createTalents();
+  const cost = respecCost(state);
+  if (state.phase !== "fight" || state.gold < cost || Object.keys(t.ranks).length === 0) return state;
+  return { ...state, gold: state.gold - cost, talents: clearTalents(t) };
 }

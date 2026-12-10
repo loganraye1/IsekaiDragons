@@ -35,6 +35,7 @@ function loadTs(name) {
 }
 
 const S = loadTs("idleState");
+const T = loadTs("idleTalents");
 const { IDLE_CONFIG, MAX_TIER } = loadTs("idleConfig");
 const A = loadTs("idleAchievements");
 const B = loadTs("idleBounties");
@@ -123,8 +124,21 @@ function spendEssence(state) {
   return state;
 }
 
+// Talents: each point on the first talent in this order that can be learned
+// (a Claw-first build that picks up the crowd talents as rows open).
+const TALENT_PLAN = ["sharpClaws", "rend", "execute", "bloodlust", "thickHide", "hotBreath", "quickCharge", "burningGround", "dreadRoar", "heavyTail", "scaledWall", "corneredFury", "wideSweep", "quickTail", "emberAura"];
+function spendTalents(state) {
+  for (let guard = 0; guard < 60; guard += 1) {
+    const id = TALENT_PLAN.find((t) => T.canLearn(state.talents, t));
+    if (!id) break;
+    state = S.learnTalent(state, id);
+  }
+  return state;
+}
+
 function buyAll(state) {
   state = spendEssence(state);
+  state = spendTalents(state);
   for (let b = bestBuy(state), guard = 0; b && state.gold >= b.cost && guard < 20000; b = bestBuy(state), guard += 1) {
     const key = b.kind === "companion" ? "comp" : b.id;
     SPENT[key] = (SPENT[key] ?? 0) + b.cost;
@@ -274,7 +288,8 @@ function run(seed) {
         })(),
         defeats: state.stats.defeats,
         jewels: Object.entries((state.treasure && state.treasure.jewels) || {}).map(([k, v]) => `${k[0]}${v}`).join(" "),
-        ore: state.stats.oreEarned
+        ore: state.stats.oreEarned,
+        level: T.dragonLevel(state.talents)
       });
     }
   }
@@ -301,7 +316,7 @@ if (!QUIET) {
   for (const d of show) {
     const i = log.indexOf(d);
     const perDay = i > 0 ? (d.ore - log[i - 1].ore) / Math.max(1, d.day - log[i - 1].day) : d.ore;
-    console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}  ${d.jewels}`);
+    console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}  ${d.jewels}  Lv${d.level}`);
     if (process.argv.includes("--spend")) {
       const prev = i > 0 ? log[i - 1].spent : {};
       const delta = Object.fromEntries(Object.keys(d.spent).map((k) => [k, d.spent[k] - (prev[k] ?? 0)]));

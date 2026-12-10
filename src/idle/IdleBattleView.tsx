@@ -26,7 +26,8 @@ import { SIGNATURE } from "./idleElements";
 // The front enemy's status from the dragon's signature effect.
 const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
 import { gearStat } from "./idleGear";
-import type { AttackKind } from "./idleCombat";
+import { breathEveryOf, type AttackKind } from "./idleCombat";
+import { dragonLevel } from "./idleTalents";
 import {
   waveAt,
   abilityActive,
@@ -38,6 +39,7 @@ import {
   companionGrowth,
   companionLevel,
   crowdAround,
+  loadout,
   currentEnemyHp,
   waveEnemyHp,
   killTime,
@@ -440,7 +442,11 @@ export default function IdleBattleView({
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
   const knockScale = knocked.interpolate({ inputRange: [0, 0.08, 0.2, 1], outputRange: [0.7, 1.1, 1, 1] });
   const hpRatio = Math.max(0, Math.min(1, dragonHp(state) / dragonMaxHp(state)));
-  const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % IDLE_CONFIG.combat.breathEvery;
+  // Quick Charge (a talent) charges Breath in fewer attacks; Wide Sweep lets Tail Swipe reach further.
+  const fightL = loadout(state);
+  const breathEvery = breathEveryOf(fightL);
+  const tailReachN = fightL.tailTargets ?? IDLE_CONFIG.combat.tailTargets;
+  const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % breathEvery;
   // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
   const farthest = slots.reduce<Slot | null>((a, b) => (!a || b.feet > a.feet ? b : a), null);
   const mouthY = groundHeight + dragonSize * (backArt ? 0.86 : 0.72);
@@ -455,7 +461,7 @@ export default function IdleBattleView({
   const goldY = goldFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -48] });
   const goldOpacity = goldFloat.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
   // Tail Swipe: a sweep round the ring (the ones it hits).
-  const tailReach = slots.filter((t) => t.around === "melee");
+  const tailReach = slots.filter((t) => !!t.around && t.rank < tailReachN);
   const swooshLeft = tailReach.length ? Math.min(...tailReach.map((t) => t.cx - sizeOf(t) * 0.55)) : laneCx - baseSize * 0.4;
   const swooshRight = tailReach.length ? Math.max(...tailReach.map((t) => t.cx + sizeOf(t) * 0.55)) : laneCx + baseSize * 0.4;
   const frontSize = frontSlot ? sizeOf(frontSlot) : baseSize * 0.6;
@@ -548,7 +554,7 @@ export default function IdleBattleView({
           crestFeet={farFeet + height * 0.03}
           toward={m.around ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
           inFront={m.around === "melee" && m.feet < ringCy}
-          hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.around === "melee") || m.rank === 0) ? hit.id : 0}
+          hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && !!m.around && m.rank < tailReachN) || m.rank === 0) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
         />
@@ -670,16 +676,19 @@ export default function IdleBattleView({
       </View>
       {/* Breath ultimate charge: every attack fills it, it fires when full, and it carries between waves */}
       {(state.upgrades.breath ?? 0) > 0 ? (
-        <View style={styles.charge} pointerEvents="none" accessibilityLabel={`Breath charge ${breathChargeShown} of ${IDLE_CONFIG.combat.breathEvery}`}>
+        <View style={styles.charge} pointerEvents="none" accessibilityLabel={`Breath charge ${breathChargeShown} of ${breathEvery}`}>
           <GameIcon name="breath" size={12} />
           <View style={styles.chargeTrack}>
-            {Array.from({ length: IDLE_CONFIG.combat.breathEvery - 1 }, (_, i) => (
-              <View key={i} style={[styles.chargePip, i < breathChargeShown && styles.chargePipOn, breathChargeShown === IDLE_CONFIG.combat.breathEvery - 1 && styles.chargePipFull]} />
+            {Array.from({ length: breathEvery - 1 }, (_, i) => (
+              <View key={i} style={[styles.chargePip, i < breathChargeShown && styles.chargePipOn, breathChargeShown === breathEvery - 1 && styles.chargePipFull]} />
             ))}
           </View>
         </View>
       ) : null}
-      <Text style={styles.tier}>{currentFormName(state)}</Text>
+      <Text style={styles.tier}>
+        {currentFormName(state)}
+        <Text style={styles.tierLevel}>{`  Lv ${dragonLevel(state.talents)}`}</Text>
+      </Text>
     </Animated.View>
   );
 }
@@ -1191,5 +1200,6 @@ const styles = StyleSheet.create({
   knockTitle: { color: "#ff8f9c", fontSize: 18, fontWeight: "900" },
   knockText: { color: c.text, fontSize: 12, fontWeight: "700" },
   farmingText: { color: "#7be0c0", fontWeight: "800" },
-  tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow }
+  tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow },
+  tierLevel: { color: "#d7c2ff", fontSize: 11, fontWeight: "900" },
 });

@@ -10,6 +10,7 @@
 // sim agree exactly.
 
 import { IDLE_CONFIG } from "./idleConfig";
+import { TALENT_CONFIG } from "./idleTalents";
 
 export type AttackKind = "claw" | "tail" | "breath";
 
@@ -26,16 +27,54 @@ export type Loadout = {
   shielded?: boolean; // Shielded elite: Claws and companions do nothing until the first Breath / Tail Swipe
   lifesteal?: number; // the dragon heals this share of the damage each attack deals (gear)
   phase?: number; // attacks already charged into the rotation when this wave began (0..rotationLength-1)
+  // Talents (idleTalents.ts); absent = none.
+  cleave?: number; // Rend: the next enemy around takes this share of a Claw
+  execute?: number; // Execute: extra Claw share on enemies under executeBelow HP
+  killHeal?: number; // Bloodlust: HP healed per kill (absolute)
+  tailTargets?: number; // how many around the dragon a Tail Swipe reaches (Wide Sweep)
+  wall?: number; // Scaled Wall: bite cut for each enemy past wallFree around the dragon
+  tailEvery?: number; // Quick Tail
+  breathEvery?: number; // Quick Charge
+  fury?: number; // Cornered Fury: dragon damage share per enemy around
+  burn?: number; // Burning Ground: share of a Breath to everyone around, for a few attacks after one
+  aura?: number; // Ember Aura: share of a Claw to everyone around, every attack
+  terror?: number; // Dread Roar: bite cut for a few attacks after a Breath
 };
+
+type Rotation = Pick<Loadout, "tail" | "breath" | "inferno" | "phase" | "tailEvery" | "breathEvery">;
 
 const EPSILON = 1e-9;
 const MAX_WAVE_ATTACKS = 2_000_000;
 
-/** Attacks in one full rotation (Breath charge and Tail Swipe both line up again). */
+/** Attacks in one full rotation (Breath charge and Tail Swipe both line up again, with or without the Quick talents). */
 export function rotationLength() {
   const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
   const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
-  return (breathEvery * tailEvery) / gcd(breathEvery, tailEvery);
+  return [breathEvery, tailEvery, TALENT_CONFIG.quickBreathEvery, TALENT_CONFIG.quickTailEvery].reduce((m, n) => (m * n) / gcd(m, n), 1);
+}
+
+/** Attacks a Breath takes to charge with this loadout. */
+export function breathEveryOf(l: Pick<Loadout, "breathEvery">) {
+  return l.breathEvery ?? IDLE_CONFIG.combat.breathEvery;
+}
+
+/** Was one of the few attacks just before attack `a` of this wave a Breath? (Burning Ground, Dread Roar) */
+export function breathJustFired(l: Rotation, a: number) {
+  for (let j = Math.max(1, a - TALENT_CONFIG.afterBreathAttacks); j < a; j += 1) if (attackKind(l, j) === "breath") return true;
+  return false;
+}
+
+/**
+ * How hard the crowd bites in the gap before attack `a`, in enemies' worth:
+ * everyone around the dragon, the ones past wallFree weaker with Scaled Wall,
+ * all weaker just after a Breath with Dread Roar.
+ */
+export function biters(l: Loadout, a: number, size: number, front: number) {
+  const n = arrived(l, a, size, front) - front;
+  const free = TALENT_CONFIG.wallFree;
+  const wall = l.wall ?? 0;
+  const eff = wall > 0 && n > free ? free + (n - free) * (1 - wall) : n;
+  return (l.terror ?? 0) > 0 && breathJustFired(l, a) ? eff * (1 - (l.terror ?? 0)) : eff;
 }
 
 /**
@@ -62,8 +101,9 @@ export function breathCharge(attacks: number) {
  * which fires on every breathEvery-th attack, and a Tail Swipe comes on every
  * tailEvery-th.
  */
-export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno" | "phase">, a: number): AttackKind {
-  const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
+export function attackKind(l: Rotation, a: number): AttackKind {
+  const breathEvery = l.breathEvery ?? IDLE_CONFIG.combat.breathEvery;
+  const tailEvery = l.tailEvery ?? IDLE_CONFIG.combat.tailEvery;
   if (l.inferno) return "breath";
   const n = (l.phase ?? 0) + a;
   if (l.breath > 0 && n % breathEvery === 0) return "breath";
@@ -82,11 +122,11 @@ export function attackKind(l: Pick<Loadout, "tail" | "breath" | "inferno" | "pha
  * Swipe, or, with neither learned, the shield cracks by itself after a full
  * Breath charge of Claw hits (so a Claw-only dragon is slowed, never stuck).
  */
-export function shieldBreakAttack(l: Pick<Loadout, "tail" | "breath" | "inferno" | "phase">): number {
+export function shieldBreakAttack(l: Rotation): number {
   if (l.inferno) return 1;
   const len = rotationLength();
   for (let a = 1; a <= len; a += 1) if (attackKind(l, a) !== "claw") return a;
-  return IDLE_CONFIG.combat.breathEvery;
+  return breathEveryOf(l);
 }
 
 /** Damage attack `a` deals with `front` the first enemy standing (overkill included), for lifesteal. */
@@ -95,7 +135,7 @@ export function attackDealt(l: Loadout, a: number, size: number, front: number):
   const kind = attackKind(l, a);
   const blocked = l.shielded && a < shieldBreakAttack(l);
   if (kind === "breath") return (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * (size - front) + (blocked ? 0 : l.assist);
-  if (kind === "tail") return l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front) - front) + (blocked ? 0 : l.assist);
+  if (kind === "tail") return l.tail * Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front) - front) + (blocked ? 0 : l.assist);
   return blocked ? 0 : l.claw + l.assist;
 }
 
@@ -104,15 +144,24 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
   const kind = attackKind(l, a);
   // Shield still up: Claws and companions bounce off.
   if (l.shielded && a < shieldBreakAttack(l)) return front;
+  const reach = arrived(l, a, size, front);
+  // Cornered Fury: the dragon hits harder the more enemies are around it.
+  const fury = 1 + (l.fury ?? 0) * (reach - front);
   if (kind === "breath") {
-    const breath = l.inferno ? Math.max(l.breath, l.claw) : l.breath;
+    const breath = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * fury;
     for (let i = front; i < size; i += 1) damage[i] += breath;
   } else if (kind === "tail") {
-    const end = Math.min(arrived(l, a, size, front), front + IDLE_CONFIG.combat.tailTargets);
-    for (let i = front; i < end; i += 1) damage[i] += l.tail;
+    const end = Math.min(reach, front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));
+    for (let i = front; i < end; i += 1) damage[i] += l.tail * fury;
   } else {
-    damage[front] += l.claw;
+    // Execute: a low enemy takes more; Rend: the next one around takes a share.
+    const low = (l.execute ?? 0) > 0 && l.hp - damage[front] <= l.hp * TALENT_CONFIG.executeBelow;
+    damage[front] += l.claw * fury * (low ? 1 + (l.execute ?? 0) : 1);
+    if ((l.cleave ?? 0) > 0 && front + 1 < reach) damage[front + 1] += l.claw * fury * (l.cleave ?? 0);
   }
+  // Burning Ground (just after a Breath) and Ember Aura (always) hit everyone around.
+  const around = ((l.burn ?? 0) > 0 && l.breath > 0 && breathJustFired(l, a) ? l.breath * fury * (l.burn ?? 0) : 0) + l.claw * (l.aura ?? 0);
+  if (around > 0) for (let i = front; i < reach; i += 1) damage[i] += around;
   damage[front] += l.assist;
   let f = front;
   while (f < size && damage[f] >= l.hp - EPSILON * Math.max(1, l.hp)) f += 1;
@@ -131,8 +180,11 @@ const waveCache = new Map<string, { attacks: number; standing: number; peak: num
 
 function freshWaveRun(l: Loadout, size: number) {
   const steal = l.lifesteal ?? 0;
-  const perGap = steal > 0 ? (l.bite ?? 0) * l.interval : 0;
-  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}|${l.phase ?? 0}|${l.interval}`;
+  const killHeal = l.killHeal ?? 0;
+  const healing = steal > 0 || killHeal > 0;
+  const perGap = healing ? (l.bite ?? 0) * l.interval : 0;
+  const key = [l.claw, l.tail, l.breath, l.assist, l.hp, size, l.inferno ? 1 : 0, l.shielded ? 1 : 0, steal, perGap, l.phase ?? 0, l.interval,
+    l.cleave ?? 0, l.execute ?? 0, killHeal, l.tailTargets ?? 0, l.wall ?? 0, l.tailEvery ?? 0, l.breathEvery ?? 0, l.fury ?? 0, l.burn ?? 0, l.aura ?? 0, l.terror ?? 0].join("|");
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
@@ -142,20 +194,29 @@ function freshWaveRun(l: Loadout, size: number) {
   let hurt = 0;
   let peak = 0;
   while (front < size && a < MAX_WAVE_ATTACKS) {
-    const near = arrived(l, a + 1, size, front) - front;
+    const near = biters(l, a + 1, size, front);
     standing += near;
     a += 1;
-    if (steal > 0) {
+    if (healing) {
       hurt += near * perGap;
       peak = Math.max(peak, hurt);
-      hurt = Math.max(0, hurt - steal * attackDealt(l, a, size, front));
-    }
-    front = strike(l, a, damage, front);
+      const before = steal > 0 ? sumOf(damage) : 0;
+      const next = strike(l, a, damage, front);
+      hurt = Math.max(0, hurt - (steal > 0 ? steal * (sumOf(damage) - before) : 0) - (next - front) * killHeal);
+      front = next;
+    } else front = strike(l, a, damage, front);
   }
   const result = front < size ? { attacks: Infinity, standing: Infinity, peak: Infinity } : { attacks: a, standing, peak };
   if (waveCache.size > 4000) waveCache.clear();
   waveCache.set(key, result);
   return result;
+}
+
+/** Damage dealt so far to a wave (overkill included): lifesteal heals off what each attack adds. */
+export function sumOf(damage: number[]) {
+  let s = 0;
+  for (const x of damage) s += x;
+  return s;
 }
 
 /** Attacks needed to clear a fresh wave of `size` enemies (Infinity if hopeless). */
@@ -171,18 +232,27 @@ export function waveAttacks(l: Loadout, size: number = IDLE_CONFIG.combat.waveSi
 export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
   if (bite <= 0) return 0;
-  const best = Math.max(l.claw, l.tail, l.inferno ? Math.max(l.breath, l.claw) : l.breath) + l.assist;
+  // Upper bounds on what one attack can do (talents at their strongest).
+  const furyMax = 1 + (l.fury ?? 0) * size;
+  const breathHit = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * furyMax;
+  const clawHit = l.claw * furyMax * (1 + (l.execute ?? 0));
+  const aroundHit = l.breath * furyMax * (l.burn ?? 0) + l.claw * (l.aura ?? 0);
+  const best = Math.max(clawHit, l.tail * furyMax, breathHit) + aroundHit + l.assist;
   if (best <= 0 || (l.shielded && !Number.isFinite(shieldBreakAttack(l)))) return Infinity;
-  // Until the front enemy falls every enemy stands; each attack heals at most
+  // Until the front enemy falls everyone who has arrived stands (nobody falls
+  // before the front one, so no Bloodlust either); each attack heals at most
   // lifesteal x the most one attack can deal.
-  const breathAll = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * size;
-  const maxHeal = (l.lifesteal ?? 0) * (Math.max(l.claw, l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, size), breathAll) + l.assist);
+  const targets = Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, size);
+  const maxHeal = (l.lifesteal ?? 0) * (Math.max(clawHit * (1 + (l.cleave ?? 0)), l.tail * furyMax * targets, breathHit * size) + aroundHit * size + l.assist);
   const k = Math.ceil(l.hp / best - EPSILON);
+  // Bites at their weakest (Scaled Wall, and Dread Roar as if always on).
+  const free = TALENT_CONFIG.wallFree;
+  const weakest = (n: number) => (n > free ? free + (n - free) * (1 - (l.wall ?? 0)) : n) * (1 - (l.terror ?? 0));
   // Attacks until the whole crowd has arrived; after that all of it stands.
   const full = Math.min(k, Math.ceil(((size - IDLE_CONFIG.combat.crowd.opening) * IDLE_CONFIG.combat.crowd.arriveSeconds) / l.interval) + 1, 100_000);
   let sum = 0;
-  for (let a = 1; a <= full; a += 1) sum += arrived(l, a, size, 0) * bite * l.interval - maxHeal;
-  sum += Math.max(0, k - full) * (size * bite * l.interval - maxHeal);
+  for (let a = 1; a <= full; a += 1) sum += weakest(arrived(l, a, size, 0)) * bite * l.interval - maxHeal;
+  sum += Math.max(0, k - full) * (weakest(size) * bite * l.interval - maxHeal);
   return sum <= 0 ? 0 : sum;
 }
 
@@ -190,8 +260,8 @@ export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.wave
 export function waveHurt(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
   if (bite <= 0) return 0;
-  // Without lifesteal damage only grows, so the peak is the total.
-  if (!(l.lifesteal ?? 0)) return freshWaveRun(l, size).standing * l.interval * bite;
+  // Without healing damage only grows, so the peak is the total.
+  if (!(l.lifesteal ?? 0) && !(l.killHeal ?? 0)) return freshWaveRun(l, size).standing * l.interval * bite;
   return freshWaveRun(l, size).peak;
 }
 
