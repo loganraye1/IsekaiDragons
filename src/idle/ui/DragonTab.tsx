@@ -64,14 +64,14 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
       const every = IDLE_CONFIG.combat.tailEvery;
       const targets = IDLE_CONFIG.combat.tailTargets;
       return level === 0
-        ? `Learn it: every ${every}th attack sweeps the front ${targets} enemies`
-        : `${formatNumber(tailDamage(state))} damage to the front ${targets} · every ${every}th attack${milestoneNote(level)}`;
+        ? `Learn it: every ${every}th attack sweeps everyone around the dragon (up to ${targets})`
+        : `${formatNumber(tailDamage(state))} damage to everyone around the dragon (up to ${targets}) · every ${every}th attack${milestoneNote(level)}`;
     }
     case "breath": {
       const every = IDLE_CONFIG.combat.breathEvery;
       return level === 0
-        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on every enemy`
-        : `${formatNumber(breathDamage(state))} damage to every enemy · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
+        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on the whole crowd`
+        : `${formatNumber(breathDamage(state))} damage to the whole crowd · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
     }
     case "ferocity":
       return `+${Math.round(level * u.effectPerLevel * 100)}% damage · Claws, Tail Swipe, Breath and spirits all hit harder`;

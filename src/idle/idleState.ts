@@ -26,7 +26,7 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrived, attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 
@@ -298,7 +298,7 @@ export function clawDamage(state: IdleState) {
   return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws) * damageMultiplier(state) * (1 + attackBonus(state, "claw"));
 }
 
-/** Tail Swipe damage to each of the front enemies (0 until learned). */
+/** Tail Swipe damage to each enemy around the dragon (0 until learned). */
 export function tailDamage(state: IdleState) {
   return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * milestoneMultiplier(state.upgrades.tail ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "tail"));
 }
@@ -386,7 +386,7 @@ export function stageWaves(stage: number, depth = 0, tier?: number): number[] {
   return sizes;
 }
 
-/** Enemies in an ordinary wave for a form (tier): one at a time as a Hatchling, more later. Full size if no tier given. */
+/** Enemies in an ordinary wave (a crowd) for a form (tier): small crowds as a Hatchling, bigger later. Full size if no tier given. */
 export function ordinaryWaveSize(tier?: number) {
   const { waveSizes, waveSize } = IDLE_CONFIG.combat;
   if (tier === undefined) return waveSize;
@@ -449,12 +449,18 @@ export function waveHurtAt(state: IdleState, stage = state.stage) {
   return worst;
 }
 
-/** Would the dragon live through every wave of `stage` (each from full HP)? */
+/**
+ * Would the dragon live through every wave of `stage` (each from full HP)?
+ * Checked at every point of the attack rotation a wave can start on: against
+ * a crowd, when the Breath lands matters, and the rotation can't be foreseen.
+ */
 export function survivesStage(state: IdleState, stage = state.stage) {
   const maxHp = dragonMaxHp(state);
+  const len = rotationLength();
   let start = 0;
   for (const size of stageWaves(stage, state.depth, state.tier)) {
-    if (!waveSafe(loadout({ ...state, stage, killsInStage: start }), maxHp, size)) return false;
+    const l = loadout({ ...state, stage, killsInStage: start });
+    for (let p = 0; p < len; p += 1) if (!waveSafe({ ...l, phase: p }, maxHp, size)) return false;
     start += size;
   }
   return true;
@@ -548,6 +554,14 @@ export function waveTime(state: IdleState) {
 /** Average seconds per kill at the current stage (an ordinary wave's time / its size). */
 export function killTime(state: IdleState) {
   return waveTime(state) / ordinaryWaveSize(state.tier);
+}
+
+/** How many of the current crowd are around the dragon right now (arrived and standing). */
+export function crowdAround(state: IdleState) {
+  const w = currentWave(state);
+  const f = waveFront(state);
+  if (f >= w.size) return 0;
+  return arrived(loadout(state), state.waveAttacks + 1, w.size, f) - f;
 }
 
 /** Index in the current wave of the front enemy (the ones before it have fallen). */
@@ -739,8 +753,8 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     let fell = !!l.shielded && a < shieldBreakAttack(l) && !Number.isFinite(shieldBreakAttack(l));
     while (!fell && front < W) {
       const toNext = Math.max(0, l.interval - timer);
-      // The standing enemies wear the dragon down until the next attack lands.
-      const rate = (W - front) * bite;
+      // Everyone around the dragon wears it down until the next attack lands.
+      const rate = (arrived(l, a + 1, W, front) - front) * bite;
       const span = Math.min(t, toNext);
       if (rate > 0 && hurt + rate * span >= maxHp) {
         t -= Math.max(0, (maxHp - hurt) / rate);

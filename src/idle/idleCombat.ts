@@ -1,5 +1,10 @@
-// Wave combat: enemies charge in as a wave and the dragon works through them
-// with a fixed attack rotation (Breath, Tail Swipe, Claw; see IDLE_CONFIG.combat).
+// Crowd combat: each wave is a crowd that streams down the lane and piles in
+// around the dragon (the first few at once, then one every arriveSeconds; when
+// the dragon has nothing in reach the next one steps straight up). Everyone
+// around the dragon bites. The dragon works through them with a fixed attack
+// rotation: Claw hits the front enemy, Tail Swipe everyone around the dragon
+// (up to tailTargets), Breath the whole crowd, the ones still coming included.
+// See IDLE_CONFIG.combat.
 // Pure numbers only: idleState builds a Loadout from the game state and calls
 // these. Everything is deterministic, so live play, offline catch-up and the
 // sim agree exactly.
@@ -31,6 +36,19 @@ export function rotationLength() {
   const { breathEvery, tailEvery } = IDLE_CONFIG.combat;
   const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
   return (breathEvery * tailEvery) / gcd(breathEvery, tailEvery);
+}
+
+/**
+ * Enemies of a crowd that have reached the dragon by attack `a` (counted from
+ * 1, attack timer 0 at the crowd's start), with `front` the first one standing:
+ * the ones that arrived while the gap before attack a began, and never fewer
+ * than front + 1 (with nothing in reach the next one steps straight up).
+ */
+export function arrived(l: Pick<Loadout, "interval">, a: number, size: number, front: number): number {
+  const { opening, arriveSeconds } = IDLE_CONFIG.combat.crowd;
+  const t = Math.max(0, a - 1) * l.interval;
+  const due = opening + Math.floor(t / arriveSeconds + EPSILON);
+  return Math.min(size, Math.max(front + 1, due));
 }
 
 /** Breath charge (0..breathEvery-1) after `attacks` attacks into the rotation. */
@@ -77,7 +95,7 @@ export function attackDealt(l: Loadout, a: number, size: number, front: number):
   const kind = attackKind(l, a);
   const blocked = l.shielded && a < shieldBreakAttack(l);
   if (kind === "breath") return (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * (size - front) + (blocked ? 0 : l.assist);
-  if (kind === "tail") return l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, size - front) + (blocked ? 0 : l.assist);
+  if (kind === "tail") return l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front) - front) + (blocked ? 0 : l.assist);
   return blocked ? 0 : l.claw + l.assist;
 }
 
@@ -90,7 +108,7 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
     const breath = l.inferno ? Math.max(l.breath, l.claw) : l.breath;
     for (let i = front; i < size; i += 1) damage[i] += breath;
   } else if (kind === "tail") {
-    const end = Math.min(size, front + IDLE_CONFIG.combat.tailTargets);
+    const end = Math.min(arrived(l, a, size, front), front + IDLE_CONFIG.combat.tailTargets);
     for (let i = front; i < end; i += 1) damage[i] += l.tail;
   } else {
     damage[front] += l.claw;
@@ -114,7 +132,7 @@ const waveCache = new Map<string, { attacks: number; standing: number; peak: num
 function freshWaveRun(l: Loadout, size: number) {
   const steal = l.lifesteal ?? 0;
   const perGap = steal > 0 ? (l.bite ?? 0) * l.interval : 0;
-  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}|${l.phase ?? 0}`;
+  const key = `${l.claw}|${l.tail}|${l.breath}|${l.assist}|${l.hp}|${size}|${l.inferno ? 1 : 0}|${l.shielded ? 1 : 0}|${steal}|${perGap}|${l.phase ?? 0}|${l.interval}`;
   const hit = waveCache.get(key);
   if (hit !== undefined) return hit;
   const damage = new Array<number>(size).fill(0);
@@ -124,10 +142,11 @@ function freshWaveRun(l: Loadout, size: number) {
   let hurt = 0;
   let peak = 0;
   while (front < size && a < MAX_WAVE_ATTACKS) {
-    standing += size - front;
+    const near = arrived(l, a + 1, size, front) - front;
+    standing += near;
     a += 1;
     if (steal > 0) {
-      hurt += (size - front) * perGap;
+      hurt += near * perGap;
       peak = Math.max(peak, hurt);
       hurt = Math.max(0, hurt - steal * attackDealt(l, a, size, front));
     }
@@ -145,9 +164,9 @@ export function waveAttacks(l: Loadout, size: number = IDLE_CONFIG.combat.waveSi
 }
 
 /**
- * A cheap floor on waveHurt: all enemies stand at least until the front one
- * falls, which takes at least hp / (the most any attack does to it) attacks.
- * Lets hopeless waves be ruled out without stepping through them.
+ * A cheap floor on waveHurt: everyone who has arrived stands at least until the
+ * front one falls, which takes at least hp / (the most any attack does to it)
+ * attacks. Lets hopeless waves be ruled out without stepping through them.
  */
 export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
   const bite = l.bite ?? 0;
@@ -158,8 +177,13 @@ export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.wave
   // lifesteal x the most one attack can deal.
   const breathAll = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * size;
   const maxHeal = (l.lifesteal ?? 0) * (Math.max(l.claw, l.tail * Math.min(IDLE_CONFIG.combat.tailTargets, size), breathAll) + l.assist);
-  const net = size * bite * l.interval - maxHeal;
-  return net <= 0 ? 0 : net * Math.ceil(l.hp / best - EPSILON);
+  const k = Math.ceil(l.hp / best - EPSILON);
+  // Attacks until the whole crowd has arrived; after that all of it stands.
+  const full = Math.min(k, Math.ceil(((size - IDLE_CONFIG.combat.crowd.opening) * IDLE_CONFIG.combat.crowd.arriveSeconds) / l.interval) + 1, 100_000);
+  let sum = 0;
+  for (let a = 1; a <= full; a += 1) sum += arrived(l, a, size, 0) * bite * l.interval - maxHeal;
+  sum += Math.max(0, k - full) * (size * bite * l.interval - maxHeal);
+  return sum <= 0 ? 0 : sum;
 }
 
 /** The most damage the dragon has taken at any moment clearing a fresh wave (attack timer starting at 0). */

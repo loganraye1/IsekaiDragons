@@ -86,7 +86,7 @@ export const IDLE_CONFIG = {
   upgrades: {
     // +1 Claw damage per level (the basic attack: hits the front enemy)
     claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 35 },
-    // Tail Swipe damage per level: every few attacks, hits the front enemies (0 = not learned)
+    // Tail Swipe damage per level: every few attacks, hits everyone around the dragon (0 = not learned)
     tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.15, effectPerLevel: 90 },
     // Breath damage per level: opens each wave and repeats, hitting every enemy (0 = not learned)
     breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 70 },
@@ -342,7 +342,7 @@ export const IDLE_CONFIG = {
   // Enemies charge in as waves; the dragon's attacks follow a fixed rotation
   // that restarts each wave (attack 1 is the first of the wave):
   //   Breath  on attacks 1, 1 + breathEvery, ...  (every enemy in the wave)
-  //   Tail    on every tailEvery-th attack         (the front tailTargets enemies)
+  //   Tail    on every tailEvery-th attack         (everyone around the dragon, up to tailTargets)
   //   Claw    otherwise                            (the front enemy)
   // Companions add their damage to the front enemy on every attack. All
   // enemies in a stage have the same HP, so they always fall front to back.
@@ -432,13 +432,16 @@ export const IDLE_CONFIG = {
   combat: {
     // A full wave (and a Giant's size in HP and gold).
     waveSize: 5,
-    // Enemies per ordinary wave by form: one at a time as a Hatchling and a Drake, then 3, then 5.
-    waveSizes: [1, 1, 3, 5, 5],
+    // Enemies per ordinary wave (a crowd) by form: small crowds as a Hatchling, bigger ones later.
+    waveSizes: [3, 4, 5, 10, 10],
+    // How a crowd comes in: this many at once, then one every arriveSeconds (sooner when the dragon has nothing in reach).
+    crowd: { opening: 2, arriveSeconds: 0.8 },
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
     tailEvery: 4,
-    tailTargets: 3
+    // Tail Swipe hits everyone around the dragon: the ring holds this many.
+    tailTargets: 8
   },
 
   enemy: {
