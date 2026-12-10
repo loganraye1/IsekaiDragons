@@ -14,6 +14,7 @@ import IdleBattleView from "../idle/IdleBattleView";
 import ForgeScene from "../idle/scenes/ForgeScene";
 import DenScene from "../idle/scenes/DenScene";
 import VaultScene from "../idle/scenes/VaultScene";
+import HoardScene from "../idle/scenes/HoardScene";
 import HallScene from "../idle/scenes/HallScene";
 import AbilityBar from "../idle/ui/AbilityBar";
 import { claimableBounties } from "../idle/idleBounties";
@@ -28,7 +29,9 @@ import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
 import RelicOffer from "../idle/ui/RelicOffer";
-import RelicsTab from "../idle/ui/RelicsTab";
+import RelicsTab, { type RelicsView } from "../idle/ui/RelicsTab";
+import JewelIcon from "../idle/ui/JewelIcon";
+import { IDLE_CONFIG } from "../idle/idleConfig";
 import GearTab from "../idle/ui/GearTab";
 import StatsTab, { type StatsView } from "../idle/ui/StatsTab";
 import AchievementToast from "../idle/ui/AchievementToast";
@@ -68,6 +71,8 @@ export default function IdleScreen() {
     setDots((d) => d.filter((x) => x !== t));
   };
   const [statsView, setStatsView] = useState<StatsView>("bounties");
+  // Relics tab: the Vault (relics) or the Hoard (treasure pile); the scene up top follows it.
+  const [relicsView, setRelicsView] = useState<RelicsView>("relics");
   // A bounty or daily gift ready to claim while elsewhere: dot the Stats tab and open it on Bounties.
   // The daily gift counts too, so a new day dots the tab.
   const claimable = idle.ready ? claimableBounties(idle.state) + (dailyReady(idle.state, dayKey(Date.now())) ? 1 : 0) : 0;
@@ -135,7 +140,7 @@ export default function IdleScreen() {
   const toBattle = () => setTab("dragon");
   const sceneProps = { idle, width: stageWidth, height: stageHeight, onBattle: toBattle };
   const scene =
-    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? <VaultScene {...sceneProps} /> : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : tab === "event" ? <EventScene {...sceneProps} /> : null;
+    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? (relicsView === "hoard" ? <HoardScene {...sceneProps} /> : <VaultScene {...sceneProps} />) : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : tab === "event" ? <EventScene {...sceneProps} /> : null;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -163,7 +168,7 @@ export default function IdleScreen() {
           ) : tab === "gear" ? (
             <GearTab idle={idle} />
           ) : tab === "relics" ? (
-            <RelicsTab idle={idle} />
+            <RelicsTab idle={idle} view={relicsView} onView={setRelicsView} />
           ) : tab === "arena" ? (
             <ArenaTab idle={idle} />
           ) : tab === "event" ? (
@@ -186,6 +191,8 @@ export default function IdleScreen() {
             state={idle.state}
             onGo={() => {
               if (hint.tab) setTab(hint.tab);
+              // Hoard tips open the Relics tab on its Hoard side.
+              if (hint.id === "firstJewel" || hint.id === "firstHoard") setRelicsView("hoard");
               idle.dismissHint(hint.id);
             }}
             onClose={() => idle.dismissHint(hint.id)}
@@ -230,6 +237,18 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
           <GoldIcon size={26} />
           <Text style={styles.reportGold}>+{formatNumber(r.goldGained)} gold</Text>
         </View>
+        {IDLE_CONFIG.jewels.order.some((id) => (r.jewels[id] ?? 0) > 0) ? (
+          <View style={styles.reportGoldRow}>
+            {IDLE_CONFIG.jewels.order
+              .filter((id) => (r.jewels[id] ?? 0) > 0)
+              .map((id) => (
+                <View key={id} style={styles.reportJewel}>
+                  <JewelIcon id={id} size={20} />
+                  <Text style={styles.reportLine}>+{formatNumber(r.jewels[id] ?? 0)}</Text>
+                </View>
+              ))}
+          </View>
+        ) : null}
         {r.defeats > 0 ? (
           <View style={styles.reportGoldRow}>
             <GameIcon name="scales" size={20} />
@@ -277,6 +296,7 @@ const styles = StyleSheet.create({
   reportLine: { color: c.text, fontSize: 15, fontWeight: "700" },
   reportWarn: { flexShrink: 1, color: "#ff9aa6", fontSize: 13, fontWeight: "700" },
   reportGoldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  reportJewel: { flexDirection: "row", alignItems: "center", gap: 3 },
   reportGold: { color: c.gold, fontSize: 26, fontWeight: "900" },
   reportButton: { marginTop: 8, backgroundColor: c.gold, borderRadius: uiTheme.radius.sm, paddingVertical: 12, paddingHorizontal: 40 },
   reportButtonText: { color: c.goldDark, fontWeight: "900", fontSize: 16 }

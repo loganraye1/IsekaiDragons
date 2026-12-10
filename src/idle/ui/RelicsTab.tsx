@@ -1,43 +1,53 @@
-// Relics tab: a Relics | Hoard switch. Hoard is in HoardList. Relics: the three equipped slots, then every relic in the game. Owned
+// Relics tab: a Relics | Hoard switch. Hoard: the treasure pile's jewels
+// (TreasureList), then the starscale upgrades (HoardList) once there's starscale. Relics: the three equipped slots, then every relic in the game. Owned
 // relics can be equipped or removed at any time; undiscovered ones show
 // which floor they drop from.
 
-import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG, type RelicId } from "../idleConfig";
 import { relicLevel, starscalePouch, type IdleState } from "../idleState";
 import HoardList from "./HoardList";
+import TreasureList from "./TreasureList";
+import { totalJewels } from "../idleTreasure";
 import type { IdleLoop } from "../useIdleLoop";
 import GameIcon from "./GameIcon";
 import { FLOOR_COLOR, FLOOR_NAME, RelicIcon, relicEffectText } from "./relicUi";
 
 const { slots, maxLevel } = IDLE_CONFIG.relics;
 
-export default function RelicsTab({ idle }: { idle: IdleLoop }) {
+export type RelicsView = "relics" | "hoard";
+
+export default function RelicsTab({ idle, view, onView }: { idle: IdleLoop; view: RelicsView; onView: (v: RelicsView) => void }) {
   const { state } = idle;
   const equipped = state.equippedRelics;
   const full = equipped.length >= slots;
-  // The Hoard opens once there's starscale (after the first Rebirth).
+  // The starscale upgrades open once there's starscale (after the first Rebirth); the treasure pile is always there.
   const hoardOpen = state.starscale > 0;
-  const [view, setView] = useState<"relics" | "hoard">("relics");
-  const shown = hoardOpen ? view : "relics";
+  const shown = view;
+  const jewels = totalJewels(state.treasure);
 
   return (
     <View style={styles.root}>
-      {hoardOpen ? (
+      {(
         <View style={styles.switch}>
           {(["relics", "hoard"] as const).map((v) => (
-            <Pressable key={v} onPress={() => setView(v)} style={[styles.switchButton, shown === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: shown === v }}>
+            <Pressable key={v} onPress={() => onView(v)} style={[styles.switchButton, shown === v && styles.switchActive]} accessibilityRole="tab" accessibilityState={{ selected: shown === v }}>
               <Text style={[styles.switchText, shown === v && styles.switchTextActive]}>
-                {v === "relics" ? "Relics" : `Hoard${starscalePouch(state) > 0 ? ` · ${Math.floor(starscalePouch(state))}` : ""}`}
+                {v === "relics" ? "Relics" : `Hoard${jewels > 0 ? ` · ${jewels}` : ""}${hoardOpen && starscalePouch(state) >= 1 ? " ✦" : ""}`}
               </Text>
             </Pressable>
           ))}
         </View>
-      ) : null}
+      )}
     <ScrollView contentContainerStyle={styles.content}>
-      {shown === "hoard" ? <HoardList state={state} onBuy={idle.buyHoard} /> : <>
+      {shown === "hoard" ? (
+        <>
+          <TreasureList state={state} />
+          <Text style={styles.heading}>Starscale upgrades</Text>
+          {hoardOpen ? <HoardList state={state} onBuy={idle.buyHoard} /> : <Text style={styles.hint}>Rebirth earns starscale, spent here on permanent upgrades.</Text>}
+        </>
+      ) : <>
       <View style={styles.slotsCard}>
         <Text style={styles.heading}>
           Equipped <Text style={styles.count}>{equipped.length}/{slots}</Text>

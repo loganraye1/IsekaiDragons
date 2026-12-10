@@ -28,6 +28,7 @@ import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
 import { attackDealt, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
+import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -150,6 +151,8 @@ export type IdleState = {
   daily: { claimed: number; lastDay: string | null };
   // Dragon Hoard levels (bought with starscale; kept through every reset but a full one).
   hoard: Partial<Record<HoardId, number>>;
+  // Treasure pile (idleTreasure): jewels kept forever, and the gold earned this life (reset on Rebirth).
+  treasure?: Treasure;
   // Gear (idleGear): equipped pieces and the Forge (Ore, Shards, XP, the piece waiting). Kept through every reset.
   gear: Partial<Record<GearSlot, GearPiece>>;
   forge: ForgeState;
@@ -218,6 +221,7 @@ export function createIdleState(now = Date.now()): IdleState {
     bountySeed: 0,
     daily: { claimed: 0, lastDay: null },
     hoard: {},
+    treasure: createTreasure(),
     gear: {},
     forge: createForge(),
     relics: {},
@@ -600,6 +604,7 @@ function applyKills(state: IdleState, n: number): IdleState {
   const ess = IDLE_CONFIG.companions.essence;
   const guardianDone = !!wave.guardian && stageEnd;
   const essence = (eliteDone && !state.retreated ? ess.elite : 0) + (guardianDone && !state.retreated ? ess.guardian : 0) + (guardianFirst ? ess.guardianFirst : 0);
+  const jewels = jewelDrops({ floor: currentFloor(state.tier, state.depth), stageEnd, eliteDone, guardianDone, guardianFirst, farming: !!state.retreated });
   const forge0 = state.forge ?? createForge();
   const forge = gReward.shards > 0 ? { ...forge0, shards: forge0.shards + gReward.shards } : forge0;
   return {
@@ -611,6 +616,7 @@ function applyKills(state: IdleState, n: number): IdleState {
     retreated,
     forge: ore > 0 ? { ...forge, ore: forge.ore + ore } : forge,
     spiritEssence: (state.spiritEssence ?? 0) + essence,
+    treasure: addJewels(state.treasure, jewels, reward),
     stats: {
       ...st,
       goldEarned: st.goldEarned + reward,
@@ -1041,7 +1047,7 @@ const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = {
 
 export function statBonus(state: IdleState, stat: RelicStat) {
   const gear = GEAR_SHARED[stat];
-  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0) + eggStatBonus(state, stat) + temperamentBonus(state, stat) + destinyStatBonus(state, stat);
+  return relicBonus(state, stat) + companionPerkBonus(state, stat) + formStatBonus(state.element, state.evolvePath, stat) + (gear ? gearStat(state, gear) : 0) + eggStatBonus(state, stat) + temperamentBonus(state, stat) + destinyStatBonus(state, stat) + jewelBonus(state.treasure, stat);
 }
 
 /** Egg stats that add to a stat bonus (Might and Fortune multiply instead; see eggBoostMultiplier). */
@@ -1151,6 +1157,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
+    treasure: state.treasure ?? createTreasure(),
     soulfire: state.soulfire + IDLE_CONFIG.evolve.soulfirePerEvolve,
     depth: state.depth,
     starscale: state.starscale,
@@ -1236,6 +1243,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
+    // Jewels stay; the gold heap starts over with the new life.
+    treasure: { jewels: state.treasure?.jewels ?? {}, gold: 0 },
     depth: state.depth + 1,
     starscale: state.starscale + starscaleGain(state),
     tier: 0,

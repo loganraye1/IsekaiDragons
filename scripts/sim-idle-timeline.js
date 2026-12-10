@@ -273,6 +273,7 @@ function run(seed) {
           return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}% spirits ${sp} essence ${Math.round(state.stats.spiritEssenceEarned ?? 0)}`;
         })(),
         defeats: state.stats.defeats,
+        jewels: Object.entries((state.treasure && state.treasure.jewels) || {}).map(([k, v]) => `${k[0]}${v}`).join(" "),
         ore: state.stats.oreEarned
       });
     }
@@ -294,13 +295,13 @@ for (const name of names) {
   console.log(`${name.padEnd(30)} ${fmt(day).padStart(8)}${hits.length < all.length ? ` (${hits.length}/${all.length} runs)` : ""}           ${stage.toFixed(0).padStart(5)}`);
 }
 if (!QUIET) {
-  console.log("\nday  tier  stage  best  forge  forged  ore/day  defeats  gear (rarity C/U/R/E/L + level)");
+  console.log("\nday  tier  stage  best  forge  forged  ore/day  defeats  gear (rarity C/U/R/E/L + level)  jewels");
   const log = all[0].daily;
   const show = log.filter((d, i) => d.day <= 7 || d.day % 7 === 0 || i === log.length - 1);
   for (const d of show) {
     const i = log.indexOf(d);
     const perDay = i > 0 ? (d.ore - log[i - 1].ore) / Math.max(1, d.day - log[i - 1].day) : d.ore;
-    console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}`);
+    console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}  ${d.jewels}`);
     if (process.argv.includes("--spend")) {
       const prev = i > 0 ? log[i - 1].spent : {};
       const delta = Object.fromEntries(Object.keys(d.spent).map((k) => [k, d.spent[k] - (prev[k] ?? 0)]));

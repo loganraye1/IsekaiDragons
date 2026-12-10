@@ -27,6 +27,7 @@ const MOOD: Partial<Record<HintId, KindleMood>> = {
   firstDefeat: "thinking",
   firstRelic: "wink",
   firstHoard: "happy",
+  firstJewel: "excited",
   abilityGoldRush: "wink"
 };
 
@@ -157,10 +158,16 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Enemies still standing wear your dragon down, and a long wave can knock it back a stage. It keeps farming there for gold. Buy Scales for more HP, or more damage to clear waves faster, and it pushes on by itself.",
         icon: "scales"
       };
+    case "firstJewel":
+      return {
+        title: "A jewel!",
+        body: "Stage bosses and elite waves drop jewels in their floor's color; Zone Guardians drop diamonds. Each kind gives a small permanent bonus, and they pile up with your gold in Relics → Hoard.",
+        icon: "relics"
+      };
     case "firstHoard":
       return {
         title: "The Dragon Hoard",
-        body: "Rebirth filled your starscale pouch. Spend it on permanent upgrades in Relics → Hoard. Spending never lowers your starscale boost.",
+        body: "Rebirth filled your starscale pouch. Spend it on permanent upgrades in Relics → Hoard, under your treasure pile. Spending never lowers your starscale boost.",
         icon: "starscale"
       };
     case "firstBounty":
@@ -221,9 +228,10 @@ export default function HintBanner({
           <Text style={styles.text}>{text.body}</Text>
           <Text style={styles.action}>{hint.tab && hint.tab !== "dragon" ? "Tap to open →" : "Tap to dismiss"}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Dismiss tip">
-          <Text style={styles.closeText}>×</Text>
-        </Pressable>
+      </Pressable>
+      {/* Beside the card, not inside it: a button can't sit inside another button. */}
+      <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Dismiss tip">
+        <Text style={styles.closeText}>×</Text>
       </Pressable>
     </Animated.View>
   );

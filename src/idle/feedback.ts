@@ -77,7 +77,9 @@ const CUES = {
   achievement: { sfx: "achievement", volume: 0.6, haptic: "light", minGapMs: 400 },
   // A new enemy's intro; the big one (boss, Zone Guardian, elite) hits harder.
   enemyIntro: { sfx: "relic", volume: 0.45, haptic: "light", minGapMs: 0 },
-  bossIntro: { sfx: "inferno", volume: 0.75, haptic: "medium", minGapMs: 0 }
+  bossIntro: { sfx: "inferno", volume: 0.75, haptic: "medium", minGapMs: 0 },
+  // A jewel dropped.
+  jewel: { sfx: "collect", volume: 0.5, haptic: "light", minGapMs: 300 }
 } satisfies Record<string, CueDef>;
 
 type CueDef = { sfx?: SfxName | SfxName[]; volume?: number; haptic?: HapticKind; minGapMs: number };

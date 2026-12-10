@@ -50,6 +50,7 @@ export type GearStat =
 // Fight stats that gear, relics and forms all add to (see combatStat).
 export type CombatStat = "critChance" | "critDamage" | "doubleStrike" | "lifesteal" | "dodge" | "bossDamage" | "element";
 export type EliteTrait = "swarm" | "armored" | "swift" | "shielded" | "giant";
+export type JewelId = "topaz" | "sapphire" | "emerald" | "ruby" | "amethyst" | "diamond";
 export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
 export type RelicStat =
@@ -286,6 +287,36 @@ export const IDLE_CONFIG = {
       // dragon max HP +effect per level (additive)
       thickHide: { name: "Thick Hide", maxLevel: 10, baseCost: 1, costStep: 1, effect: 0.25 }
     } satisfies Record<HoardId, { name: string; maxLevel: number; baseCost: number; costStep: number; effect: number }>
+  },
+
+  // Treasure pile (the Hoard screen): jewels and the gold of this life.
+  // Jewels drop while pushing on (not when farming after a knock-back): one from
+  // every stage boss and every elite wave, in the gem of the floor's element;
+  // a Zone Guardian drops a diamond (more on its first clear). Each kind's bonus
+  // grows with the count and levels off: max * n / (n + half). Jewels are kept
+  // forever; the gold in the pile is the gold earned this life (reset on Rebirth).
+  jewels: {
+    order: ["ruby", "topaz", "emerald", "sapphire", "amethyst", "diamond"] as JewelId[],
+    list: {
+      topaz: { name: "Topaz", floor: "light", stat: "gold", max: 1, half: 300, color: "#ffc93c" },
+      sapphire: { name: "Sapphire", floor: "water", stat: "offline", max: 0.25, half: 300, color: "#3d8bff" },
+      emerald: { name: "Emerald", floor: "earth", stat: "hp", max: 0.6, half: 300, color: "#2fd27a" },
+      ruby: { name: "Ruby", floor: "fire", stat: "damage", max: 1, half: 300, color: "#ff3b4e" },
+      amethyst: { name: "Amethyst", floor: "dark", stat: "critDamage", max: 0.6, half: 300, color: "#b05cff" },
+      diamond: { name: "Diamond", floor: null, stat: "bossDamage", max: 0.6, half: 60, color: "#e6f6ff" }
+    } satisfies Record<JewelId, { name: string; floor: VaultFloor | null; stat: RelicStat; max: number; half: number; color: string }>,
+    drops: { boss: 1, elite: 1, guardian: 1, guardianFirst: 2 },
+    // Pile sizes by the gold in it (this life). The pile grows by orders of magnitude.
+    pileTiers: [
+      { name: "A Few Coins", gold: 0 },
+      { name: "Coin Scatter", gold: 1e3 },
+      { name: "Glittering Heap", gold: 1e6 },
+      { name: "Treasure Mound", gold: 1e10 },
+      { name: "Golden Hill", gold: 1e15 },
+      { name: "Gilded Dune", gold: 1e20 },
+      { name: "Mountain of Gold", gold: 1e26 },
+      { name: "Sea of Gold", gold: 1e32 }
+    ]
   },
 
   // Active abilities: tap for a short burst, then they recharge. Timers run on

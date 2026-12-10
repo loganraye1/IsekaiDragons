@@ -17,7 +17,9 @@ import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, V
 import DragonImage from "../components/DragonImage";
 import { auraColor } from "./idleEvents";
 import { uiTheme } from "../constants/theme";
-import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
+import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type JewelId, type VaultFloor } from "./idleConfig";
+import { jewelGain } from "./idleTreasure";
+import JewelIcon from "./ui/JewelIcon";
 import { SIGNATURE } from "./idleElements";
 // The front enemy's status from the dragon's signature effect.
 const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
@@ -178,6 +180,26 @@ export default function IdleBattleView({
 
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
   const [goldText, setGoldText] = useState("");
+  // Jewels that just dropped: each pops out of the fallen enemy and floats up.
+  const [jewelPops, setJewelPops] = useState<Array<{ id: number; jewel: JewelId; n: number; x: number }>>([]);
+  const prevTreasure = useRef(state.treasure);
+  const popId = useRef(0);
+  useEffect(() => {
+    const gain = jewelGain(prevTreasure.current, state.treasure);
+    prevTreasure.current = state.treasure;
+    const kinds = Object.keys(gain) as JewelId[];
+    // A big jump is a catch-up (time away, a loaded save): the away report covers it.
+    const total = kinds.reduce((n, id) => n + (gain[id] ?? 0), 0);
+    if (total === 0 || total > 6) return;
+    cue("jewel");
+    setJewelPops((list) => [
+      ...list.slice(-4),
+      ...kinds.map((jewel, i) => {
+        popId.current += 1;
+        return { id: popId.current, jewel, n: gain[jewel] ?? 0, x: (i - (kinds.length - 1) / 2) * 46 };
+      })
+    ]);
+  }, [state.treasure]);
   const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
   const [hit, setHit] = useState<{ id: number; kind: AttackKind } | null>(null);
   const floatId = useRef(0);
@@ -503,6 +525,16 @@ export default function IdleBattleView({
         </Animated.View>
       ) : null}
 
+      {jewelPops.map((p) => (
+        <JewelPop
+          key={p.id}
+          jewel={p.jewel}
+          n={p.n}
+          style={{ left: Math.min(width - 84, width / 2 + 36 + p.x), bottom: frontFeetY - 40 }}
+          onDone={() => setJewelPops((list) => list.filter((q) => q.id !== p.id))}
+        />
+      ))}
+
       {/* Knocked back a stage */}
       <Animated.View pointerEvents="none" style={[styles.knock, banner.zone && styles.zoneBanner, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
         <Text style={[styles.knockTitle, banner.zone && styles.zoneTitle]}>{banner.title}</Text>
@@ -697,6 +729,26 @@ function FloatingNumber({ text, color, style, onDone }: { text: string; color: s
   );
 }
 
+/** A jewel that just dropped: pops up with a glint, floats a little and fades. */
+function JewelPop({ jewel, n, style, onDone }: { jewel: JewelId; n: number; style: object; onDone: () => void }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 1500, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onDone());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const y = t.interpolate({ inputRange: [0, 0.25, 1], outputRange: [10, -40, -70] });
+  const scale = t.interpolate({ inputRange: [0, 0.2, 0.35, 1], outputRange: [0.3, 1.35, 1, 1] });
+  const opacity = t.interpolate({ inputRange: [0, 0.08, 0.75, 1], outputRange: [0, 1, 1, 0] });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.jewelPop, style, { opacity, transform: [{ translateY: y }, { scale }] }]}>
+      <JewelIcon id={jewel} size={30} />
+      <Text style={[styles.jewelPopText, { color: IDLE_CONFIG.jewels.list[jewel].color }]}>
+        +{n} {IDLE_CONFIG.jewels.list[jewel].name}
+      </Text>
+    </Animated.View>
+  );
+}
+
 function KillRow({ state }: { state: IdleState }) {
   const sizes = stageWaves(state.stage, state.depth, state.tier);
   const total = sizes.reduce((a, b) => a + b, 0);
@@ -822,6 +874,8 @@ const styles = StyleSheet.create({
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
+  jewelPop: { position: "absolute", width: 80, alignItems: "center", zIndex: 6 },
+  jewelPopText: { fontWeight: "900", fontSize: 13, ...shadow },
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
   critText: { fontSize: 24 },

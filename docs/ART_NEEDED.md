@@ -1,4 +1,8 @@
-# Art needed: the vertical battle lane and enemy intros
+# Art needed: the battle lane, enemy intros and the Hoard
+
+**Midjourney prompts for every image below are in
+[`MIDJOURNEY_PROMPTS.md`](MIDJOURNEY_PROMPTS.md)**, with tips for keeping the set
+consistent and for getting transparent backgrounds.
 
 The battle is now a lane: the dragon sits at the bottom of the stage and the
 enemies march down toward it, the stage boss at the back. Enemy intros play
@@ -8,8 +12,8 @@ right. Send any subset: each file is used as soon as it's wired in, and
 anything missing keeps the current art.
 
 **Wiring:** put the file at the path given and add one line for it to
-`src/constants/laneArt.ts` (enemy sprites and intro portraits), or send the
-files and I'll wire them in.
+`src/constants/laneArt.ts` (enemy sprites and intro portraits) or
+`src/constants/hoardArt.ts` (the Hoard), or send the files and I'll wire them in.
 
 ## General rules (all images)
 
@@ -135,3 +139,22 @@ want to keep the same places.
 - `assets/sfx/introSting.wav`: a short sting (under 1 s) for a new enemy.
 - `assets/sfx/bossRoar.wav`: a roar (about 1.5 s) for a boss, Zone Guardian
   or elite intro. Today they borrow the relic and Inferno sounds.
+
+## 7. The Hoard (Relics → Hoard)
+
+The treasure pile scene. Today it's drawn in code: a gold mound, coins and
+gems. Painted art replaces each piece as it arrives. **Folder:**
+`assets/hoard/`, wired in `src/constants/hoardArt.ts`.
+
+- **Cave background:** `hoard-cave.png`, 1080 x 1200 px, no transparency. The
+  inside of the dragon's treasure cave, with an open floor at the bottom center
+  for the pile, and darker edges.
+- **Gold pile, one per size:** `pile-0.png` to `pile-7.png`, 1024 x 640 px,
+  transparent, the base of the pile sitting on the bottom edge. The sizes go
+  with the pile's names in the game: A Few Coins, Coin Scatter, Glittering Heap,
+  Treasure Mound, Golden Hill, Gilded Dune, Mountain of Gold, Sea of Gold. The
+  dragon sits on top, so each pile wants a flat-ish peak in the middle.
+- **Jewel icons:** `jewel-ruby.png`, `jewel-topaz.png`, `jewel-emerald.png`,
+  `jewel-sapphire.png`, `jewel-amethyst.png`, `jewel-diamond.png`: 256 x 256 px,
+  transparent, one faceted gem each. They're shown small (14 to 30 px) on the
+  pile and in the lists, so a bold shape and a bright highlight matter most.

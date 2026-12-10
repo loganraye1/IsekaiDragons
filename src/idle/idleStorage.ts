@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { seedEnemiesMet } from "./idleRoster";
+import type { Treasure } from "./idleTreasure";
 import { cleanArena, readSnapshot } from "./idlePvp";
 import { cleanCosmetics, cleanEvent } from "./idleEvents";
 import { rotationLength } from "./idleCombat";
@@ -151,6 +152,7 @@ export function parseSave(raw: unknown): IdleState | null {
     // Bounties: keep well-formed slots (refreshBounties fills the rest on load).
     loaded.bounties = cleanBounties(parsed.bounties);
     loaded.hoard = cleanHoard(parsed.hoard);
+    loaded.treasure = cleanTreasure(parsed.treasure, loaded);
     loaded.forge = cleanForge(parsed.forge, cleanGear(parsed.gear));
     loaded.gear = loadoutGear(loaded, loaded.forge.active);
     // An egg still being shaped: the essence left is the budget minus what its stats cost.
@@ -223,6 +225,29 @@ export function parseSave(raw: unknown): IdleState | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Treasure: whole, non-negative jewel counts and a finite gold heap. A save from
+ * before the treasure pile starts with this run's gold in the heap and the
+ * diamonds its beaten Zone Guardians would have dropped on their first clears.
+ */
+function cleanTreasure(raw: unknown, loaded: IdleState): Treasure {
+  if (!raw || typeof raw !== "object") {
+    const d = IDLE_CONFIG.jewels.drops;
+    const beaten = Array.isArray(loaded.stats.guardiansBeaten) ? loaded.stats.guardiansBeaten.length : 0;
+    return { jewels: beaten > 0 ? { diamond: beaten * (d.guardian + d.guardianFirst) } : {}, gold: Math.max(0, loaded.goldEarnedThisRun || 0) };
+  }
+  const r = raw as { jewels?: unknown; gold?: unknown };
+  const jewels: Treasure["jewels"] = {};
+  if (r.jewels && typeof r.jewels === "object") {
+    for (const id of IDLE_CONFIG.jewels.order) {
+      const n = (r.jewels as Record<string, unknown>)[id];
+      if (typeof n === "number" && Number.isInteger(n) && n > 0) jewels[id] = n;
+    }
+  }
+  const gold = Number(r.gold);
+  return { jewels, gold: Number.isFinite(gold) && gold > 0 ? gold : 0 };
 }
 
 function cleanHoard(raw: unknown): IdleState["hoard"] {

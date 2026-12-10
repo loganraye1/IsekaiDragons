@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
+import { jewelGain, type JewelDrop } from "./idleTreasure";
 import { IDLE_CONFIG, type AbilityId, type EggBoostId, type HoardId, type IdleElement, type RelicId, type TemperamentId, type UpgradeId } from "./idleConfig";
 import {
   buyHoard,
@@ -61,7 +62,7 @@ import {
 import type { GearSlot } from "./idleConfig";
 import type { AttackKind } from "./idleCombat";
 
-export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean };
+export type OfflineReport = { elapsedMs: number; kills: number; goldGained: number; essenceGained: number; capped: boolean; defeats: number; farming: boolean; jewels: JewelDrop };
 // What the last fight step did, for the battle view: attacks landed (the last
 // one's kind picks the animation), kills and the gold they paid.
 export type KillBatch = { id: number; kills: number; gold: number; attacks: number; lastAttack: AttackKind | null; defeats: number };
@@ -131,7 +132,8 @@ export function useIdleLoop() {
         essenceGained: result.essenceGained,
         capped: result.capped,
         defeats: result.defeats ?? 0,
-        farming: result.state.retreated
+        farming: result.state.retreated,
+        jewels: jewelGain(from.treasure, result.state.treasure)
       });
     }
   }, [commit]);

@@ -1,0 +1,663 @@
+# Midjourney prompts for the new art
+
+One prompt for every image in `docs/ART_NEEDED.md`, ready to paste after `/imagine`.
+File names, sizes and where each file goes are in that list; this file is only
+about making the pictures.
+
+## Before you start: how to get a matching set
+
+1. **Make one image you love first.** Start with **Granite Brute** (section 1). Re-roll until
+   it looks like your game, then copy that image's URL.
+2. **Lock the style to it.** Add `--sref <that URL>` to the end of every other prompt. Every
+   enemy, slime, jewel and background then shares one painted style. (A `--sref` style
+   code you like works too.)
+3. **Keep a creature the same between its two pictures.** Make the lane sprite first. For its
+   intro portrait, add `--oref <URL of the lane sprite> --ow 100` (Omni Reference) so the
+   portrait is the same monster, not a new one.
+4. **Your dragon stays your dragon.** For section 3, upload your current dragon PNG
+   (`assets/dragons/...`) and pass it as `--oref <URL> --ow 150`. The prompt only changes
+   the camera angle.
+5. **Transparent backgrounds.** Midjourney can't make them, so every sprite prompt asks
+   for a plain white (or, for pale and glowing subjects, charcoal-black) background. Remove
+   it afterwards: Midjourney's editor (Erase background), Photoshop's Remove Background,
+   or remove.bg. Then follow the general rules in `ART_NEEDED.md`: put it on a
+   square transparent canvas, about 85% tall, with the feet near the bottom.
+6. **Size.** Use Upscale (Subtle) once, then scale down to the size in the list.
+7. **Two-step walk (optional).** On a lane sprite you like, use Vary (Region) on the legs
+   and ask for "the other leg forward" to get `<key>-walk2.png`.
+
+`--v 7` is the newest Midjourney model as I write this; use a newer one if it exists. `--style raw` keeps
+Midjourney from adding its own look. Remove `--no ...` if a prompt keeps leaving
+out something you want.
+
+## 1. Lane enemy sprites
+
+All square (`--ar 1:1`). Pose: seen from a little above, walking toward the camera.
+
+### Gleam Moth: `gleam-moth.png` (Light, Regular, 512 px)
+
+```
+a giant luminous moth with pale gold glowing wings dusted with light, fuzzy cream body, lantern-like feathery antennae, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Dawn Sentinel: `dawn-sentinel.png` (Light, Zone Guardian, 768 px)
+
+```
+an ancient white-stone guardian statue come to life, golden sunrise runes glowing in its cracks, stone spear and round sun shield, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Sunmane Lion: `sunmane-lion.png` (Light, Zone Guardian, 768 px)
+
+```
+a majestic golden lion whose mane is a blazing crown of sun rays, radiant amber eyes, heat shimmer around it, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Ruin Knight: `ruin-knight.png` (Light, Dark, Zone Guardian, 768 px)
+
+```
+an empty suit of ancient battered plate armor moving on its own, nobody inside, pale ghost light glowing through the visor and joints, chipped greatsword, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Willow Wisp: `willow-wisp.png` (Light, Zone Guardian, 768 px)
+
+```
+a will-o'-the-wisp, a floating orb of soft pale-green light with trailing wispy tendrils and a sly little smiling face, hovering, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Bouncy Slime: `bouncy-slime.png` (Light, Water, Regular, 512 px)
+
+```
+a glossy translucent jelly slime blob mid-bounce, squashed, cheeky grin, bubbles inside, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Aurora Crown Warden: `aurora-warden.png` (Light, Stage boss, 768 px)
+
+```
+a towering armored celestial warden with a burning golden halo crown, flowing aurora-colored cape of green and violet light, radiant staff, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Tidecaller Serpent: `tidecaller-serpent.png` (Water, Zone Guardian, 768 px)
+
+```
+a long sea serpent with iridescent teal and sapphire scales and a tall fin crest, mouth open singing, a ring of swirling water around it, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Deepmaw Angler: `deepmaw-angler.png` (Water, Zone Guardian, 768 px)
+
+```
+a monstrous deep-sea anglerfish walking on stubby fin legs, enormous fanged maw, a glowing lure dangling on a stalk in front of its face, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Sky Manta: `sky-manta.png` (Water, Zone Guardian, 768 px)
+
+```
+a huge manta ray gliding through the air, wings like dark blue storm clouds crackling with lightning, long whip tail, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Coral Golem: `coral-golem.png` (Water, Stage boss, 768 px)
+
+```
+a hulking golem made of living coral reef, pink and orange coral limbs, barnacles, hanging seaweed, tiny fish darting around it, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Crag Tortoise: `crag-tortoise.png` (Earth, Regular, 512 px)
+
+```
+an enormous ancient tortoise with a mountain-like rocky shell covered in moss and tiny trees, thick pillar legs, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Quartz Stag: `quartz-stag.png` (Earth, Regular, 512 px)
+
+```
+a proud stag with huge faintly glowing crystal quartz antlers, stone-grey coat studded with crystal shards, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Briar Boar: `briar-boar.png` (Earth, Zone Guardian, 768 px)
+
+```
+a ferocious wild boar wrapped in thorny briar vines, huge curved tusks, charging, dirt flying, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Granite Brute: `granite-brute.png` (Earth, Stage boss, Zone Guardian, 768 px)
+
+```
+a hulking boulder-bodied rock giant with enormous granite fists, tiny glowing amber eyes, cracked mossy stone skin, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Cinder Hound: `cinder-hound.png` (Fire, Regular, 512 px)
+
+```
+a lean hellhound of charred black stone with glowing lava cracks, flaming paws leaving burning footprints, ember mane, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Ashwing Phoenix: `ashwing-phoenix.png` (Fire, Zone Guardian, 768 px)
+
+```
+a fierce phoenix of ash and fire with wings spread wide, glowing orange-red plumage, embers raining from its feathers, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Rift Chimera: `rift-chimera.png` (Fire, Zone Guardian, 768 px)
+
+```
+a chimera of a lion, a goat and a serpent stitched together by glowing purple rift tears, mismatched snarling heads, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Magma Colossus: `magma-colossus.png` (Fire, Stage boss, Zone Guardian, 768 px)
+
+```
+a gigantic walking volcano colossus, body of black basalt with rivers of glowing magma, smoke plume rising from its shoulders, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Void Wretch: `void-wretch.png` (Dark, Regular, 512 px)
+
+```
+a gaunt hunched void creature with too many thin limbs, inky black skin with a purple starry void glimmering inside it, wide hungry mouth, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Gloom Hound: `gloom-hound.png` (Dark, Regular, 512 px)
+
+```
+a spectral wolf-hound made of dark smoke, glowing violet eyes, its edges dissolving into mist, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Wraith Knight: `wraith-knight.png` (Dark, Regular, 512 px)
+
+```
+an undead spectral knight in rusted dark armor and a tattered cloak, ghostly blue-violet flame inside the helmet, broken sword, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Shade Wisp: `shade-wisp.png` (Dark, Regular, 512 px)
+
+```
+a small flickering dark wisp, a dark-violet flame with a pale glowing core and a wispy tail, floating, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Creeping Shade: `creeping-shade.png` (Dark, Regular, 512 px)
+
+```
+a low crawling shadow creature with long thin arms dragging on the ground and white pinpoint eyes, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Hollow Shade: `hollow-shade.png` (Dark, Regular, 512 px)
+
+```
+the hollow silhouette of a lost adventurer with a backpack, outlined in faint violet light, empty and dark inside, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Shadow of the First Demon Lord: `shadow-demon-lord.png` (Dark, Stage boss, Zone Guardian, 768 px)
+
+```
+a colossal demon lord made of living shadow, great curved horns, a crown of black flame, burning violet eyes, tattered dark wings, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Floor 1 slimes (the Hatchling's cute enemies)
+
+Rounder and friendlier. Same pose. The boss is the same slime, bigger and crowned.
+
+**Glow Slime: `cute-light-critter.png` (384 px)**
+
+```
+an adorable chubby chibi a pale-yellow glowing slime with sparkles around it, round body, tiny smile, bouncing toward the camera, seen from a little above, full body, centered, bottom of the slime near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Big Glow Slime: `cute-light-boss.png` (512 px)**
+
+```
+a huge adorable chubby chibi king slime, a pale-yellow glowing slime with sparkles around it, wearing a tiny wobbly crown, smug face, bouncing toward the camera, seen from a little above, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Drip Slime: `cute-water-critter.png` (384 px)**
+
+```
+an adorable chubby chibi a clear blue water-drop shaped slime with a little splash, round body, tiny smile, bouncing toward the camera, seen from a little above, full body, centered, bottom of the slime near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Big Drip Slime: `cute-water-boss.png` (512 px)**
+
+```
+a huge adorable chubby chibi king slime, a clear blue water-drop shaped slime with a little splash, wearing a tiny wobbly crown, smug face, bouncing toward the camera, seen from a little above, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Moss Slime: `cute-earth-critter.png` (384 px)**
+
+```
+an adorable chubby chibi a soft green fuzzy moss slime with a tiny sprout on top, round body, tiny smile, bouncing toward the camera, seen from a little above, full body, centered, bottom of the slime near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Big Moss Slime: `cute-earth-boss.png` (512 px)**
+
+```
+a huge adorable chubby chibi king slime, a soft green fuzzy moss slime with a tiny sprout on top, wearing a tiny wobbly crown, smug face, bouncing toward the camera, seen from a little above, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Ember Slime: `cute-fire-critter.png` (384 px)**
+
+```
+an adorable chubby chibi a warm orange slime with a small flame flickering on top, round body, tiny smile, bouncing toward the camera, seen from a little above, full body, centered, bottom of the slime near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Big Ember Slime: `cute-fire-boss.png` (512 px)**
+
+```
+a huge adorable chubby chibi king slime, a warm orange slime with a small flame flickering on top, wearing a tiny wobbly crown, smug face, bouncing toward the camera, seen from a little above, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Gloom Slime: `cute-dark-critter.png` (384 px)**
+
+```
+an adorable chubby chibi a purple-black slime with big shiny eyes, round body, tiny smile, bouncing toward the camera, seen from a little above, full body, centered, bottom of the slime near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**Big Gloom Slime: `cute-dark-boss.png` (512 px)**
+
+```
+a huge adorable chubby chibi king slime, a purple-black slime with big shiny eyes, wearing a tiny wobbly crown, smug face, bouncing toward the camera, seen from a little above, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+## 2. Intro portraits
+
+1024 x 1024. Make the lane sprite first, then add `--oref <its URL> --ow 100` to each of these.
+Bosses and Zone Guardians first: they get the big card.
+
+### Dawn Sentinel: `intro/dawn-sentinel.png` (big card)
+
+```
+an ancient white-stone guardian statue come to life, golden sunrise runes glowing in its cracks, stone spear and round sun shield, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Sunmane Lion: `intro/sunmane-lion.png` (big card)
+
+```
+a majestic golden lion whose mane is a blazing crown of sun rays, radiant amber eyes, heat shimmer around it, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Ruin Knight: `intro/ruin-knight.png` (big card)
+
+```
+an empty suit of ancient battered plate armor moving on its own, nobody inside, pale ghost light glowing through the visor and joints, chipped greatsword, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Willow Wisp: `intro/willow-wisp.png` (big card)
+
+```
+a will-o'-the-wisp, a floating orb of soft pale-green light with trailing wispy tendrils and a sly little smiling face, hovering, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Aurora Crown Warden: `intro/aurora-warden.png` (big card)
+
+```
+a towering armored celestial warden with a burning golden halo crown, flowing aurora-colored cape of green and violet light, radiant staff, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Tidecaller Serpent: `intro/tidecaller-serpent.png` (big card)
+
+```
+a long sea serpent with iridescent teal and sapphire scales and a tall fin crest, mouth open singing, a ring of swirling water around it, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Deepmaw Angler: `intro/deepmaw-angler.png` (big card)
+
+```
+a monstrous deep-sea anglerfish walking on stubby fin legs, enormous fanged maw, a glowing lure dangling on a stalk in front of its face, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Sky Manta: `intro/sky-manta.png` (big card)
+
+```
+a huge manta ray gliding through the air, wings like dark blue storm clouds crackling with lightning, long whip tail, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Coral Golem: `intro/coral-golem.png` (big card)
+
+```
+a hulking golem made of living coral reef, pink and orange coral limbs, barnacles, hanging seaweed, tiny fish darting around it, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Briar Boar: `intro/briar-boar.png` (big card)
+
+```
+a ferocious wild boar wrapped in thorny briar vines, huge curved tusks, charging, dirt flying, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Granite Brute: `intro/granite-brute.png` (big card)
+
+```
+a hulking boulder-bodied rock giant with enormous granite fists, tiny glowing amber eyes, cracked mossy stone skin, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Ashwing Phoenix: `intro/ashwing-phoenix.png` (big card)
+
+```
+a fierce phoenix of ash and fire with wings spread wide, glowing orange-red plumage, embers raining from its feathers, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Rift Chimera: `intro/rift-chimera.png` (big card)
+
+```
+a chimera of a lion, a goat and a serpent stitched together by glowing purple rift tears, mismatched snarling heads, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Magma Colossus: `intro/magma-colossus.png` (big card)
+
+```
+a gigantic walking volcano colossus, body of black basalt with rivers of glowing magma, smoke plume rising from its shoulders, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Shadow of the First Demon Lord: `intro/shadow-demon-lord.png` (big card)
+
+```
+a colossal demon lord made of living shadow, great curved horns, a crown of black flame, burning violet eyes, tattered dark wings, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Gleam Moth: `intro/gleam-moth.png`
+
+```
+a giant luminous moth with pale gold glowing wings dusted with light, fuzzy cream body, lantern-like feathery antennae, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Bouncy Slime: `intro/bouncy-slime.png`
+
+```
+a glossy translucent jelly slime blob mid-bounce, squashed, cheeky grin, bubbles inside, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Crag Tortoise: `intro/crag-tortoise.png`
+
+```
+an enormous ancient tortoise with a mountain-like rocky shell covered in moss and tiny trees, thick pillar legs, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Quartz Stag: `intro/quartz-stag.png`
+
+```
+a proud stag with huge faintly glowing crystal quartz antlers, stone-grey coat studded with crystal shards, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Cinder Hound: `intro/cinder-hound.png`
+
+```
+a lean hellhound of charred black stone with glowing lava cracks, flaming paws leaving burning footprints, ember mane, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Void Wretch: `intro/void-wretch.png`
+
+```
+a gaunt hunched void creature with too many thin limbs, inky black skin with a purple starry void glimmering inside it, wide hungry mouth, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Gloom Hound: `intro/gloom-hound.png`
+
+```
+a spectral wolf-hound made of dark smoke, glowing violet eyes, its edges dissolving into mist, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Wraith Knight: `intro/wraith-knight.png`
+
+```
+an undead spectral knight in rusted dark armor and a tattered cloak, ghostly blue-violet flame inside the helmet, broken sword, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Shade Wisp: `intro/shade-wisp.png`
+
+```
+a small flickering dark wisp, a dark-violet flame with a pale glowing core and a wispy tail, floating, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Creeping Shade: `intro/creeping-shade.png`
+
+```
+a low crawling shadow creature with long thin arms dragging on the ground and white pinpoint eyes, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+### Hollow Shade: `intro/hollow-shade.png`
+
+```
+the hollow silhouette of a lost adventurer with a backpack, outlined in faint violet light, empty and dark inside, dramatic close-up action portrait, lunging toward the viewer, roaring, three-quarter front view, dynamic pose, strong rim lighting, filling the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+## 3. The dragon, seen from behind
+
+15 files, `assets/dragons/lane/<element>-<stage>.png`, 768 px. Upload the matching current
+dragon art and add `--oref <URL> --ow 150` so it stays the same dragon. Swap in the element
+and stage:
+
+- `<element>`: fire, water, earth, light, dark
+- `<stage>`: `hatchling` (small, chubby and young), `drake` (lean, half-grown), `young` (big, powerful young dragon)
+
+```
+the same <element> dragon <stage> from the reference, seen from behind and slightly above, rear three-quarter view, sitting on its haunches facing away from the camera up a path, head turned slightly to the side so its face shows in profile, wings half spread, tail curled forward at the bottom of the frame, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+Optional attack poses (same file name plus a suffix): swap the pose for one of these:
+
+- `-claw`: `rearing up and slashing forward up the path with one claw, seen from behind`
+- `-tail`: `mid tail-sweep, tail swinging wide across the bottom of the frame, seen from behind`
+- `-breath`: `head thrown forward, mouth open breathing <element> breath up the path away from the camera, seen from behind`
+
+## 4. Lane backgrounds
+
+1080 x 1200 (`--ar 9:10`), no transparency, `assets/backgrounds/lane/<floor>-<n>.png`. The path runs
+from the top of the picture to the bottom. These keep the bottom third and the middle plain, because the dragon and
+the enemies stand there.
+
+**`light-1.png`**
+
+```
+top-down three-quarter view of a wide path through a sunlit flower meadow, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`light-2.png`**
+
+```
+top-down three-quarter view of a wide path through crumbling dawn-lit marble ruins, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`light-3.png`**
+
+```
+top-down three-quarter view of a wide path through a glimmering forest of pale glowing trees, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`light-4.png`**
+
+```
+top-down three-quarter view of a wide path through a radiant golden shrine courtyard, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`water-1.png`**
+
+```
+top-down three-quarter view of a wide path through shallow tide pools on a rocky shore, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`water-2.png`**
+
+```
+top-down three-quarter view of a wide path through a vibrant coral reef seabed, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`water-3.png`**
+
+```
+top-down three-quarter view of a wide path through sunken stone halls flooded with blue light, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`water-4.png`**
+
+```
+top-down three-quarter view of a wide path through a twisting labyrinth of giant kelp, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`earth-1.png`**
+
+```
+top-down three-quarter view of a wide path through a mossy forest hollow, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`earth-2.png`**
+
+```
+top-down three-quarter view of a wide path through a narrow granite mountain pass, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`earth-3.png`**
+
+```
+top-down three-quarter view of a wide path through a cave full of glowing crystals, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`earth-4.png`**
+
+```
+top-down three-quarter view of a wide path through warrens of giant tree roots underground, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`fire-1.png`**
+
+```
+top-down three-quarter view of a wide path through smouldering ember fields with glowing cracks, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`fire-2.png`**
+
+```
+top-down three-quarter view of a wide path through black cinder wastes under red skies, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`fire-3.png`**
+
+```
+top-down three-quarter view of a wide path through a cavern of magma rivers, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`fire-4.png`**
+
+```
+top-down three-quarter view of a wide path through an ancient ashen dwarven forge, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`dark-1.png`**
+
+```
+top-down three-quarter view of a wide path through a misty gloom marsh with dead trees, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`dark-2.png`**
+
+```
+top-down three-quarter view of a wide path through shadowy woods with violet fog, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`dark-3.png`**
+
+```
+top-down three-quarter view of a wide path through haunted ruined castle halls, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+**`dark-4.png`**
+
+```
+top-down three-quarter view of a wide path through a cracked void rift full of floating rocks and stars, the path running straight from the top of the image to the bottom toward the viewer, strong depth and perspective, open plain ground in the bottom third and down the middle, rich detail only along the edges, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game battle background, no characters --ar 9:10 --style raw --v 7 --no text, characters, creatures, people, frame
+```
+
+## 5. Effects
+
+Ask for a black background: effects are used as glows, so black removes cleanly (or is added as "screen" blend).
+
+**Breath pointing up (`assets/effects/breath-up/<element>.png`, `--ar 1:4`):**
+
+```
+a stream of <element> dragon breath shooting straight upward from the bottom edge, widening as it rises, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, glowing VFX, isolated on a pure black background --ar 1:4 --style raw --v 7 --no text, dragon, character, frame
+```
+
+Element words that work: fire (orange-red flame), water (rushing blue water jet), earth (stream of rocks and green dust), light (golden-white beam), dark (violet-black smoke).
+
+**Claw slash (256 px):**
+
+```
+three bright parallel claw slash marks, glowing white-gold streaks, motion energy, game VFX, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a pure black background --ar 1:1 --style raw --v 7 --no text, hand, character
+```
+
+**Tail sweep (`--ar 2:1`):**
+
+```
+a wide sweeping arc of motion energy, curved swoosh trail, game VFX, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a pure black background --ar 2:1 --style raw --v 7 --no text, character
+```
+
+**Enemy defeated puff (one frame; make 4 to 6 with Vary (Subtle) for the sequence):**
+
+```
+a cartoon puff of smoke and sparkles bursting outward, defeat effect, game VFX, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a pure black background --ar 1:1 --style raw --v 7 --no text, character
+```
+
+## 6. Sounds
+
+Midjourney only makes pictures. For `introSting.wav` and `bossRoar.wav`, a sound library
+(Freesound, Zapsplat) or an AI sound tool works: search "short fantasy sting" and "monster
+roar".
+
+## 7. The Hoard
+
+See section 7 of `ART_NEEDED.md` for files and sizes.
+
+**Hoard cave background (`assets/hoard/hoard-cave.png`, `--ar 9:10`):**
+
+```
+the inside of a vast dragon's treasure cave, warm golden light, ancient stone pillars and arches, dark edges, a wide empty flat stone floor in the bottom half and the center where the treasure pile will go, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, game background, no characters --ar 9:10 --style raw --v 7 --no text, treasure, gold, coins, characters, creatures
+```
+
+**Gold pile, one per size (`assets/hoard/pile-<n>.png`, `--ar 8:5`):** swap in each size from the table. Use
+`--sref` from your first pile so they match, and keep the base of the pile at the bottom edge.
+
+```
+<size>, a heap of shining gold coins, goblets and small treasures, a few gemstones mixed in, front view, base of the pile sitting flat on the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 8:5 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+| File | Size words |
+|---|---|
+| `pile-0.png` | a few scattered gold coins on the floor |
+| `pile-1.png` | a small scatter of gold coins in a low little heap |
+| `pile-2.png` | a glittering knee-high heap of gold coins |
+| `pile-3.png` | a mound of gold coins as tall as a person |
+| `pile-4.png` | a golden hill of coins with a crown and chalices poking out |
+| `pile-5.png` | a huge rolling dune of gold coins and treasures |
+| `pile-6.png` | a towering mountain of gold coins, crowns, swords and chests |
+| `pile-7.png` | an endless sea of gold coins and treasure stretching the whole width |
+
+**Jewel icons (`assets/hoard/jewel-<name>.png`, 256 px):**
+
+**`jewel-ruby.png`**
+
+```
+a deep red cushion-cut ruby, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**`jewel-topaz.png`**
+
+```
+a golden-yellow cushion-cut topaz, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**`jewel-emerald.png`**
+
+```
+a vivid green emerald-cut emerald, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**`jewel-sapphire.png`**
+
+```
+a deep blue oval sapphire, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**`jewel-amethyst.png`**
+
+```
+a rich purple amethyst, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```
+
+**`jewel-diamond.png`**
+
+```
+a brilliant round-cut sparkling diamond, a single faceted gemstone, game item icon, bright sparkle highlight, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, centered, isolated on a plain solid charcoal-black background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+```

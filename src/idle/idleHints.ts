@@ -7,6 +7,7 @@ import { MAX_TIER } from "./idleConfig";
 import { claimableBounties } from "./idleBounties";
 import { IDLE_CONFIG as CFG } from "./idleConfig";
 import { isGuardianStage } from "./idleZones";
+import { totalJewels } from "./idleTreasure";
 import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eliteTrait, type IdleState } from "./idleState";
 
 export type HintId =
@@ -28,6 +29,7 @@ export type HintId =
   | "abilityGoldRush"
   | "firstBounty"
   | "firstHoard"
+  | "firstJewel"
   | "firstDefeat"
   | "firstElite"
   | "firstForge"
@@ -62,6 +64,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "firstForge", tab: "gear", when: (s) => s.phase === "fight" && (s.forge?.ore ?? 0) >= CFG.gear.forge.oreCost && (s.stats.gearForged ?? 0) === 0 },
   { id: "firstElite", tab: null, when: (s) => s.phase === "fight" && eliteTrait(s.stage, s.depth) !== null },
   { id: "firstDefeat", tab: "dragon", when: (s) => (s.stats.defeats ?? 0) > 0 },
+  { id: "firstJewel", tab: "relics", when: (s) => totalJewels(s.treasure) > 0 },
   { id: "firstHoard", tab: "relics", when: (s) => s.phase === "fight" && s.starscale > 0 },
   { id: "firstBounty", tab: "stats", when: (s) => (s.stats.bountiesClaimed ?? 0) > 0 || claimableBounties(s) > 0 },
   { id: "firstBond", tab: "companions", when: (s) => clutchMates(s.element).some((el) => companionBonded(s, el)) },
