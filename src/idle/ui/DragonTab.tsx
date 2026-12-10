@@ -19,6 +19,11 @@ import {
   evolveWait,
   killReward,
   maxAffordable,
+  upgradeScale,
+  clawDamage,
+  tailDamage,
+  breathDamage,
+  nextMilestone,
   nextStarscaleStage,
   rebirthMinStage,
   soulfireMultiplier,
@@ -36,6 +41,7 @@ import { rowStyles } from "./rowStyles";
 
 export { rowStyles };
 import GameIcon, { type IconName } from "./GameIcon";
+import FightStats from "./FightStats";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
 
@@ -44,23 +50,28 @@ const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
 
 const UPGRADE_ICON: Record<UpgradeId, IconName> = { claws: "claws", tail: "tail", breath: "breath", quickening: "quickening", plunder: "plunder", scales: "scales" };
 
-function upgradeEffect(id: UpgradeId, level: number) {
+/** "· x2 at Lv 25" for the attack upgrades (milestones double their damage). */
+function milestoneNote(level: number) {
+  return ` · x2 at Lv ${nextMilestone(level)}`;
+}
+
+function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
   const u = IDLE_CONFIG.upgrades[id];
   switch (id) {
     case "claws":
-      return `+${formatNumber(level * u.effectPerLevel)} Claw damage · hits the front enemy`;
+      return `${formatNumber(clawDamage(state))} Claw damage · hits the front enemy${milestoneNote(level)}`;
     case "tail": {
       const every = IDLE_CONFIG.combat.tailEvery;
       const targets = IDLE_CONFIG.combat.tailTargets;
       return level === 0
         ? `Learn it: every ${every}th attack sweeps the front ${targets} enemies`
-        : `${formatNumber(level * u.effectPerLevel)} damage to the front ${targets} · every ${every}th attack`;
+        : `${formatNumber(tailDamage(state))} damage to the front ${targets} · every ${every}th attack${milestoneNote(level)}`;
     }
     case "breath": {
       const every = IDLE_CONFIG.combat.breathEvery;
       return level === 0
         ? `Learn it: opens each wave and every ${every} attacks, hitting every enemy`
-        : `${formatNumber(level * u.effectPerLevel)} damage to every enemy · opens each wave, then every ${every} attacks`;
+        : `${formatNumber(breathDamage(state))} damage to every enemy · opens each wave, then every ${every} attacks${milestoneNote(level)}`;
     }
     case "quickening":
       return `+${Math.round(level * u.effectPerLevel * 100)}% attack speed`;
@@ -143,6 +154,7 @@ export default function DragonTab({
             {IDLE_CONFIG.upgradeOrder.map((id) => (
               <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
             ))}
+            <FightStats state={state} />
           </>
         )}
       </ScrollView>
@@ -257,9 +269,9 @@ function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleStat
   const u = IDLE_CONFIG.upgrades[id];
   const level = state.upgrades[id];
   const discount = costDiscount(state);
-  const affordableMax = maxAffordable(id, level, state.gold, discount);
+  const affordableMax = maxAffordable(id, level, state.gold, discount, upgradeScale(state, id));
   const count = mode === "max" ? Math.max(1, affordableMax) : mode;
-  const cost = bulkCost(id, level, count, discount);
+  const cost = bulkCost(id, level, count, discount, upgradeScale(state, id));
   const canBuy = mode === "max" ? affordableMax > 0 : state.gold >= cost;
   return (
     <View style={styles.row}>
@@ -270,7 +282,7 @@ function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleStat
         <Text style={styles.rowName}>
           {u.name} <Text style={styles.rowLevel}>Lv {level}</Text>
         </Text>
-        <Text style={styles.rowEffect}>{upgradeEffect(id, level)}</Text>
+        <Text style={styles.rowEffect}>{upgradeEffect(id, level, state)}</Text>
       </View>
       <Pressable disabled={!canBuy} onPress={onBuy} style={[styles.costButton, !canBuy && styles.costButtonDisabled]}>
         <Text style={styles.costCount}>{mode === "max" ? `Max ${affordableMax}` : `x${count}`}</Text>

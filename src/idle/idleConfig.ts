@@ -18,7 +18,17 @@ export type RelicId =
   | "voidHourglass"
   | "roaringHorn"
   | "stormSigil"
-  | "dragonhide";
+  | "dragonhide"
+  | "prismLens"
+  | "haloShard"
+  | "frostCharm"
+  | "mirrorScale"
+  | "bloodstone"
+  | "titanKnuckle"
+  | "phoenixTalon"
+  | "kindlingCore"
+  | "nightshadeVial"
+  | "reapersMark";
 export type AbilityId = "frenzy" | "inferno" | "goldRush";
 export type GearSlot = "claws" | "fangs" | "scales" | "wings" | "crown" | "heart";
 export type GearStat =
@@ -33,7 +43,10 @@ export type GearStat =
   | "lifesteal"
   | "doubleStrike"
   | "breath"
-  | "tail";
+  | "tail"
+  | "element";
+// Fight stats that gear, relics and forms all add to (see combatStat).
+export type CombatStat = "critChance" | "critDamage" | "doubleStrike" | "lifesteal" | "dodge" | "bossDamage" | "element";
 export type EliteTrait = "swarm" | "armored" | "swift" | "shielded" | "giant";
 export type HoardId = "deepPockets" | "dragonMight" | "swiftEvolve" | "starborn" | "abilityMastery" | "bountyHunter" | "luckyRelics" | "patientHoard" | "thickHide";
 // What a relic boosts. Each is added per level, then summed over equipped relics.
@@ -49,7 +62,8 @@ export type RelicStat =
   | "offlineCap"
   | "abilityDuration"
   | "abilityCooldown"
-  | "hp";
+  | "hp"
+  | CombatStat;
 
 type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
 
@@ -68,11 +82,11 @@ export const IDLE_CONFIG = {
 
   upgrades: {
     // +1 Claw damage per level (the basic attack: hits the front enemy)
-    claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 1 },
+    claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 35 },
     // Tail Swipe damage per level: every few attacks, hits the front enemies (0 = not learned)
-    tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.16, effectPerLevel: 2.5 },
+    tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.15, effectPerLevel: 90 },
     // Breath damage per level: opens each wave and repeats, hitting every enemy (0 = not learned)
-    breath: { name: "Breath", baseCost: 150, costGrowth: 1.18, effectPerLevel: 2 },
+    breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 70 },
     // +5% attack speed per level (additive on base speed)
     quickening: { name: "Quickening", baseCost: 100, costGrowth: 1.2, effectPerLevel: 0.05 },
     // +10% gold per kill per level (additive)
@@ -82,6 +96,21 @@ export const IDLE_CONFIG = {
   } satisfies Record<UpgradeId, { name: string; baseCost: number; costGrowth: number; effectPerLevel: number }>,
 
   upgradeOrder: ["claws", "tail", "breath", "quickening", "scales", "plunder"] as UpgradeId[],
+  // Milestones: Claws, Tail Swipe, Breath and every companion double their
+  // damage at each of these levels, then every `thenEvery` levels after the last.
+  milestones: { levels: [10, 25, 50, 100], thenEvery: 50 },
+
+  // Signature effects (idleElements.ts): strength = base x (1 + element power).
+  signature: {
+    base: 0.12,
+    // Water: share of time frozen = freezeUptime x strength (capped); frozen enemies take +frozenDamage.
+    freezeUptime: 1.5,
+    freezeCap: 0.6,
+    frozenDamage: 0.5,
+    // Light: crit chance and lifesteal added per point of strength.
+    radianceCrit: 0.5,
+    radianceHeal: 0.125
+  },
 
   // Elite waves: every `every`th stage, the stage's last wave (with the boss)
   // has a trait, taken in `order` (shifted by depth so lives differ). Its kills
@@ -121,7 +150,9 @@ export const IDLE_CONFIG = {
   gear: {
     // Ore income: per stage-end boss killed, per elite wave cleared, per bounty claimed
     // (fractions add up: the Forge counts whole Ore)
-    ore: { boss: 0.05, elite: 1, bounty: 2 },
+    // boss/elite: per clear while pushing on. farmPerHour: while farming after a
+    // knock-back, Ore comes by time instead (so a fast farm can't flood the Forge).
+    ore: { boss: 0.05, elite: 1, bounty: 2, farmPerHour: 4 },
     forge: { oreCost: 5, maxLevel: 20, levelXpBase: 25, levelXpGrowth: 1.3 },
     // Forge minigame: three hammer strikes, Perfect 1 / Good 0.5 / Miss 0;
     // their average (the strike quality, 0..1) raises every roll on the piece
@@ -160,14 +191,16 @@ export const IDLE_CONFIG = {
       lifesteal: { tier: "veryRare", range: [0.005, 0.015] },
       doubleStrike: { tier: "veryRare", range: [0.01, 0.025] },
       breath: { tier: "veryRare", range: [0.05, 0.1] },
-      tail: { tier: "veryRare", range: [0.05, 0.1] }
+      tail: { tier: "veryRare", range: [0.05, 0.1] },
+      // Signature effect power (Burn, Freeze, Armor Break, Radiance or Poison: the dragon's element)
+      element: { tier: "rare", range: [0.15, 0.3] }
     } as Record<GearStat, { tier: "common" | "rare" | "veryRare"; range: [number, number] }>,
     caps: { critChance: 0.6, dodge: 0.5, doubleStrike: 0.5, lifesteal: 0.25 } as Partial<Record<GearStat, number>>,
     // A crit deals (1 + baseCritDamage + critDamage) x. The fight uses the
     // average (1 + critChance x that bonus); the battle view shows the crits.
     baseCritDamage: 0.5,
     // For gearScore: rarer stats count for more
-    scoreWeight: { speed: 2, critChance: 3, dodge: 3, lifesteal: 5, doubleStrike: 4 } as Partial<Record<GearStat, number>>
+    scoreWeight: { speed: 2, critChance: 3, dodge: 3, lifesteal: 5, doubleStrike: 4, element: 0.3 } as Partial<Record<GearStat, number>>
   },
 
   // Daily gift: one claim per local calendar day, a 7-day calendar that repeats.
@@ -284,7 +317,7 @@ export const IDLE_CONFIG = {
     // Gold EARNED this run needed to Evolve, per tier (Hatchling, Drake, Young
     // Dragon, Dragon), tuned with scripts/sim-idle-timeline.js for the
     // check-in routine. x rebirth.thresholdGrowthPerDepth per depth.
-    thresholds: [1.8e8, 6.2e11, 1.15e15, 1.5e19],
+    thresholds: [1.1e8, 1.5e12, 3.65e15, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,
@@ -355,7 +388,18 @@ export const IDLE_CONFIG = {
       // Abilities recharge 10% faster per level (cooldown x0.5 at level 5)
       stormSigil: { name: "Storm Sigil", floor: "fire", stat: "abilityCooldown", effectPerLevel: 0.1 },
       // +30% dragon max HP per level
-      dragonhide: { name: "Dragonhide", floor: "earth", stat: "hp", effectPerLevel: 0.3 }
+      dragonhide: { name: "Dragonhide", floor: "earth", stat: "hp", effectPerLevel: 0.3 },
+      // Fight relics: the stats gear rolls, one or two per floor.
+      prismLens: { name: "Prism Lens", floor: "light", stat: "critChance", effectPerLevel: 0.03 },
+      haloShard: { name: "Halo Shard", floor: "light", stat: "element", effectPerLevel: 0.25 },
+      frostCharm: { name: "Tidal Knot", floor: "water", stat: "doubleStrike", effectPerLevel: 0.03 },
+      mirrorScale: { name: "Mirror Scale", floor: "water", stat: "dodge", effectPerLevel: 0.03 },
+      bloodstone: { name: "Bloodstone", floor: "earth", stat: "lifesteal", effectPerLevel: 0.01 },
+      titanKnuckle: { name: "Titan Knuckle", floor: "earth", stat: "bossDamage", effectPerLevel: 0.1 },
+      phoenixTalon: { name: "Phoenix Talon", floor: "fire", stat: "critDamage", effectPerLevel: 0.15 },
+      kindlingCore: { name: "Kindling Core", floor: "fire", stat: "element", effectPerLevel: 0.25 },
+      nightshadeVial: { name: "Nightshade Vial", floor: "dark", stat: "element", effectPerLevel: 0.3 },
+      reapersMark: { name: "Reaper's Mark", floor: "dark", stat: "critChance", effectPerLevel: 0.04 }
     } satisfies Record<RelicId, RelicDef>,
     order: [
       "sunstoneFang",
@@ -369,7 +413,17 @@ export const IDLE_CONFIG = {
       "voidHourglass",
       "roaringHorn",
       "stormSigil",
-      "dragonhide"
+      "dragonhide",
+      "prismLens",
+      "haloShard",
+      "frostCharm",
+      "mirrorScale",
+      "bloodstone",
+      "titanKnuckle",
+      "phoenixTalon",
+      "kindlingCore",
+      "nightshadeVial",
+      "reapersMark"
     ] as RelicId[]
   },
 
@@ -387,8 +441,6 @@ export const IDLE_CONFIG = {
       { unlockStage: 26, baseCost: 3000, damagePerLevel: 120 }
     ],
     costGrowth: 1.15,
-    // Each milestone level reached doubles that companion's damage.
-    milestones: [10, 25, 50, 100],
     // At this level a companion's bond perk turns on (for the rest of the run).
     bondLevel: 25,
     // Name and bond perk per element. Perk stats add to the relic stats of the same name.

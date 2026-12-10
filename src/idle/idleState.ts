@@ -15,9 +15,11 @@ import {
   type HoardId,
   type EliteTrait,
   type GearSlot,
-  type GearStat
+  type GearStat,
+  type CombatStat
 } from "./idleConfig";
 import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGear";
+import { signatureMods, signatureStrength } from "./idleElements";
 import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import { attackDealt, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
@@ -214,6 +216,24 @@ export function createIdleState(now = Date.now()): IdleState {
 
 // ---------- Derived stats ----------
 
+/** A fight stat: gear + relics + forms, under the gear cap for it (crit chance, combo, dodge, lifesteal). */
+export function combatStat(state: IdleState, stat: CombatStat) {
+  const total = statBonus(state, stat);
+  const cap = (IDLE_CONFIG.gear.caps as Partial<Record<string, number>>)[stat];
+  return cap === undefined ? total : Math.min(cap, total);
+}
+
+/** The signature effect's strength for this dragon. */
+export function signaturePower(state: IdleState) {
+  return signatureStrength(state.element, combatStat(state, "element"));
+}
+
+/** The signature effect's numbers for the current wave. */
+function signatureFor(state: IdleState) {
+  const wave = currentWave(state);
+  return signatureMods(state.element, signaturePower(state), wave.index === stageWaves(state.stage, state.depth).length - 1);
+}
+
 /** Multipliers that apply to every point of damage (dragon and companions alike). */
 function damageMultiplier(state: IdleState) {
   return eggBoostMultiplier(state, "warmth") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
@@ -224,20 +244,40 @@ function attackBonus(state: IdleState, kind: AttackKind) {
   return formStatBonus(state.element, state.evolvePath, kind) + (kind === "claw" ? 0 : gearStat(state, kind));
 }
 
+/** Milestones reached by `level` (IDLE_CONFIG.milestones: the list, then every thenEvery). */
+export function milestonesReached(level: number) {
+  const { levels, thenEvery } = IDLE_CONFIG.milestones;
+  const last = levels[levels.length - 1];
+  return levels.filter((m) => level >= m).length + (level > last ? Math.floor((level - last) / thenEvery) : 0);
+}
+
+/** x2 damage per milestone reached (Claws, Tail Swipe, Breath and companions). */
+export function milestoneMultiplier(level: number) {
+  return Math.pow(2, milestonesReached(level));
+}
+
+/** The next milestone level above `level`. */
+export function nextMilestone(level: number) {
+  const { levels, thenEvery } = IDLE_CONFIG.milestones;
+  const last = levels[levels.length - 1];
+  return levels.find((m) => m > level) ?? last + (Math.floor((level - last) / thenEvery) + 1) * thenEvery;
+}
+
+
 /** Claw damage to the front enemy (the dragon's own share), after multipliers. */
 export function clawDamage(state: IdleState) {
   const { dragon, upgrades } = IDLE_CONFIG;
-  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * damageMultiplier(state) * (1 + attackBonus(state, "claw"));
+  return (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws) * damageMultiplier(state) * (1 + attackBonus(state, "claw"));
 }
 
 /** Tail Swipe damage to each of the front enemies (0 until learned). */
 export function tailDamage(state: IdleState) {
-  return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * damageMultiplier(state) * (1 + attackBonus(state, "tail"));
+  return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * milestoneMultiplier(state.upgrades.tail ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "tail"));
 }
 
 /** Breath damage to every enemy in the wave (0 until learned). */
 export function breathDamage(state: IdleState) {
-  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * damageMultiplier(state) * (1 + attackBonus(state, "breath"));
+  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * milestoneMultiplier(state.upgrades.breath ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "breath"));
 }
 
 /** Companions' assist: added to the front enemy on every attack. */
@@ -260,23 +300,25 @@ export function loadout(state: IdleState): Loadout {
   const wave = currentWave(state);
   const trait = wave.trait;
   const { armoredClaw, swiftBite } = IDLE_CONFIG.elites;
-  // Gear: boss damage on the stage's last wave (the boss's), dodge lowers bites, lifesteal heals.
-  const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + gearStat(state, "bossDamage") : 1;
+  // Boss damage on the stage's last wave (the boss's), dodge lowers bites, lifesteal heals.
+  const boss = wave.index === stageWaves(state.stage, state.depth).length - 1 ? 1 + combatStat(state, "bossDamage") : 1;
+  // The dragon's signature effect (Burn, Freeze, ...) rides on its own attacks, not the companions'.
+  const sig = signatureFor(state);
   // One big enemy: a Giant has the whole wave's HP and bite; a Zone Guardian its own multiples.
   const { waveSize } = IDLE_CONFIG.combat;
   const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : 1;
   const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : 1;
   return {
-    claw: clawDamage(state) * (trait === "armored" ? armoredClaw : 1) * boss,
-    tail: tailDamage(state) * boss,
-    breath: breathDamage(state) * boss,
+    claw: clawDamage(state) * (trait === "armored" ? sig.armoredClaw : 1) * boss * sig.claw,
+    tail: tailDamage(state) * boss * sig.tail,
+    breath: breathDamage(state) * boss * sig.breath,
     assist: assistDamage(state),
     hp: enemyHp(state.stage, state.depth) * big,
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
-    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - gearStat(state, "dodge")),
+    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite,
     shielded: trait === "shielded",
-    lifesteal: gearStat(state, "lifesteal")
+    lifesteal: Math.min(IDLE_CONFIG.gear.caps.lifesteal ?? 1, combatStat(state, "lifesteal") + sig.lifesteal)
   };
 }
 
@@ -402,7 +444,7 @@ export function attacksPerSecond(state: IdleState) {
     (1 + state.upgrades.quickening * upgrades.quickening.effectPerLevel) *
     (1 + statBonus(state, "speed")) *
     // Double strike: that share of attacks hit twice; the fight counts it as more attacks.
-    (1 + gearStat(state, "doubleStrike")) *
+    (1 + combatStat(state, "doubleStrike")) *
     (abilityActive(state, "frenzy") ? IDLE_CONFIG.abilities.list.frenzy.power : 1)
   );
 }
@@ -506,11 +548,11 @@ function applyKills(state: IdleState, n: number): IdleState {
   }
   const st = state.stats;
   const oreCfg = IDLE_CONFIG.gear.ore;
-  // Elites pay Ore when pushing on, not when farming one after a knock-back.
+  // Stage bosses and elites pay Ore when pushing on, not when farming after a knock-back.
   const zKey = zoneKey(currentFloor(state.tier, state.depth), zoneOf(state.stage));
   const guardianFirst = wave.guardian && stageEnd && !(st.guardiansBeaten ?? []).includes(zKey);
   const gReward = guardianFirst ? guardianReward(zoneOf(state.stage)) : { ore: 0, shards: 0 };
-  const ore = (stageEnd ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore;
+  const ore = (stageEnd && !state.retreated ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore;
   const forge0 = state.forge ?? createForge();
   const forge = gReward.shards > 0 ? { ...forge0, shards: forge0.shards + gReward.shards } : forge0;
   return {
@@ -597,7 +639,15 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
   let defeats = 0;
   const goldBefore = state.gold;
 
+  // Time spent farming (after a knock-back) pays Ore by the hour. Retreated only
+  // changes at the end of a pass of this loop, so each pass is all one or the other.
+  let farmSeconds = 0;
+  let passStart = t;
+  let passFarming = !!s.retreated;
   for (let guard = 0; guard < 1_000_000 && t > EPSILON; guard += 1) {
+    if (passFarming) farmSeconds += passStart - t;
+    passStart = t;
+    passFarming = !!s.retreated;
     const l = loadout(s);
     const wave = currentWave(s);
     const W = wave.size;
@@ -629,8 +679,10 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     const maxHp = dragonMaxHp(s);
     const bite = l.bite ?? 0;
     let hurt = s.dragonDamage ?? 0;
-    let fell = false;
-    while (front < W) {
+    // A Shielded wave with nothing to break the shield (no Breath or Tail Swipe)
+    // can't be cleared however tough the dragon is: turned back at once.
+    let fell = !!l.shielded && a < shieldBreakAttack(l) && !Number.isFinite(shieldBreakAttack(l));
+    while (!fell && front < W) {
       const toNext = Math.max(0, l.interval - timer);
       // The standing enemies wear the dragon down until the next attack lands.
       const rate = (W - front) * bite;
@@ -681,6 +733,12 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
         : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer, dragonDamage: hurt };
   }
 
+  if (passFarming) farmSeconds += passStart - Math.max(0, t);
+  const farmOre = (farmSeconds / 3600) * IDLE_CONFIG.gear.ore.farmPerHour;
+  if (farmOre > 0) {
+    const f = s.forge ?? createForge();
+    s = { ...s, forge: { ...f, ore: f.ore + farmOre }, stats: { ...s.stats, oreEarned: (s.stats.oreEarned ?? 0) + farmOre } };
+  }
   s = { ...s, stats: { ...s.stats, fightSeconds: s.stats.fightSeconds + Math.max(0, seconds) } };
   return { state: s, kills, attacks, lastAttack, goldGained: s.gold - goldBefore, essenceGained: 0, defeats };
 }
@@ -736,25 +794,38 @@ function geometricMax(first: number, g: number, gold: number) {
   return n;
 }
 
-export function upgradeCost(id: UpgradeId, level: number, discount = 0) {
+export function upgradeCost(id: UpgradeId, level: number, discount = 0, scale = 1) {
   const u = IDLE_CONFIG.upgrades[id];
-  return u.baseCost * Math.pow(u.costGrowth, level) * (1 - discount);
+  return u.baseCost * Math.pow(u.costGrowth, level) * (1 - discount) * scale;
+}
+
+/** The run's price scale (x thresholdGrowthPerTier per tier, x thresholdGrowthPerDepth per depth). */
+export function runPriceScale(state: Pick<IdleState, "tier" | "depth">) {
+  return Math.pow(IDLE_CONFIG.evolve.thresholdGrowthPerTier, state.tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, state.depth);
+}
+
+/**
+ * Claws, Tail Swipe and Breath are priced like companions (scaled to the run),
+ * so the dragon's share of the damage stays steady from Evolve to Evolve.
+ */
+export function upgradeScale(state: Pick<IdleState, "tier" | "depth">, id: UpgradeId) {
+  return id === "claws" || id === "tail" || id === "breath" ? runPriceScale(state) : 1;
 }
 
 /** Total cost of buying n levels starting at `level` (geometric sum of upgradeCost). */
-export function bulkCost(id: UpgradeId, level: number, n: number, discount = 0) {
-  return geometricSum(upgradeCost(id, level, discount), IDLE_CONFIG.upgrades[id].costGrowth, n);
+export function bulkCost(id: UpgradeId, level: number, n: number, discount = 0, scale = 1) {
+  return geometricSum(upgradeCost(id, level, discount, scale), IDLE_CONFIG.upgrades[id].costGrowth, n);
 }
 
 /** Most levels affordable with `gold`, starting at `level`. */
-export function maxAffordable(id: UpgradeId, level: number, gold: number, discount = 0) {
-  return geometricMax(upgradeCost(id, level, discount), IDLE_CONFIG.upgrades[id].costGrowth, gold);
+export function maxAffordable(id: UpgradeId, level: number, gold: number, discount = 0, scale = 1) {
+  return geometricMax(upgradeCost(id, level, discount, scale), IDLE_CONFIG.upgrades[id].costGrowth, gold);
 }
 
 /** Buy n levels at once. Buys nothing if the whole batch isn't affordable. */
 export function buyUpgrade(state: IdleState, id: UpgradeId, n = 1): IdleState {
   if (n <= 0) return state;
-  const cost = bulkCost(id, state.upgrades[id], n, costDiscount(state));
+  const cost = bulkCost(id, state.upgrades[id], n, costDiscount(state), upgradeScale(state, id));
   if (state.gold + EPSILON < cost) return state;
   return {
     ...state,
@@ -789,12 +860,12 @@ export function companionLevel(state: IdleState, element: IdleElement) {
 
 /** x2 for every milestone level reached. */
 export function companionMilestoneMultiplier(level: number) {
-  return Math.pow(2, IDLE_CONFIG.companions.milestones.filter((m) => level >= m).length);
+  return milestoneMultiplier(level);
 }
 
-/** Next milestone level above `level`, or null past the last one. */
-export function nextCompanionMilestone(level: number) {
-  return IDLE_CONFIG.companions.milestones.find((m) => m > level) ?? null;
+/** Next milestone level above `level` (milestones go on forever). */
+export function nextCompanionMilestone(level: number): number | null {
+  return nextMilestone(level);
 }
 
 /** One companion's assist before global damage multipliers. */
@@ -837,8 +908,7 @@ export function companionCost(state: IdleState, element: IdleElement, level: num
   const def = IDLE_CONFIG.companions.slots[slot];
   // Prices scale with this run's Evolve target, so a companion costs the same share
   // of a run's gold at every tier and depth (otherwise each Evolve makes them cheaper).
-  const { thresholdGrowthPerTier } = IDLE_CONFIG.evolve;
-  const runScale = Math.pow(thresholdGrowthPerTier, state.tier) * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, state.depth);
+  const runScale = runPriceScale(state);
   return def.baseCost * Math.pow(IDLE_CONFIG.companions.costGrowth, level) * runScale * (1 - costDiscount(state));
 }
 
@@ -874,7 +944,19 @@ function companionPerkBonus(state: IdleState, stat: RelicStat) {
 }
 
 /** Relics plus companion bond perks: the total bonus for a stat. */
-const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = { damage: "damage", hp: "hp", gold: "gold", speed: "speed" };
+const GEAR_SHARED: Partial<Record<RelicStat, GearStat>> = {
+  damage: "damage",
+  hp: "hp",
+  gold: "gold",
+  speed: "speed",
+  critChance: "critChance",
+  critDamage: "critDamage",
+  doubleStrike: "doubleStrike",
+  lifesteal: "lifesteal",
+  dodge: "dodge",
+  bossDamage: "bossDamage",
+  element: "element"
+};
 
 export function statBonus(state: IdleState, stat: RelicStat) {
   const gear = GEAR_SHARED[stat];
@@ -883,7 +965,13 @@ export function statBonus(state: IdleState, stat: RelicStat) {
 
 /** Average damage multiplier from crits: 1 + crit chance x crit bonus. */
 export function critMultiplier(state: IdleState) {
-  return 1 + gearStat(state, "critChance") * (IDLE_CONFIG.gear.baseCritDamage + gearStat(state, "critDamage"));
+  return 1 + critChance(state) * (IDLE_CONFIG.gear.baseCritDamage + combatStat(state, "critDamage"));
+}
+
+/** Crit chance: the fight stat plus Radiance (Light), under the cap. */
+export function critChance(state: IdleState) {
+  const radiance = state.element === "light" ? signatureMods("light", signaturePower(state), false).critChance : 0;
+  return Math.min(IDLE_CONFIG.gear.caps.critChance ?? 1, combatStat(state, "critChance") + radiance);
 }
 
 // ---------- Evolve (prestige layer 1) ----------

@@ -24,15 +24,19 @@ export const FORM_UNIT: Record<FormStat, number> = {
   tail: 0.15,
   breath: 0.12,
   // Defense branches: max HP.
-  hp: 0.25
+  hp: 0.25,
+  // Fight stats offered at later Evolves.
+  critChance: 0.04,
+  element: 0.35,
+  doubleStrike: 0.03
 };
 export const FORM_TIER_WEIGHT = [1, 1, 1.5, 2];
 
 // The "broaden" stat offered at each later Evolve (or a fallback when it's the branch's own).
 const BROADEN: Array<[FormStat, FormStat]> = [
-  ["damage", "speed"], // Young
-  ["gold", "damage"], // Dragon
-  ["speed", "gold"] // Ancient
+  ["element", "speed"], // Young: signature power
+  ["critChance", "damage"], // Dragon
+  ["doubleStrike", "gold"] // Ancient: combo
 ];
 
 /** Index of the branch the old fixed look (raider) belongs to: the default for saves from before forms. */

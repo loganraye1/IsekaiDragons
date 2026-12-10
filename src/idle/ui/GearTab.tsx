@@ -3,11 +3,12 @@
 // the one it would replace (Equip or Salvage), the six slots (tap one to see
 // its stats and level it with Shards) and the totals. Rules in idleGear.
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { formatNumber } from "../formatNumber";
-import { IDLE_CONFIG, type GearSlot, type GearStat } from "../idleConfig";
+import { IDLE_CONFIG, type GearSlot, type GearStat, type IdleElement } from "../idleConfig";
+import { SIGNATURE } from "../idleElements";
 import {
   canForge,
   forgeCost,
@@ -47,10 +48,18 @@ export const STAT_LABEL: Record<GearStat, string> = {
   dodge: "Dodge",
   bossDamage: "Boss wave damage",
   lifesteal: "Lifesteal",
-  doubleStrike: "Double strike",
+  doubleStrike: "Combo",
   breath: "Breath damage",
-  tail: "Tail Swipe damage"
+  tail: "Tail Swipe damage",
+  element: "Signature power"
 };
+
+/** A stat's name; signature power is named for the dragon's effect ("Burn power"). */
+export function statLabel(stat: GearStat, element: IdleElement | null) {
+  return stat === "element" && element ? `${SIGNATURE[element].name} power` : STAT_LABEL[stat];
+}
+
+const ElementContext = createContext<IdleElement | null>(null);
 
 const TIER_COLOR = { common: c.text, rare: "#6fb8ff", veryRare: "#ffb340" };
 
@@ -90,6 +99,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
   const odds = rarityOdds(level);
   const totals = (Object.keys(G.extras) as GearStat[]).map((s) => ({ stat: s, value: gearStat(state, s) })).filter((t) => t.value > 0);
   return (
+    <ElementContext.Provider value={state.element}>
     <ScrollView contentContainerStyle={styles.content}>
       {/* Forge */}
       <View style={styles.card}>
@@ -146,7 +156,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
                 <>
                   <Text style={[styles.slotRarity, { color: rarityColor(p.rarity) }]}>{rarityName(p.rarity)} · Lv {p.level}</Text>
                   <Text style={styles.slotStat}>
-                    {STAT_LABEL[p.main.stat]} {pctText(rollAt(p, p.main))}
+                    {statLabel(p.main.stat, state.element)} {pctText(rollAt(p, p.main))}
                   </Text>
                 </>
               ) : (
@@ -164,7 +174,7 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
         {totals.length === 0 ? <Text style={styles.small}>Forge a piece to start.</Text> : null}
         {totals.map((t) => (
           <View key={t.stat} style={styles.statRow}>
-            <Text style={[styles.statName, { color: statColor(t.stat) }]}>{STAT_LABEL[t.stat]}</Text>
+            <Text style={[styles.statName, { color: statColor(t.stat) }]}>{statLabel(t.stat, state.element)}</Text>
             <Text style={styles.statValue}>
               {pctText(t.value)}
               {G.caps[t.stat] !== undefined && t.value >= G.caps[t.stat]! ? " (max)" : ""}
@@ -176,10 +186,12 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
         </Text>
       </View>
     </ScrollView>
+    </ElementContext.Provider>
   );
 }
 
 function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | null }) {
+  const element = useContext(ElementContext);
   const value = (p: GearPiece | null | undefined, s: GearStat) => (p ? [p.main, ...p.extras].filter((r) => r.stat === s).reduce((a, r) => a + rollAt(p, r), 0) : 0);
   const rolls = [piece.main, ...piece.extras];
   // Stats the compared piece has that this one doesn't (shown as losses).
@@ -191,7 +203,7 @@ function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | nul
         const d = compare !== undefined ? v - value(compare, r.stat) : 0;
         return (
           <View key={r.stat} style={styles.statRow}>
-            <Text style={[styles.statName, { color: statColor(r.stat) }, i === 0 && styles.mainStat]}>{STAT_LABEL[r.stat]}</Text>
+            <Text style={[styles.statName, { color: statColor(r.stat) }, i === 0 && styles.mainStat]}>{statLabel(r.stat, element)}</Text>
             <Text style={styles.statValue}>
               {pctText(v)}
               {compare !== undefined && Math.abs(d) > 1e-9 ? <Text style={d > 0 ? styles.up : styles.down}> ({d > 0 ? "+" : "−"}{pctText(Math.abs(d)).slice(1)})</Text> : null}
@@ -201,7 +213,7 @@ function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | nul
       })}
       {lost.map((r) => (
         <View key={r.stat} style={styles.statRow}>
-          <Text style={[styles.statName, styles.faint]}>{STAT_LABEL[r.stat]}</Text>
+          <Text style={[styles.statName, styles.faint]}>{statLabel(r.stat, element)}</Text>
           <Text style={styles.down}>−{pctText(rollAt(compare!, r)).slice(1)}</Text>
         </View>
       ))}

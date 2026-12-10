@@ -17,7 +17,17 @@ const RELIC_ICON: Record<RelicId, IconName> = {
   voidHourglass: "hourglass",
   roaringHorn: "evolve",
   stormSigil: "quickening",
-  dragonhide: "scales"
+  dragonhide: "scales",
+  prismLens: "eye",
+  haloShard: "evolve",
+  frostCharm: "claws",
+  mirrorScale: "scales",
+  bloodstone: "heart",
+  titanKnuckle: "skull",
+  phoenixTalon: "soulfire",
+  kindlingCore: "soulfire",
+  nightshadeVial: "eye",
+  reapersMark: "skull"
 };
 
 export const FLOOR_COLOR: Record<VaultFloor, string> = {
@@ -67,6 +77,20 @@ export function relicEffectText(id: RelicId, level: number) {
       return `Abilities recharge ${pct(Math.min(1 - IDLE_CONFIG.abilities.minCooldownShare, amount))} faster`;
     case "hp":
       return `+${pct(amount)} dragon HP`;
+    case "critChance":
+      return `+${pct(amount)} crit chance`;
+    case "critDamage":
+      return `+${pct(amount)} crit damage`;
+    case "doubleStrike":
+      return `+${pct(amount)} combo (extra strikes)`;
+    case "lifesteal":
+      return `+${pct(amount)} lifesteal`;
+    case "dodge":
+      return `+${pct(amount)} dodge`;
+    case "bossDamage":
+      return `+${pct(amount)} damage to the stage's last wave`;
+    case "element":
+      return `+${pct(amount)} signature power (Burn, Freeze, Armor Break, Radiance or Poison)`;
   }
 }
 

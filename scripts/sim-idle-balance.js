@@ -94,7 +94,7 @@ function bestBuy(state) {
     if (now >= 1) {
       let pick = null;
       for (const id of IDLE_CONFIG.upgradeOrder) {
-        const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+        const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
         const next = danger({ ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
         const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
         if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
@@ -121,7 +121,7 @@ function bestBuy(state) {
     if (!best || value > best.value) best = { ...opt, value };
   };
   for (const id of IDLE_CONFIG.upgradeOrder) {
-    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
     consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
   }
   for (const el of S.clutchMates(state.element)) {

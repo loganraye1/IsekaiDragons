@@ -15,6 +15,9 @@ import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, V
 import DragonImage from "../components/DragonImage";
 import { uiTheme } from "../constants/theme";
 import { IDLE_CONFIG, MAX_TIER, type EliteTrait, type VaultFloor } from "./idleConfig";
+import { SIGNATURE } from "./idleElements";
+// The front enemy's status from the dragon's signature effect.
+const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
 import { gearStat } from "./idleGear";
 import type { AttackKind } from "./idleCombat";
 import {
@@ -327,6 +330,7 @@ export default function IdleBattleView({
             </View>
             <Text style={styles.hpText}>
               {formatNumber(Math.ceil(frontSlot ? currentEnemyHp(state, frontSlot.i) : 0))} / {formatNumber(Math.ceil(maxHp))}
+              {state.element ? <Text style={[styles.statusTag, { color: SIGNATURE[state.element].color }]}>{`  · ${STATUS_WORD[state.element]}`}</Text> : null}
             </Text>
           </View>
           {nextFloor ? (
@@ -727,6 +731,7 @@ const styles = StyleSheet.create({
   },
   hpFill: { height: "100%", backgroundColor: "#ff5f7a" },
   hpText: { color: c.text, fontSize: 10, fontWeight: "700", ...shadow },
+  statusTag: { fontSize: 10, fontWeight: "900" },
   killRow: { flexDirection: "row", gap: 6, alignItems: "center" },
   killDot: {
     width: 14,

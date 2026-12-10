@@ -52,6 +52,20 @@ export function perkText(stat: RelicStat | FormStat, amount: number) {
       return `+${pct(amount)} Tail Swipe damage`;
     case "breath":
       return `+${pct(amount)} Breath damage`;
+    case "critChance":
+      return `+${pct(amount)} crit chance`;
+    case "critDamage":
+      return `+${pct(amount)} crit damage`;
+    case "doubleStrike":
+      return `+${pct(amount)} combo`;
+    case "lifesteal":
+      return `+${pct(amount)} lifesteal`;
+    case "dodge":
+      return `+${pct(amount)} dodge`;
+    case "bossDamage":
+      return `+${pct(amount)} last-wave damage`;
+    case "element":
+      return `+${pct(amount)} signature power`;
     default:
       return "";
   }

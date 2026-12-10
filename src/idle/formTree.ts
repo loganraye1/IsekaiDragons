@@ -6,7 +6,7 @@
 
 import type { IdleElement } from "./idleConfig";
 
-export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount" | "claw" | "tail" | "breath" | "hp";
+export type FormStat = "damage" | "speed" | "gold" | "bossGold" | "offline" | "discount" | "claw" | "tail" | "breath" | "hp" | "critChance" | "element" | "doubleStrike";
 export type ArtClass = "guardian" | "raider" | "mystic";
 
 export type YoungForm = { name: string; mastery: "Sovereign" | "Warden"; forbidden: "Avatar" | "Ravager" };

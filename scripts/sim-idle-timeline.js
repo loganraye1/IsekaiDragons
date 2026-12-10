@@ -88,7 +88,7 @@ function bestBuy(state) {
   if (now >= 1) {
     let pick = null;
     for (const id of IDLE_CONFIG.upgradeOrder) {
-      const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+      const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
       const next = danger({ ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
       const gain = (Number.isFinite(now) ? now - next : Number.isFinite(next) ? 1e9 : 0) / cost;
       if (gain > 0 && (!pick || gain > pick.gain)) pick = { kind: "upgrade", id, n: 1, cost, gain };
@@ -113,7 +113,7 @@ function bestBuy(state) {
     if (!best || value > best.value) best = { ...opt, value };
   };
   for (const id of IDLE_CONFIG.upgradeOrder) {
-    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state));
+    const cost = S.upgradeCost(id, state.upgrades[id], S.costDiscount(state), S.upgradeScale(state, id));
     consider({ kind: "upgrade", id, n: 1, cost }, { ...state, upgrades: { ...state.upgrades, [id]: state.upgrades[id] + 1 } });
   }
   for (const el of S.clutchMates(state.element)) {
@@ -128,8 +128,12 @@ function bestBuy(state) {
   return best;
 }
 
+// Gold spent on each upgrade and on companions (for the spending split in the report).
+let SPENT = {};
 function buyAll(state) {
   for (let b = bestBuy(state), guard = 0; b && state.gold >= b.cost && guard < 20000; b = bestBuy(state), guard += 1) {
+    const key = b.kind === "companion" ? "comp" : b.id;
+    SPENT[key] = (SPENT[key] ?? 0) + b.cost;
     state = b.kind === "companion" ? S.buyCompanion(state, b.id, b.n) : S.buyUpgrade(state, b.id, b.n);
   }
   return state;
@@ -263,6 +267,16 @@ function run(seed) {
         forge: Gr.forgeLevel(state),
         forged: state.stats.gearForged,
         gear: Object.values(state.gear).map((p) => `${"CURELx"[p.rarity]}${p.level}`).join(" "),
+        spent: { ...SPENT },
+        levels: (() => {
+          // Dragon share: the dragon's own damage over a wave's attack rotation vs the companions'.
+          const L = S.loadout(state), { breathEvery, tailEvery, tailTargets, waveSize } = IDLE_CONFIG.combat;
+          let own = 0, comp = 0;
+          const per = 40, br = L.breath > 0 ? per / breathEvery : 0, tl = L.tail > 0 ? per / tailEvery : 0;
+          own = (per - br - tl) * L.claw + tl * L.tail * Math.min(tailTargets, 3) + br * L.breath * 3;
+          comp = per * L.assist;
+          return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}%`;
+        })(),
         defeats: state.stats.defeats,
         ore: state.stats.oreEarned
       });
@@ -273,7 +287,7 @@ function run(seed) {
 
 const t0 = Date.now();
 const all = [];
-for (let seed = 1; seed <= SEEDS; seed += 1) all.push(run(seed));
+for (let seed = 1; seed <= SEEDS; seed += 1) { SPENT = {}; all.push(run(seed)); }
 const fmt = (d) => (d < 1 ? `${(d * 24).toFixed(1)}h` : `${d.toFixed(1)}d`);
 console.log(`routine: 1h first session, then 4 check-ins a day; offline ${Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% up to ${IDLE_CONFIG.offline.maxMs / 3600000}h; ${SEEDS} seed(s)`);
 console.log("milestone                      when (from hatching)   stage");
@@ -292,6 +306,12 @@ if (!QUIET) {
     const i = log.indexOf(d);
     const perDay = i > 0 ? (d.ore - log[i - 1].ore) / Math.max(1, d.day - log[i - 1].day) : d.ore;
     console.log(`${String(d.day).padStart(3)}  ${String(d.tier).padStart(4)}  ${String(d.stage).padStart(5)}  ${String(d.best).padStart(4)}  ${String(d.forge).padStart(5)}  ${String(d.forged).padStart(6)}  ${perDay.toFixed(0).padStart(7)}  ${String(d.defeats).padStart(7)}  ${d.gear}`);
+    if (process.argv.includes("--spend")) {
+      const prev = i > 0 ? log[i - 1].spent : {};
+      const delta = Object.fromEntries(Object.keys(d.spent).map((k) => [k, d.spent[k] - (prev[k] ?? 0)]));
+      const tot = Object.values(delta).reduce((a, b) => a + b, 0) || 1;
+      console.log(`     ${d.levels}  spend: ${Object.entries(delta).filter(([, v]) => v / tot >= 0.005).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / tot) * 100)}%`).join(" ")}`);
+    }
   }
 }
 console.log(`(${((Date.now() - t0) / 1000).toFixed(0)}s)`);

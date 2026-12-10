@@ -109,13 +109,27 @@ export function maxGearLevel(piece: GearPiece) {
 }
 
 /** Sum of one stat over the equipped gear (capped where the config caps it). */
-export function gearStat(state: Pick<IdleState, "gear">, stat: GearStat) {
-  let total = 0;
-  for (const piece of Object.values(state.gear ?? {})) {
-    if (!piece) continue;
-    if (piece.main.stat === stat) total += rollAt(piece, piece.main);
-    for (const r of piece.extras) if (r.stat === stat) total += rollAt(piece, r);
+// Totals per gear set. Gear is never changed in place (every change makes a new
+// object), so each set's totals are worked out once.
+const totalsCache = new WeakMap<object, Partial<Record<GearStat, number>>>();
+
+function gearTotals(gear: IdleState["gear"]) {
+  const key = gear ?? EMPTY_GEAR;
+  let totals = totalsCache.get(key);
+  if (!totals) {
+    totals = {};
+    for (const piece of Object.values(key)) {
+      if (!piece) continue;
+      for (const r of [piece.main, ...piece.extras]) totals[r.stat] = (totals[r.stat] ?? 0) + rollAt(piece, r);
+    }
+    totalsCache.set(key, totals);
   }
+  return totals;
+}
+const EMPTY_GEAR = {};
+
+export function gearStat(state: Pick<IdleState, "gear">, stat: GearStat) {
+  const total = gearTotals(state.gear)[stat] ?? 0;
   const cap = (G().caps as Partial<Record<GearStat, number>>)[stat];
   return cap === undefined ? total : Math.min(cap, total);
 }

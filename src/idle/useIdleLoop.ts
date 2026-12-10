@@ -24,6 +24,7 @@ import {
   attacksPerSecond,
   triggerAbility,
   maxAffordable,
+  upgradeScale,
   offlineEarnings,
   tapEgg,
   unequipRelic,
@@ -200,7 +201,7 @@ export function useIdleLoop() {
   /** Buy `count` levels, or as many as affordable for "max". */
   const buy = useCallback((id: UpgradeId, count: number | "max" = 1) => {
     const current = stateRef.current;
-    const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold, costDiscount(current)) : count;
+    const n = count === "max" ? maxAffordable(id, current.upgrades[id], current.gold, costDiscount(current), upgradeScale(current, id)) : count;
     const next = buyUpgrade(current, id, n);
     if (next === current) return;
     commit(next);
