@@ -178,16 +178,29 @@ export default function IdleBattleView({
     const spots: Spot[] = [];
     const around = crowdAround(state);
     const ring = IDLE_CONFIG.combat.tailTargets;
-    const RING_ANGLES = [90, 64, 116, 38, 142, 12, 168, -12];
-    // Where member k of the crowd stands once it reaches the dragon. Each has its
-    // own spot for the whole fight (so a kill doesn't shuffle the rest): ring
-    // spot k % ring; while the one ahead in that spot (k - ring) still stands,
-    // it waits just behind it, and steps in when that one falls.
+    // Each member of a crowd keeps its place in the crowd all the way in: its
+    // side (blob, below) in the clump walking down the path, and the same side
+    // in the heap round the dragon, so nobody crosses over or swaps.
+    // blob: across the clump (about -1.4..1.4, + is right) and which row (0 = front) for member k of a crowd of size.
+    const blob = (key: string, k: number, size: number) => {
+      const wide = size >= 7 ? 4 : 3;
+      const row = Math.floor(k / wide);
+      const inRow = Math.min(wide, size - row * wide);
+      const jx = (jitter(`${key}x`) - 1) * 0.9;
+      return { across: ((k % wide) - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0), row, rows: Math.ceil(size / wide), wide };
+    };
+    // Where member k of the crowd being fought stands: a tight heap pressed up
+    // against the dragon (overlapping), on its own side; the front row closest,
+    // the ones behind pressing in as the ones ahead fall.
     const spotOf = (k: number) => {
-      const ang = (RING_ANGLES[k % ring % RING_ANGLES.length] * Math.PI) / 180;
-      const back = k >= ring && k - ring >= front ? 1 + 0.45 * Math.floor((k - Math.max(front, k % ring)) / ring) : 1;
-      // Behind: further out from the dragon and up the path a little.
-      return { cx: laneCx + ringRx * back * Math.cos(ang), feet: ringCy + ringRy * Math.sin(ang) + (back - 1) * height * 0.12, behind: back > 1 };
+      const key = keyAt(state.stage, wave.start + k);
+      const b = blob(key, k, wave.size);
+      const side = Math.max(-1, Math.min(1, b.across / 1.3));
+      const ang = ((90 - side * 100) * Math.PI) / 180;
+      // Rows still standing ahead of it.
+      const ahead = Math.max(0, b.row - Math.floor(front / b.wide));
+      const r = 0.52 + ahead * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
+      return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 0.8 * r * Math.sin(ang) + ahead * height * 0.035, behind: ahead >= 2 };
     };
     for (let r = 0; r < around; r += 1) {
       const k = front + r;
@@ -230,17 +243,13 @@ export default function IdleBattleView({
     const holdAt = around > ring ? 0.34 : 0.26;
     groups.forEach((members, g) => {
       const base = Math.min(0.96, holdAt + g * 0.13);
-      const wide = members.length >= 7 ? 4 : 3;
-      const rows = Math.ceil(members.length / wide);
-      members.forEach(({ i, stage }, n) => {
+      members.forEach(({ i, stage }) => {
         // A loose blob, not a parade (the same every time for the same enemy).
         const key = keyAt(stage, i);
-        const row = Math.floor(n / wide);
-        const inRow = Math.min(wide, members.length - row * wide);
-        const jx = (jitter(`${key}x`) - 1) * 0.9;
-        const dd = Math.min(0.98, base + (row - (rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
-        const offset = ((n % wide) - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0);
-        spots.push({ i, cx: laneCx + offset * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
+        const w = waveAt(stage, state.depth, i, state.tier);
+        const b = blob(key, i - w.start, w.size);
+        const dd = Math.min(0.98, base + (b.row - (b.rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
+        spots.push({ i, cx: laneCx + b.across * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
       });
     });
     for (const { i, cx, feet, around: near, d: dd, eta, stage } of spots) {
@@ -326,6 +335,8 @@ export default function IdleBattleView({
   // A stage cleared: a short "Stage N" beat up the path while the next crowd comes over the hill.
   const [stageShown, setStageShown] = useState(0);
   const stageBeat = useRef(new Animated.Value(1)).current;
+  // Walking on to the next stage (0 -> 1), the path zooming toward the camera.
+  const advance = useRef(new Animated.Value(1)).current;
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, slots });
@@ -423,6 +434,8 @@ export default function IdleBattleView({
           setStageShown(state.stage);
           stageBeat.setValue(0);
           Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
+          advance.setValue(0);
+          Animated.timing(advance, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           playAttack(lastKills.lastAttack);
@@ -512,6 +525,13 @@ export default function IdleBattleView({
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -7, 6, -4, 2, 0] });
   const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
+  const BG_REST = 1.08;
+  const bgScale = advance.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1, BG_REST] });
+  const bgTopScale = advance.interpolate({ inputRange: [0, 1], outputRange: [BG_REST, 1.75] });
+  const bgTopY = advance.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.12] });
+  const bgTopOpacity = advance.interpolate({ inputRange: [0, 0.55, 0.95, 1], outputRange: [1, 1, 0, 0] });
+  // The dragon's walk while the path moves: four little steps.
+  const walkY = advance.interpolate({ inputRange: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1], outputRange: [0, -7, 0, -7, 0, -7, 0, -7, 0] });
   const stageBeatOpacity = stageBeat.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 1, 0] });
   const stageBeatScale = stageBeat.interpolate({ inputRange: [0, 0.12, 0.22, 1], outputRange: [0.6, 1.12, 1, 1.04] });
   const knockOpacity = knocked.interpolate({ inputRange: [0, 0.08, 0.8, 1], outputRange: [0, 1, 1, 0] });
@@ -544,9 +564,16 @@ export default function IdleBattleView({
 
   return (
     <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
-      <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill}>
-        <View style={[styles.shade, zoneBg.shade > 0 && { backgroundColor: `rgba(4,3,10,${0.18 + zoneBg.shade})` }]} />
-      </ImageBackground>
+      {/* The path. A cleared stage walks the dragon on to the next fight: the
+          path zooms toward the camera (a copy on top zooming on and fading out
+          over the one underneath, which zooms in behind it), then it holds again. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: bgScale }] }]}>
+        <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: bgTopOpacity, transform: [{ translateY: bgTopY }, { scale: bgTopScale }] }]}>
+        <ImageBackground source={zoneBg.image} resizeMode="cover" style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <View pointerEvents="none" style={[styles.shade, zoneBg.shade > 0 && { backgroundColor: `rgba(4,3,10,${0.18 + zoneBg.shade})` }]} />
 
       {/* Top: floor badges in the corners, front enemy name + HP + kill row in the middle */}
       <View style={styles.hud}>
@@ -677,7 +704,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }]
+            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }]
           }
         ]}
       >
