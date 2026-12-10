@@ -292,6 +292,7 @@ export default function IdleBattleView({
   // The ground: a flat strip laid on a plane tilted back from the bottom edge,
   // so it reaches to about the crest of the path (farFeet), repeated up it.
   const ground = laneGroundArt[floor];
+  useEffect(preloadGround, []);
   // Tilted well back, so the far end of the path is about an eighth as wide as
   // the near end (about how small enemies are when they come over the crest).
   const GROUND_TILT = 60;
@@ -609,6 +610,7 @@ export default function IdleBattleView({
           ) : null}
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
+            key={floor}
             image={ground.image}
             full={!!ground.full}
             wide={ground.wide ?? 1}
@@ -1207,6 +1209,25 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
  * fade out in steps and its far part fades out, into the zone's painted
  * background behind.
  */
+/** Every floor's ground and horizon, fetched once ahead of need, so a new floor's path is ready when the dragon gets there. */
+let groundPreloaded = false;
+function preloadGround() {
+  if (groundPreloaded) return;
+  groundPreloaded = true;
+  Object.values(laneGroundArt).forEach((g) => {
+    [g?.image, g?.horizon].forEach((src) => {
+      // resolveAssetSource is native only (the web gets a uri or a number straight from require).
+      try {
+        const resolve = (Image as { resolveAssetSource?: (s: ImageSourcePropType) => { uri?: string } | undefined }).resolveAssetSource;
+        const uri = !src ? undefined : resolve ? resolve(src)?.uri : typeof src === "string" ? src : (src as { uri?: string }).uri;
+        if (uri) Image.prefetch(uri).catch(() => undefined);
+      } catch {
+        // Only a head start: the image still loads when it's drawn.
+      }
+    });
+  });
+}
+
 function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
   image: ImageSourcePropType;
   full: boolean;
@@ -1232,8 +1253,20 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
   // The strip's left and right edges fade out in steps, outermost faintest.
   const SIDE = [0.2, 0.45, 0.72];
   const EDGE_PART = 0.3; // of the strip's half-width
+  // Hidden until the strip has loaded, then faded in whole (not slice by slice as each one gets it).
+  const shown = useRef(new Animated.Value(0)).current;
+  const showing = useRef(false);
+  const show = () => {
+    if (showing.current) return;
+    showing.current = true;
+    Animated.timing(shown, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+  };
+  useEffect(() => {
+    const t = setTimeout(show, 1500);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height: top }}>
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height: top, opacity: shown }}>
       {Array.from({ length: BANDS }, (_, i) => {
         const Ya = edge(i);
         const Yb = edge(i + 1);
@@ -1288,6 +1321,7 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
                       <Image
                         key={t}
                         source={image}
+                        onLoad={i === 0 && j === 0 && t === 0 ? show : undefined}
                         resizeMode="stretch"
                         style={{ position: "absolute", left: (Math.floor(t / n) - (copies - 1) / 2) * stripW - (copies > 1 ? 0.5 : 0) - ((wide - 1) / 2) * stripW, bottom: (t % n) * tileH, width: stripW * wide + (copies > 1 ? 1 : 0), height: tileH + 1 }}
                       />
@@ -1299,7 +1333,7 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
           </View>
         );
       })}
-    </View>
+    </Animated.View>
   );
 }
 
