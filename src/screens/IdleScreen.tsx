@@ -46,8 +46,10 @@ import IntroFlow from "../idle/ui/IntroFlow";
 import StoryScene from "../idle/ui/StoryScene";
 import { dueChapter, type ChapterId } from "../idle/idleStory";
 import CloudConflict from "../idle/ui/CloudConflict";
+import EnemyIntroHost from "../idle/ui/EnemyIntro";
 
-const BATTLE_SHARE = 0.45;
+// The battle stage's share of the screen height (the lane needs the room).
+const BATTLE_SHARE = 0.5;
 
 export default function IdleScreen() {
   const idle = useIdleLoop();
@@ -194,6 +196,8 @@ export default function IdleScreen() {
         <TemperamentPrompt idle={idle} />
         <CloudConflict idle={idle} />
       </View>
+      {/* A new enemy's intro: only over the fight, and never on top of another prompt. */}
+      <EnemyIntroHost idle={idle} active={!scene && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !reading && !idle.cloud.conflict} />
       {reading ? <StoryScene key={`read-${reading}`} idle={idle} chapter={reading} replay onClose={() => setReading(null)} /> : chapter ? <StoryScene key={chapter.id} idle={idle} chapter={chapter.id} /> : null}
     </SafeAreaView>
   );

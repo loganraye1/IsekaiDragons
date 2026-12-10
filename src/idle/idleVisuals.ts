@@ -4,11 +4,12 @@
 import type { ImageSourcePropType } from "react-native";
 import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/assets";
 import { getBreathArt } from "../constants/breathArt";
+import { laneEnemyArt } from "../constants/laneArt";
 import type { DragonElement, DragonStage } from "../constants/dragonArt";
-import { encounters } from "../content";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 import { formLook, shownPath } from "./idleForms";
-import { isGuardianStage, zoneOf } from "./idleZones";
+import { zoneOf } from "./idleZones";
+import { CUTE_NAMES, FLOOR_GUARDIANS, cuteFloor, cuteKey, floorRosterKeys, monsterName, rosterEnemyFor, type RosterEnemy } from "./idleRoster";
 
 // Element comes from the egg the player picked; class and path from the evolution form (idleForms).
 /** Art class, path and aura color of the dragon's current evolution form. */
@@ -68,133 +69,58 @@ export function zoneBackground(floor: VaultFloor, stage: number): { image: Image
   return { image: sceneImages[list[zone % list.length]], shade: Math.min(0.35, Math.floor(zone / list.length) * 0.12) };
 }
 
-// Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
-const FLOOR_GUARDIANS: Record<VaultFloor, EnemyImageKey[]> = {
-  light: ["willow-wisp", "sunmane-lion", "dawn-sentinel"],
-  water: ["sky-manta", "deepmaw-angler", "tidecaller-serpent"],
-  earth: ["briar-boar", "ruin-knight", "granite-brute"],
-  fire: ["rift-chimera", "ashwing-phoenix", "magma-colossus"],
-  dark: ["ruin-knight", "rift-chimera", "shadow-demon-lord"]
+// Who stands where is decided in idleRoster (pure); this adds the art.
+export type IdleEnemyLook = RosterEnemy & { image: ImageSourcePropType };
+
+type CuteEnemy = { key: string; name: string; image: ImageSourcePropType };
+// Floor 1 critters: the art is in assets/enemies/cute/; the slime stand-ins
+// come from scripts/gen-cute-placeholders.js.
+const CUTE_ART: Record<VaultFloor, { critter: ImageSourcePropType; boss: ImageSourcePropType }> = {
+  light: { critter: require("../../assets/enemies/cute/light-critter.png"), boss: require("../../assets/enemies/cute/light-boss.png") },
+  water: { critter: require("../../assets/enemies/cute/water-critter.png"), boss: require("../../assets/enemies/cute/water-boss.png") },
+  earth: { critter: require("../../assets/enemies/cute/earth-critter.png"), boss: require("../../assets/enemies/cute/earth-boss.png") },
+  fire: { critter: require("../../assets/enemies/cute/fire-critter.png"), boss: require("../../assets/enemies/cute/fire-boss.png") },
+  dark: { critter: require("../../assets/enemies/cute/dark-critter.png"), boss: require("../../assets/enemies/cute/dark-boss.png") }
 };
+export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: CuteEnemy }> = Object.fromEntries(
+  IDLE_CONFIG.floors.map((f: VaultFloor) => [
+    f,
+    {
+      critters: [{ key: cuteKey(f, false), name: CUTE_NAMES[f].critter, image: CUTE_ART[f].critter }],
+      boss: { key: cuteKey(f, true), name: CUTE_NAMES[f].boss, image: CUTE_ART[f].boss }
+    }
+  ])
+) as Record<VaultFloor, { critters: CuteEnemy[]; boss: CuteEnemy }>;
 
-// Display names for art that has no encounter entry.
-const EXTRA_NAMES: Partial<Record<EnemyImageKey, string>> = {
-  "bouncy-slime": "Bouncy Slime",
-  "briar-boar": "Briar Boar",
-  "rift-chimera": "Rift Chimera",
-  "ruin-knight": "Ruin Knight",
-  "sky-manta": "Sky Manta",
-  "willow-wisp": "Willow Wisp"
-};
-
-// The new art joins the regular mixes too (each zone shows a different slice).
-const EXTRA_POOL: Record<VaultFloor, EnemyImageKey[]> = {
-  light: ["willow-wisp", "bouncy-slime"],
-  water: ["sky-manta", "bouncy-slime"],
-  earth: ["briar-boar"],
-  fire: ["rift-chimera"],
-  dark: ["ruin-knight"]
-};
-
-// The enemy that closes each stage (10th kill) on a floor.
-const FLOOR_STAGE_END_ENEMY: Record<VaultFloor, EnemyImageKey> = {
-  light: "aurora-warden",
-  water: "coral-golem",
-  earth: "granite-brute",
-  fire: "magma-colossus",
-  dark: "shadow-demon-lord"
-};
-
-export type IdleEnemyLook = { key: string; name: string; image: ImageSourcePropType; stageEnd: boolean; cute: boolean; guardian?: boolean };
-
-const hasImage = (id: string): id is EnemyImageKey => id in enemyImages;
-
-function look(key: EnemyImageKey, stageEnd: boolean): IdleEnemyLook {
-  const name = encounters.find((e) => e.id === key)?.name ?? EXTRA_NAMES[key] ?? key;
-  return { key, name, image: enemyImages[key], stageEnd, cute: false };
+/** The art for a roster enemy. */
+export function enemyImage(key: string): ImageSourcePropType {
+  const lane = laneEnemyArt[key];
+  if (lane) return lane;
+  if (key.startsWith("cute-")) {
+    const [, floor, role] = key.split("-");
+    const art = CUTE_ART[floor as VaultFloor];
+    if (art) return role === "boss" ? art.boss : art.critter;
+  }
+  return enemyImages[key as EnemyImageKey] ?? enemyImages["bouncy-slime"];
 }
 
-// Regular enemy pool per floor, from the existing encounter definitions.
-const FLOOR_POOL: Record<VaultFloor, EnemyImageKey[]> = (() => {
-  const pools = {} as Record<VaultFloor, EnemyImageKey[]>;
-  for (const floor of IDLE_CONFIG.floors) {
-    const ids = encounters
-      .filter((e) => e.element === floor && hasImage(e.id) && e.id !== FLOOR_STAGE_END_ENEMY[floor])
-      .map((e) => e.id as EnemyImageKey);
-    pools[floor] = [...(ids.length > 0 ? ids : [FLOOR_STAGE_END_ENEMY[floor]]), ...EXTRA_POOL[floor].filter((k) => !ids.includes(k))];
-  }
-  return pools;
-})();
-
-// Floor 1 of every life (the Hatchling run) is the shallow end of the Vault:
-// small, cute critters instead of the fierce painted monsters. Each element
-// has critters and a stage-end boss. The art is in assets/enemies/cute/; the
-// slime stand-ins come from scripts/gen-cute-placeholders.js.
-type CuteEnemy = { key: string; name: string; image: ImageSourcePropType };
-export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: CuteEnemy }> = {
-  light: {
-    critters: [{ key: "cute-light-critter", name: "Glow Slime", image: require("../../assets/enemies/cute/light-critter.png") }],
-    boss: { key: "cute-light-boss", name: "Big Glow Slime", image: require("../../assets/enemies/cute/light-boss.png") }
-  },
-  water: {
-    critters: [{ key: "cute-water-critter", name: "Drip Slime", image: require("../../assets/enemies/cute/water-critter.png") }],
-    boss: { key: "cute-water-boss", name: "Big Drip Slime", image: require("../../assets/enemies/cute/water-boss.png") }
-  },
-  earth: {
-    critters: [{ key: "cute-earth-critter", name: "Moss Slime", image: require("../../assets/enemies/cute/earth-critter.png") }],
-    boss: { key: "cute-earth-boss", name: "Big Moss Slime", image: require("../../assets/enemies/cute/earth-boss.png") }
-  },
-  fire: {
-    critters: [{ key: "cute-fire-critter", name: "Ember Slime", image: require("../../assets/enemies/cute/fire-critter.png") }],
-    boss: { key: "cute-fire-boss", name: "Big Ember Slime", image: require("../../assets/enemies/cute/fire-boss.png") }
-  },
-  dark: {
-    critters: [{ key: "cute-dark-critter", name: "Gloom Slime", image: require("../../assets/enemies/cute/dark-critter.png") }],
-    boss: { key: "cute-dark-boss", name: "Big Gloom Slime", image: require("../../assets/enemies/cute/dark-boss.png") }
-  }
-};
+export function withArt(e: RosterEnemy): IdleEnemyLook {
+  return { ...e, image: enemyImage(e.key) };
+}
 
 /** Every enemy of a floor, for the codex: Floor 1's critters and boss, or the monsters and stage-end boss. */
 export function floorRoster(floor: VaultFloor, cute: boolean): IdleEnemyLook[] {
-  if (cute) {
-    const r = CUTE_ENEMIES[floor];
-    return [...r.critters.map((e) => ({ ...e, stageEnd: false, cute: true })), { ...r.boss, stageEnd: true, cute: true }];
-  }
-  return [...FLOOR_POOL[floor].map((k) => look(k, false)), look(FLOOR_STAGE_END_ENEMY[floor], true)];
+  return floorRosterKeys(floor, cute).map(withArt);
 }
 
-/** True on the floors that use the cute critters (Floor 1, the Hatchling run, of every life). */
-export function cuteFloor(tier: number) {
-  return tier === 0;
-}
+export { cuteFloor };
 
 /** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
 export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): IdleEnemyLook {
-  // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
-  const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
-  const zone = zoneOf(stage);
-  const guardian = stageEnd && isGuardianStage(stage);
-  if (cuteFloor(tier)) {
-    const cute = CUTE_ENEMIES[floor];
-    const pick = stageEnd ? cute.boss : cute.critters[(stage * 7 + killsInStage) % cute.critters.length];
-    return { ...pick, name: guardian ? `Guardian ${pick.name}` : pick.name, stageEnd, cute: true, guardian };
-  }
-  if (guardian) {
-    const list = FLOOR_GUARDIANS[floor];
-    const g = look(list[zone % list.length], true);
-    return { ...g, name: `Guardian ${g.name}`, guardian: true };
-  }
-  if (stageEnd) {
-    return look(FLOOR_STAGE_END_ENEMY[floor], true);
-  }
-  // Each zone fights a slice of the floor's pool: three kinds, shifted by zone.
-  const pool = FLOOR_POOL[floor];
-  const kinds = Math.min(3, pool.length);
-  const k = (stage * 7 + killsInStage) % kinds;
-  return look(pool[(zone + k) % pool.length], false);
+  return withArt(rosterEnemyFor(floor, stage, killsInStage, tier, isStageEnd));
 }
 
 /** Every regular enemy, stage-end boss and guardian of a floor's non-cute zones (for the codex). */
 export function floorGuardians(floor: VaultFloor): IdleEnemyLook[] {
-  return FLOOR_GUARDIANS[floor].map((k) => look(k, true));
+  return FLOOR_GUARDIANS[floor].map((k) => withArt({ key: k, name: monsterName(k), stageEnd: true, cute: false }));
 }

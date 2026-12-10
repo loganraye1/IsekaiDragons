@@ -1,0 +1,137 @@
+# Art needed: the vertical battle lane and enemy intros
+
+The battle is now a lane: the dragon sits at the bottom of the stage and the
+enemies march down toward it, the stage boss at the back. Enemy intros play
+the first time each enemy appears. Everything works today with the current
+art (side-view sprites); this is the list of images that would make it look
+right. Send any subset: each file is used as soon as it's wired in, and
+anything missing keeps the current art.
+
+**Wiring:** put the file at the path given and add one line for it to
+`src/constants/laneArt.ts` (enemy sprites and intro portraits), or send the
+files and I'll wire them in.
+
+## General rules (all images)
+
+- PNG with a **transparent background**, square canvas.
+- The figure **centered**, filling about **85% of the canvas height**.
+- **Feet (or lowest point) touching the bottom**, with about 4% margin below.
+  The game lines up every sprite by its feet.
+- No shadow under the figure: the game draws one.
+- Painted style to match the current enemy and dragon art.
+- Sizes below are the minimum; 2x is welcome.
+
+## 1. Lane enemy sprites (highest priority)
+
+**Pose:** walking **toward the camera, seen from a little above** (a 3/4
+top-down view), facing the dragon below. Mid-stride, weight forward, a little
+menacing. They're drawn from about 40 px (far up the lane) to about 160 px
+(right in front of the dragon) tall on a phone, so the silhouette must read
+when small: bold shapes, clear contrast.
+
+**Folder:** `assets/enemies/lane/`
+
+| # | File name (`<key>.png`) | Enemy | Floor(s) | Role | Big? |
+|---|---|---|---|---|---|
+| 1 | `gleam-moth.png` | Gleam Moth | Light | Regular | 512 px |
+| 2 | `dawn-sentinel.png` | Dawn Sentinel | Light | Zone Guardian (Light) | 768 px |
+| 3 | `sunmane-lion.png` | Sunmane Lion | Light | Zone Guardian (Light) | 768 px |
+| 4 | `ruin-knight.png` | Ruin Knight | Light, Dark | Zone Guardian (Earth, Dark) | 768 px |
+| 5 | `willow-wisp.png` | Willow Wisp | Light | Zone Guardian (Light) | 768 px |
+| 6 | `bouncy-slime.png` | Bouncy Slime | Light, Water | Regular | 512 px |
+| 7 | `aurora-warden.png` | Aurora Crown Warden | Light | Stage boss (Light) | 768 px |
+| 8 | `tidecaller-serpent.png` | Tidecaller Serpent | Water | Zone Guardian (Water) | 768 px |
+| 9 | `deepmaw-angler.png` | Deepmaw Angler | Water | Zone Guardian (Water) | 768 px |
+| 10 | `sky-manta.png` | Sky Manta | Water | Zone Guardian (Water) | 768 px |
+| 11 | `coral-golem.png` | Coral Golem | Water | Stage boss (Water) | 768 px |
+| 12 | `crag-tortoise.png` | Crag Tortoise | Earth | Regular | 512 px |
+| 13 | `quartz-stag.png` | Quartz Stag | Earth | Regular | 512 px |
+| 14 | `briar-boar.png` | Briar Boar | Earth | Zone Guardian (Earth) | 768 px |
+| 15 | `granite-brute.png` | Granite Brute | Earth | Stage boss (Earth); Zone Guardian (Earth) | 768 px |
+| 16 | `cinder-hound.png` | Cinder Hound | Fire | Regular | 512 px |
+| 17 | `ashwing-phoenix.png` | Ashwing Phoenix | Fire | Zone Guardian (Fire) | 768 px |
+| 18 | `rift-chimera.png` | Rift Chimera | Fire | Zone Guardian (Fire, Dark) | 768 px |
+| 19 | `magma-colossus.png` | Magma Colossus | Fire | Stage boss (Fire); Zone Guardian (Fire) | 768 px |
+| 20 | `void-wretch.png` | Void Wretch | Dark | Regular | 512 px |
+| 21 | `gloom-hound.png` | Gloom Hound | Dark | Regular | 512 px |
+| 22 | `wraith-knight.png` | Wraith Knight | Dark | Regular | 512 px |
+| 23 | `shade-wisp.png` | Shade Wisp | Dark | Regular | 512 px |
+| 24 | `creeping-shade.png` | Creeping Shade | Dark | Regular | 512 px |
+| 25 | `hollow-shade.png` | Hollow Shade | Dark | Regular | 512 px |
+| 26 | `shadow-demon-lord.png` | Shadow of the First Demon Lord | Dark | Stage boss (Dark); Zone Guardian (Dark) | 768 px |
+
+Optional, per enemy, if you want more life in the march:
+`<key>-walk2.png` (the other step of the walk cycle; the game alternates the two)
+and `<key>-hit.png` (recoiling from a hit).
+
+### Floor 1 critters (the Hatchling's cute slimes)
+
+Same pose rules, rounder and friendlier. **Folder:** `assets/enemies/lane/`
+
+| File name | Enemy | Size |
+|---|---|---|
+| `cute-light-critter.png` | Glow Slime | 384 px |
+| `cute-light-boss.png` | Big Glow Slime | 512 px |
+| `cute-water-critter.png` | Drip Slime | 384 px |
+| `cute-water-boss.png` | Big Drip Slime | 512 px |
+| `cute-earth-critter.png` | Moss Slime | 384 px |
+| `cute-earth-boss.png` | Big Moss Slime | 512 px |
+| `cute-fire-critter.png` | Ember Slime | 384 px |
+| `cute-fire-boss.png` | Big Ember Slime | 512 px |
+| `cute-dark-critter.png` | Gloom Slime | 384 px |
+| `cute-dark-boss.png` | Big Gloom Slime | 512 px |
+
+## 2. Intro portraits (second priority)
+
+The splash that names a new enemy. **Pose:** dramatic, filling the frame:
+the enemy lunging, roaring, or rearing up, from the front or 3/4 front. May be
+cropped at the waist for big ones. **1024 x 1024 px**, transparent
+background. **Folder:** `assets/enemies/intro/`, same file names as the lane
+sprites.
+
+Start with the bosses and Zone Guardians (they get the big card):
+`dawn-sentinel.png` (Dawn Sentinel), `sunmane-lion.png` (Sunmane Lion), `ruin-knight.png` (Ruin Knight), `willow-wisp.png` (Willow Wisp), `aurora-warden.png` (Aurora Crown Warden), `tidecaller-serpent.png` (Tidecaller Serpent), `deepmaw-angler.png` (Deepmaw Angler), `sky-manta.png` (Sky Manta), `coral-golem.png` (Coral Golem), `briar-boar.png` (Briar Boar), `granite-brute.png` (Granite Brute), `ashwing-phoenix.png` (Ashwing Phoenix), `rift-chimera.png` (Rift Chimera), `magma-colossus.png` (Magma Colossus), `shadow-demon-lord.png` (Shadow of the First Demon Lord).
+
+Without a portrait, the intro uses the lane sprite (or today's sprite).
+
+## 3. The dragon, seen from behind (third priority)
+
+The dragon sits at the bottom of the lane **facing up it**, away from the
+camera. Today it's the side-view art. Needed: a **back / rear 3/4 view**,
+head turned slightly so the face shows in profile, wings half spread.
+
+**Folder:** `assets/dragons/lane/`, **768 x 768 px**:
+one per element (fire, water, earth, light, dark) per growth stage
+(hatchling, drake, young): 15 files named `<element>-<stage>.png`, e.g.
+`fire-drake.png`. The evolution forms keep using their color glow on top.
+
+Optional attack poses, same naming plus a suffix: `-claw` (swiping up the
+lane), `-tail` (mid tail-sweep), `-breath` (head thrown forward, mouth open).
+
+## 4. Lane backgrounds (fourth priority)
+
+A path or corridor running **from the top of the picture down to the
+bottom**, seen from above at a 3/4 angle, so the march reads as coming at
+you. Keep the bottom third and the center column fairly plain (the dragon and
+the enemies stand there); detail toward the edges. **1080 x 1200 px**, no
+transparency. **Folder:** `assets/backgrounds/lane/`
+
+Four per floor (the zones cycle through them): `<floor>-1.png` to
+`<floor>-4.png` for light, water, earth, fire and dark: 20 files. Today's zone art for each
+floor is listed in `ZONE_BACKGROUNDS` in `src/idle/idleVisuals.ts`, if you
+want to keep the same places.
+
+## 5. Effects (nice to have)
+
+- **Breath pointing up** the lane, one per element: `assets/effects/breath-up/<element>.png`,
+  256 x 1024 px, transparent, the flame starting at the bottom edge.
+  (Today the side breath is turned on its side.)
+- **Claw slash**: three bright slash marks, 256 x 256 px.
+- **Tail sweep**: a wide arc, 512 x 256 px.
+- **Enemy defeated**: a puff / burst, 4 to 6 frames, 256 x 256 px each.
+
+## 6. Sounds (nice to have)
+
+- `assets/sfx/introSting.wav`: a short sting (under 1 s) for a new enemy.
+- `assets/sfx/bossRoar.wav`: a roar (about 1.5 s) for a boss, Zone Guardian
+  or elite intro. Today they borrow the relic and Inferno sounds.

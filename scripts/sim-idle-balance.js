@@ -38,7 +38,7 @@ function loadTs(name) {
   });
   const mod = new Module(file);
   cache[name] = mod;
-  mod.require = (request) => (request.startsWith("./") ? loadTs(request.slice(2)) : require(request));
+  mod.require = (request) => (request.startsWith("./") ? loadTs(request.slice(2)) : request === "../content" ? loadTs("../content") : require(request));
   mod._compile(outputText, file);
   return mod.exports;
 }

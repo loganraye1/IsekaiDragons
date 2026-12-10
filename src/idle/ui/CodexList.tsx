@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { replayEnemyIntro } from "./EnemyIntro";
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "../idleConfig";
 import { FORM_TREE } from "../formTree";
@@ -154,7 +155,14 @@ function EnemiesSection({ state }: { state: IdleState }) {
               </View>
               <View style={styles.enemyGrid}>
                 {roster.map((e) => (
-                  <View key={e.key} style={styles.enemy}>
+                  <Pressable
+                    key={e.key}
+                    style={styles.enemy}
+                    disabled={!known}
+                    onPress={() => replayEnemyIntro(e)}
+                    accessibilityRole={known ? "button" : undefined}
+                    accessibilityLabel={known ? `${e.name}: replay intro` : "Unknown enemy"}
+                  >
                     <View style={[styles.enemyFrame, e.stageEnd && styles.bossFrame]}>
                       <Image source={e.image} resizeMode="contain" style={[styles.enemyImage, !known && styles.silhouette]} />
                     </View>
@@ -162,9 +170,10 @@ function EnemiesSection({ state }: { state: IdleState }) {
                       {known ? e.name : "???"}
                       {known && e.stageEnd ? " (boss)" : ""}
                     </Text>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
+              {known ? <Text style={styles.hint}>Tap an enemy to replay its intro.</Text> : null}
               {!known ? <Text style={styles.hint}>{cute ? `Hatch on the ${cap(floor)} floor to meet them.` : `Fight on the ${cap(floor)} floor past Hatchling to meet them.`}</Text> : null}
             </View>
           );
@@ -195,7 +204,13 @@ function ZonesSection({ state }: { state: IdleState }) {
               const won = beaten.includes(`${floor}:${z}`);
               const g = guardians[z % guardians.length];
               return (
-                <View key={z} style={styles.zoneRow}>
+                <Pressable
+                  key={z}
+                  style={styles.zoneRow}
+                  disabled={!won}
+                  onPress={() => replayEnemyIntro({ ...g, name: `Guardian ${g.name}`, guardian: true })}
+                  accessibilityRole={won ? "button" : undefined}
+                >
                   <View style={[styles.zoneThumb, won && styles.bossFrame]}>
                     <Image source={g.image} resizeMode="contain" style={[styles.enemyImage, !won && styles.silhouette]} />
                   </View>
@@ -205,7 +220,7 @@ function ZonesSection({ state }: { state: IdleState }) {
                       Stages {zoneStages(z).first}–{zoneStages(z).guardian} · {won ? `Guardian ${g.name} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
                     </Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
           </View>

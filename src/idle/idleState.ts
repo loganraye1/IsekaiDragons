@@ -66,6 +66,7 @@ export type IdleStats = {
   spiritEssenceEarned: number;
   zonesSeen: string[]; // "floor:zone" fought in, for the codex
   guardiansBeaten: string[]; // "floor:zone" guardians beaten (first clears paid)
+  enemiesMet?: string[]; // first-meeting intros already played (idleRoster introId)
 };
 
 export function createStats(now = Date.now()): IdleStats {
@@ -101,7 +102,8 @@ export function createStats(now = Date.now()): IdleStats {
     oreEarned: 0,
     spiritEssenceEarned: 0,
     zonesSeen: [],
-    guardiansBeaten: []
+    guardiansBeaten: [],
+    enemiesMet: []
   };
 }
 

@@ -39,6 +39,7 @@ import { addEmail, currentAccount, onAccountChange, signInWithEmail } from "./su
 import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
+import { meetEnemy } from "./idleRoster";
 import { claimAchievements } from "./idleAchievements";
 import { claimBounty, refreshBounties } from "./idleBounties";
 import { claimDaily, dayKey } from "./idleDaily";
@@ -81,6 +82,8 @@ export function useIdleLoop() {
   const stateRef = useRef(state);
   const pendingSecondsRef = useRef(0);
   const lastTickRef = useRef(0);
+  // An enemy intro is playing: the fight stands still (that time isn't counted).
+  const holdRef = useRef(false);
   const frameRef = useRef<number | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const batchIdRef = useRef(0);
@@ -138,6 +141,10 @@ export function useIdleLoop() {
     const now = Date.now();
     const dt = Math.max(0, (now - lastTickRef.current) / 1000);
     lastTickRef.current = now;
+    if (holdRef.current) {
+      frameRef.current = requestAnimationFrame(tick);
+      return;
+    }
     pendingSecondsRef.current += dt;
 
     const current = stateRef.current;
@@ -495,6 +502,16 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  // Enemy intros: hold the fight while one plays, then mark it met.
+  const holdFight = useCallback((on: boolean) => {
+    holdRef.current = on;
+  }, []);
+  const meetEnemyIntro = useCallback((id: string) => {
+    const current = stateRef.current;
+    const next = meetEnemy(current, id);
+    if (next !== current) commit(next);
+  }, [commit]);
+
   const dismissHint = useCallback((id: HintId) => {
     const current = stateRef.current;
     const next = markHintSeen(current, id);
@@ -574,6 +591,8 @@ export function useIdleLoop() {
     loadDevSave,
     dismissHint,
     replayHints,
+    holdFight,
+    meetEnemy: meetEnemyIntro,
     importSave,
     resetSave
   };

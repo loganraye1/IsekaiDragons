@@ -1,0 +1,254 @@
+// Who fights where: the enemy roster of each Vault floor, which enemy stands
+// in each stage slot, and the first-meeting intros. Pure (keys and words, no
+// images): idleVisuals maps the keys onto art.
+
+import { encounters } from "../content";
+import { IDLE_CONFIG, type EliteTrait, type VaultFloor } from "./idleConfig";
+import { isGuardianStage, zoneOf } from "./idleZones";
+import type { IdleState } from "./idleState";
+
+// Every monster key that has art (src/constants/assets.ts enemyImages).
+export const MONSTER_KEYS = [
+  "gleam-moth", "dawn-sentinel", "aurora-warden", "sunmane-lion",
+  "tidecaller-serpent", "deepmaw-angler", "coral-golem",
+  "crag-tortoise", "quartz-stag", "granite-brute",
+  "cinder-hound", "ashwing-phoenix", "magma-colossus",
+  "void-wretch", "gloom-hound", "wraith-knight", "shadow-demon-lord",
+  "shade-wisp", "creeping-shade", "hollow-shade",
+  "bouncy-slime", "briar-boar", "rift-chimera", "ruin-knight", "sky-manta", "willow-wisp"
+] as const;
+export type MonsterKey = (typeof MONSTER_KEYS)[number];
+const isMonster = (id: string): id is MonsterKey => (MONSTER_KEYS as readonly string[]).includes(id);
+
+// Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
+export const FLOOR_GUARDIANS: Record<VaultFloor, MonsterKey[]> = {
+  light: ["willow-wisp", "sunmane-lion", "dawn-sentinel"],
+  water: ["sky-manta", "deepmaw-angler", "tidecaller-serpent"],
+  earth: ["briar-boar", "ruin-knight", "granite-brute"],
+  fire: ["rift-chimera", "ashwing-phoenix", "magma-colossus"],
+  dark: ["ruin-knight", "rift-chimera", "shadow-demon-lord"]
+};
+
+// Display names for art that has no encounter entry.
+const EXTRA_NAMES: Partial<Record<MonsterKey, string>> = {
+  "aurora-warden": "Aurora Warden",
+  "bouncy-slime": "Bouncy Slime",
+  "briar-boar": "Briar Boar",
+  "rift-chimera": "Rift Chimera",
+  "ruin-knight": "Ruin Knight",
+  "sky-manta": "Sky Manta",
+  "willow-wisp": "Willow Wisp"
+};
+
+// The new art joins the regular mixes too (each zone shows a different slice).
+const EXTRA_POOL: Record<VaultFloor, MonsterKey[]> = {
+  light: ["willow-wisp", "bouncy-slime"],
+  water: ["sky-manta", "bouncy-slime"],
+  earth: ["briar-boar"],
+  fire: ["rift-chimera"],
+  dark: ["ruin-knight"]
+};
+
+// The enemy that closes each stage (its last kill) on a floor.
+export const FLOOR_STAGE_END_ENEMY: Record<VaultFloor, MonsterKey> = {
+  light: "aurora-warden",
+  water: "coral-golem",
+  earth: "granite-brute",
+  fire: "magma-colossus",
+  dark: "shadow-demon-lord"
+};
+
+// Regular enemy pool per floor, from the existing encounter definitions.
+export const FLOOR_POOL: Record<VaultFloor, MonsterKey[]> = (() => {
+  const pools = {} as Record<VaultFloor, MonsterKey[]>;
+  for (const floor of IDLE_CONFIG.floors) {
+    const ids = encounters
+      .filter((e) => e.element === floor && isMonster(e.id) && e.id !== FLOOR_STAGE_END_ENEMY[floor])
+      .map((e) => e.id as MonsterKey);
+    pools[floor] = [...(ids.length > 0 ? ids : [FLOOR_STAGE_END_ENEMY[floor]]), ...EXTRA_POOL[floor].filter((k) => !ids.includes(k))];
+  }
+  return pools;
+})();
+
+// Floor 1 of every life (the Hatchling run) is the shallow end of the Vault:
+// small, cute critters instead of the fierce painted monsters.
+export const CUTE_NAMES: Record<VaultFloor, { critter: string; boss: string }> = {
+  light: { critter: "Glow Slime", boss: "Big Glow Slime" },
+  water: { critter: "Drip Slime", boss: "Big Drip Slime" },
+  earth: { critter: "Moss Slime", boss: "Big Moss Slime" },
+  fire: { critter: "Ember Slime", boss: "Big Ember Slime" },
+  dark: { critter: "Gloom Slime", boss: "Big Gloom Slime" }
+};
+export const cuteKey = (floor: VaultFloor, boss: boolean) => `cute-${floor}-${boss ? "boss" : "critter"}`;
+
+/** An enemy, without its art: what stands in one slot of a stage. */
+export type RosterEnemy = { key: string; name: string; stageEnd: boolean; cute: boolean; guardian?: boolean };
+
+export function monsterName(key: string) {
+  return encounters.find((e) => e.id === key)?.name ?? EXTRA_NAMES[key as MonsterKey] ?? key;
+}
+
+function monster(key: MonsterKey, stageEnd: boolean): RosterEnemy {
+  return { key, name: monsterName(key), stageEnd, cute: false };
+}
+
+/** True on the floors that use the cute critters (Floor 1, the Hatchling run, of every life). */
+export function cuteFloor(tier: number) {
+  return tier === 0;
+}
+
+/** Every enemy of a floor, for the codex: Floor 1's critters and boss, or the monsters and stage-end boss. */
+export function floorRosterKeys(floor: VaultFloor, cute: boolean): RosterEnemy[] {
+  if (cute) {
+    const n = CUTE_NAMES[floor];
+    return [
+      { key: cuteKey(floor, false), name: n.critter, stageEnd: false, cute: true },
+      { key: cuteKey(floor, true), name: n.boss, stageEnd: true, cute: true }
+    ];
+  }
+  return [...FLOOR_POOL[floor].map((k) => monster(k, false)), monster(FLOOR_STAGE_END_ENEMY[floor], true)];
+}
+
+/** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
+export function rosterEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): RosterEnemy {
+  // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
+  const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
+  const zone = zoneOf(stage);
+  const guardian = stageEnd && isGuardianStage(stage);
+  if (cuteFloor(tier)) {
+    const n = CUTE_NAMES[floor];
+    const name = stageEnd ? n.boss : n.critter;
+    return { key: cuteKey(floor, stageEnd), name: guardian ? `Guardian ${name}` : name, stageEnd, cute: true, guardian };
+  }
+  if (guardian) {
+    const list = FLOOR_GUARDIANS[floor];
+    const g = monster(list[zone % list.length], true);
+    return { ...g, name: `Guardian ${g.name}`, guardian: true };
+  }
+  if (stageEnd) return monster(FLOOR_STAGE_END_ENEMY[floor], true);
+  // Each zone fights a slice of the floor's pool: three kinds, shifted by zone.
+  const pool = FLOOR_POOL[floor];
+  const kinds = Math.min(3, pool.length);
+  const k = (stage * 7 + killsInStage) % kinds;
+  return monster(pool[(zone + k) % pool.length], false);
+}
+
+// ---------- First meetings ----------
+// The first time the dragon faces a kind of enemy, a short intro plays. Each
+// id is met once: "granite-brute" (the enemy), "guardian:granite-brute" (it
+// as a Zone Guardian), "elite:armored" (an elite trait).
+
+export type IntroKind = "enemy" | "boss" | "guardian" | "elite";
+export type IntroInfo = { id: string; kind: IntroKind; enemy: RosterEnemy; trait?: EliteTrait };
+
+export const introId = {
+  enemy: (key: string) => key,
+  guardian: (key: string) => `guardian:${key}`,
+  elite: (trait: EliteTrait) => `elite:${trait}`
+};
+
+/** What a met enemy's intro is (for the codex replay): enemy or boss by its role. */
+export function introOf(enemy: RosterEnemy): IntroInfo {
+  if (enemy.guardian) return { id: introId.guardian(enemy.key), kind: "guardian", enemy };
+  return { id: introId.enemy(enemy.key), kind: enemy.stageEnd ? "boss" : "enemy", enemy };
+}
+
+/** Intros already played. */
+export function enemiesMet(state: Pick<IdleState, "stats">): string[] {
+  return state.stats.enemiesMet ?? [];
+}
+
+/**
+ * The intro due for the wave now in front of the dragon, or null: a Zone
+ * Guardian first, then an elite trait new to the player, then the front
+ * enemy itself (a stage boss gets the bigger card).
+ */
+export function dueIntro(state: IdleState, front: RosterEnemy, trait: EliteTrait | null): IntroInfo | null {
+  if (state.phase !== "fight") return null;
+  const met = enemiesMet(state);
+  if (front.guardian) {
+    const id = introId.guardian(front.key);
+    return met.includes(id) ? null : { id, kind: "guardian", enemy: front };
+  }
+  if (trait && !met.includes(introId.elite(trait))) return { id: introId.elite(trait), kind: "elite", enemy: front, trait };
+  const id = introId.enemy(front.key);
+  return met.includes(id) ? null : { id, kind: front.stageEnd ? "boss" : "enemy", enemy: front };
+}
+
+/** Mark an intro as played. */
+export function meetEnemy(state: IdleState, id: string): IdleState {
+  const met = enemiesMet(state);
+  if (met.includes(id)) return state;
+  return { ...state, stats: { ...state.stats, enemiesMet: [...met, id] } };
+}
+
+/**
+ * A save from before intros: everything it has already fought counts as met
+ * (every enemy of the floors it has seen, its beaten guardians and elite
+ * traits), so only enemies new to it get an intro.
+ */
+export function seedEnemiesMet(stats: IdleState["stats"]): string[] {
+  const met = new Set<string>();
+  for (const f of stats.floorsSeen ?? []) {
+    const cute = f.startsWith("cute-");
+    const floor = (cute ? f.slice(5) : f) as VaultFloor;
+    if (!IDLE_CONFIG.floors.includes(floor)) continue;
+    for (const e of floorRosterKeys(floor, cute)) met.add(introId.enemy(e.key));
+  }
+  for (const z of stats.guardiansBeaten ?? []) {
+    const [floor, zone] = z.split(":");
+    const list = FLOOR_GUARDIANS[floor as VaultFloor];
+    if (list) met.add(introId.guardian(list[Number(zone) % list.length]));
+  }
+  for (const t of stats.elitesSeen ?? []) met.add(introId.elite(t));
+  return [...met];
+}
+
+// ---------- Intro words ----------
+
+const LINES: Record<string, string> = {
+  "gleam-moth": "Drawn to your fire like a moth to a lantern. Exactly like that.",
+  "dawn-sentinel": "A stone guard that woke at first light and never slept again.",
+  "aurora-warden": "Keeper of the Light floor. Its halo burns anything that kneels.",
+  "sunmane-lion": "Its mane is a crown of noon. Its roar is the heat.",
+  "tidecaller-serpent": "It sings, and the tide comes in. Then it bites.",
+  "deepmaw-angler": "Follow the little light. Don't follow the little light.",
+  "coral-golem": "A reef that learned to walk, and to hold a grudge.",
+  "crag-tortoise": "Older than the Vault, slower than everything, hits like a landslide.",
+  "quartz-stag": "Crystal antlers that ring like bells when it charges.",
+  "granite-brute": "A boulder with fists and no patience.",
+  "cinder-hound": "Runs in packs. Leaves footprints that keep burning.",
+  "ashwing-phoenix": "Burn it down and it comes back angrier.",
+  "magma-colossus": "A walking volcano. The floor melts where it stands.",
+  "void-wretch": "Something the dark spat out. It's still hungry.",
+  "gloom-hound": "You hear it before you see it. Then you don't see it.",
+  "wraith-knight": "Swore to guard the Vault, and never stopped. Not even after dying.",
+  "shadow-demon-lord": "Lord of the Dark floor. Every shadow down here kneels to it.",
+  "shade-wisp": "A flicker at the edge of the lantern light.",
+  "creeping-shade": "It only moves when you look away.",
+  "hollow-shade": "The empty outline of someone who came down here before you.",
+  "bouncy-slime": "Boing. Boing. Boing. It never, ever stops.",
+  "briar-boar": "All thorns, all tusks, all charge.",
+  "rift-chimera": "Three beasts stitched together by a tear in the world.",
+  "ruin-knight": "The armor still remembers how to fight. Nobody's inside.",
+  "sky-manta": "Glides over the water like a storm cloud with a tail.",
+  "willow-wisp": "A friendly light that leads travelers somewhere unfriendly."
+};
+
+const CUTE_LINES: Record<VaultFloor, { critter: string; boss: string }> = {
+  light: { critter: "A giggling blob of light. They come in bunches.", boss: "Ate all the other slimes' sunshine. Now it's huge." },
+  water: { critter: "Plip. Plop. A puddle with opinions.", boss: "The biggest puddle in the shallows wants its pond back." },
+  earth: { critter: "Soft, green and very sure it's a boulder.", boss: "A whole hillside of moss, and it's rolling your way." },
+  fire: { critter: "Warm to the touch. Very warm. Ow.", boss: "A bonfire that learned to bounce." },
+  dark: { critter: "Hides in your shadow. Squeaks when stepped on.", boss: "The shadows of a hundred slimes, all in one." }
+};
+
+/** One line about an enemy, for its intro. */
+export function introLine(enemy: RosterEnemy): string {
+  if (enemy.cute) {
+    const floor = enemy.key.split("-")[1] as VaultFloor;
+    const l = CUTE_LINES[floor];
+    return l ? (enemy.stageEnd ? l.boss : l.critter) : "";
+  }
+  return LINES[enemy.key] ?? "";
+}

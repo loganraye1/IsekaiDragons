@@ -74,7 +74,10 @@ const CUES = {
   strikePerfect: { sfx: "clangPerfect", volume: 0.8, haptic: "medium", minGapMs: 0 },
   strikeMiss: { sfx: "clangMiss", volume: 0.6, haptic: "select", minGapMs: 0 },
   forgeReveal: { sfx: "forgeReveal", volume: 0.75, haptic: "success", minGapMs: 0 },
-  achievement: { sfx: "achievement", volume: 0.6, haptic: "light", minGapMs: 400 }
+  achievement: { sfx: "achievement", volume: 0.6, haptic: "light", minGapMs: 400 },
+  // A new enemy's intro; the big one (boss, Zone Guardian, elite) hits harder.
+  enemyIntro: { sfx: "relic", volume: 0.45, haptic: "light", minGapMs: 0 },
+  bossIntro: { sfx: "inferno", volume: 0.75, haptic: "medium", minGapMs: 0 }
 } satisfies Record<string, CueDef>;
 
 type CueDef = { sfx?: SfxName | SfxName[]; volume?: number; haptic?: HapticKind; minGapMs: number };

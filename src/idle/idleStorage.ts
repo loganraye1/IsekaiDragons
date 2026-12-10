@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { seedEnemiesMet } from "./idleRoster";
 import { cleanArena, readSnapshot } from "./idlePvp";
 import { cleanCosmetics, cleanEvent } from "./idleEvents";
 import { rotationLength } from "./idleCombat";
@@ -211,6 +212,10 @@ export function parseSave(raw: unknown): IdleState | null {
       loaded.stats.guardiansBeaten = keys(loaded.stats.guardiansBeaten);
       loaded.stats.elitesSeen = Array.isArray(loaded.stats.elitesSeen) ? loaded.stats.elitesSeen.filter((t) => traits.includes(t)) : [];
     }
+    // Enemy intros: a save from before them has met everything it has fought.
+    loaded.stats.enemiesMet = Array.isArray(parsed.stats?.enemiesMet)
+      ? (loaded.stats.enemiesMet ?? []).filter((k): k is string => typeof k === "string")
+      : seedEnemiesMet(loaded.stats);
     const hinted = upgradeStory(Array.isArray(parsed.seenHints) ? upgradeHints(loaded) : markReachedHints(loaded));
     // Saves from before achievements existed get what they've already earned, quietly.
     const full = Array.isArray(parsed.achievements) ? hinted : claimAchievements(hinted).state;

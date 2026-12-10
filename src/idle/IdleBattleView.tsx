@@ -4,11 +4,13 @@
 // the math (idleCombat).
 //
 // Layout: floor badges in the top corners (current floor, next floor locked),
-// the front enemy's name + HP bar, the 10-kill progress row; the dragon on the
-// left with its companions at its feet; the wave of enemies charging in from
-// the right, front one nearest the dragon. Attacks: Claw (lunge, front enemy),
-// Tail Swipe (twist and swoosh over the front three), Breath (the breath art
-// across the whole wave).
+// the front enemy's name + HP bar, the kill progress row. Below, a lane runs
+// from the top of the stage down to the dragon at the bottom: the wave being
+// fought stands right in front of it (the front enemy in the middle of the
+// front row), and the rest of the stage marches down behind, smaller with
+// distance, the stage boss at the back. Attacks: Claw (a lunge up at the
+// front enemy), Tail Swipe (a sweep over the front row), Breath (fired up the
+// lane through the whole wave).
 
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, StyleSheet, Text, View } from "react-native";
@@ -22,6 +24,7 @@ const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light:
 import { gearStat } from "./idleGear";
 import type { AttackKind } from "./idleCombat";
 import {
+  waveAt,
   abilityActive,
   assistDamage,
   attacksPerSecond,
@@ -71,8 +74,12 @@ export const ELITE_LOOK: Record<EliteTrait, { name: string; note: string; color:
 const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
 
 type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit?: boolean };
-type Ghost = { key: string; look: IdleEnemyLook; x: number; bottom: number; size: number };
-type Slot = { key: string; i: number; rank: number; look: IdleEnemyLook; x: number; bottom: number; size: number; hpRatio: number; elite: EliteTrait | null };
+// Where an enemy stands in the lane: its center x, its feet (from the stage
+// bottom), its drawn size at full scale (box) and its distance scale.
+type Place = { cx: number; feet: number; box: number; s: number };
+type Ghost = Place & { key: string; look: IdleEnemyLook };
+// One enemy in the lane: in the wave being fought (rank 0 = the front one), or marching up behind.
+type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean };
 
 export default function IdleBattleView({
   state,
@@ -95,51 +102,77 @@ export default function IdleBattleView({
   const activeColor = activeAbility ? ABILITY_LOOK[activeAbility].color : null;
   const breath = dragonBreathArt(state.element);
 
-  // Sprites scale with the stage so they fill it on any phone.
-  const groundHeight = height * 0.08;
-  const fightHeight = height * 0.62; // room below the HUD
-  const baseSize = Math.min(fightHeight * 0.95, width * 0.46);
+  // ---- The lane. Sprites scale with the stage so they fill it on any phone. ----
+  const groundHeight = height * 0.03;
+  const baseSize = Math.min(height * 0.34, width * 0.42);
   const dragonSize = baseSize * art.scale;
   const sideMargin = width * 0.03;
-  // Companions: at the dragon's feet, only once they have a level. They grow
-  // (hatchling -> drake -> young dragon) with Rebirth depth.
+  const laneCx = width / 2;
+  // The front enemy stands just over the dragon's head; the farthest marchers under the HUD.
+  const frontFeet = groundHeight + dragonSize * 0.6;
+  const farFeet = height * 0.7;
+  const MAX_DEPTH = 1;
+  const feetAt = (d: number) => frontFeet + (farFeet - frontFeet) * Math.pow(d, 0.9);
+  const scaleAt = (d: number) => 1 - 0.58 * d;
+  // Companions grow (hatchling -> drake -> young dragon) with Rebirth depth.
   const growth = companionGrowth(state.depth);
 
-  // ---- The wave: alive enemies, front (rank 0) nearest the dragon ----
   const front = waveFront(state);
   const wave = currentWave(state);
   const waveSize = wave.size;
-  const waveStart = wave.start; // index in the stage of this wave's first enemy
   const lastKill = stageKills(state.stage, state.depth, state.tier) - 1;
   const shielded = shieldUp(state);
   const maxHp = waveEnemyHp(state);
-  const laneLeft = sideMargin + dragonSize * 0.78;
-  const laneRight = width - sideMargin;
-  const slots: Slot[] = [];
-  for (let i = front; i < waveSize; i += 1) {
-    const rank = i - front;
-    const enemyLook = enemyFor(floor, state.stage, waveStart + i, state.tier, waveStart + i === lastKill);
-    // Floor 1 critters are drawn small (the boss a bit bigger) so they read as weak;
-    // enemies further back are drawn a little smaller, for depth.
-    // A Giant or Zone Guardian is one big enemy, drawn big.
-    const big = wave.guardian ? 1.25 : wave.trait === "giant" ? 1.1 : 1;
-    const scale0 = (enemyLook.cute ? (enemyLook.stageEnd ? 0.6 : 0.44) : enemyLook.stageEnd ? 0.8 : 0.6) * big;
-    const size = baseSize * scale0 * (1 - rank * 0.06);
-    const spacing = waveSize > 1 ? Math.max(22, (laneRight - laneLeft - baseSize * 0.5) / (waveSize - 1)) : 0;
-    const x = Math.min(laneRight - size, laneLeft + rank * spacing);
-    slots.push({
-      key: `${state.depth}:${state.tier}:${state.stage}:${waveStart + i}`,
-      i,
-      rank,
-      look: enemyLook,
-      x,
-      bottom: groundHeight + rank * 9,
-      size,
-      hpRatio: Math.max(0, Math.min(1, currentEnemyHp(state, i) / maxHp)),
-      elite: wave.trait
-    });
+  const keyOf = (i: number) => `${state.depth}:${state.tier}:${state.stage}:${i}`;
+  // Rows of up to three: the wave being fought first, then the waves still to
+  // come, then the boss. Single enemies (Hatchling and Drake) march in a zigzag file.
+  const slots: Slot[] = []; // the wave being fought, rank order
+  const marchers: Slot[] = []; // everyone in view, the wave included
+  {
+    let d = 0;
+    let row = 0;
+    const total = lastKill + 1;
+    for (let k = wave.start; k < total && d <= MAX_DEPTH; ) {
+      const w = waveAt(state.stage, state.depth, k, state.tier);
+      const inWave = w.start === wave.start;
+      const first = inWave ? w.start + front : w.start;
+      const members = Array.from({ length: w.start + w.size - first }, (_, j) => first + j);
+      const perRow = members.length >= 3 ? 3 : members.length;
+      const single = w.size === 1;
+      for (let r = 0; r * perRow < members.length && d <= MAX_DEPTH; r += 1) {
+        const rowMembers = members.slice(r * perRow, r * perRow + perRow);
+        const offsets = rowMembers.length === 3 ? [0, -1, 1] : rowMembers.length === 2 ? [-0.5, 0.5] : [single && row > 0 ? (row % 2 ? 0.45 : -0.45) : 0];
+        const s = scaleAt(d);
+        rowMembers.forEach((i, j) => {
+          const look = enemyFor(floor, state.stage, i, state.tier, i === lastKill);
+          // Floor 1 critters are small (the boss a bit bigger); a Giant or Zone Guardian is one big enemy.
+          const big = w.guardian ? 1.35 : w.trait === "giant" ? 1.15 : 1;
+          const box = baseSize * (look.cute ? (look.stageEnd ? 0.62 : 0.46) : look.stageEnd ? 0.85 : 0.62) * big;
+          const slot: Slot = {
+            key: keyOf(i),
+            i: i - wave.start,
+            rank: inWave ? i - wave.start - front : -1,
+            look,
+            cx: laneCx + offsets[j] * width * 0.21 * s,
+            feet: feetAt(d),
+            box,
+            s,
+            hpRatio: inWave ? Math.max(0, Math.min(1, currentEnemyHp(state, i - wave.start) / maxHp)) : 1,
+            elite: w.trait,
+            inWave
+          };
+          marchers.push(slot);
+          if (inWave) slots.push(slot);
+        });
+        row += 1;
+        d += single ? 0.13 : 0.16;
+      }
+      if (!single) d += 0.06;
+      k = w.start + w.size;
+    }
   }
   const frontSlot = slots[0];
+  const sizeOf = (p: Place) => p.box * p.s;
   const zoneBg = zoneBackground(floor, state.stage);
   const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage)));
 
@@ -215,7 +248,7 @@ export default function IdleBattleView({
       // Enemies that were on screen and aren't any more fell: leave a ghost to play the fall.
       const fallen = p.slots.filter((s) => !aliveKeys.has(s.key));
       if (fallen.length > 0) {
-        setGhosts((list) => [...list, ...fallen.slice(0, 8).map((s) => ({ key: `${s.key}:${killId}`, look: s.look, x: s.x, bottom: s.bottom, size: s.size }))].slice(-8));
+        setGhosts((list) => [...list, ...fallen.slice(0, 8).map((s) => ({ key: `${s.key}:${killId}`, look: s.look, cx: s.cx, feet: s.feet, box: s.box, s: s.s }))].slice(-8));
       }
       if (killId !== p.killId && lastKills) {
         if (lastKills.defeats > 0) {
@@ -277,8 +310,9 @@ export default function IdleBattleView({
   }, [idleBob]);
 
   // ---- Motion curves ----
-  const lungeX = lunge.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.1, 0] });
-  const recoilX = breathPulse.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, -width * 0.02, 0] });
+  // Claw: a lunge up the lane. Breath: a kick back down.
+  const lungeY = lunge.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -height * 0.07, 0] });
+  const recoilY = breathPulse.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, height * 0.015, 0] });
   const twistDeg = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: ["0deg", "-24deg", "0deg"] });
   const twistX = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, width * 0.04, 0] });
   const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
@@ -289,20 +323,27 @@ export default function IdleBattleView({
   const knockScale = knocked.interpolate({ inputRange: [0, 0.08, 0.2, 1], outputRange: [0.7, 1.1, 1, 1] });
   const hpRatio = Math.max(0, Math.min(1, dragonHp(state) / dragonMaxHp(state)));
   const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % IDLE_CONFIG.combat.breathEvery;
-  const lastSlot = slots[slots.length - 1];
-  const breathLeft = sideMargin + dragonSize * 0.7;
-  const breathWidth = Math.max(60, (lastSlot ? lastSlot.x + lastSlot.size * 0.8 : laneRight) - breathLeft);
+  // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
+  const farthest = slots.reduce<Slot | null>((a, b) => (!a || b.feet > a.feet ? b : a), null);
+  const mouthY = groundHeight + dragonSize * 0.72;
+  const breathTop = farthest ? farthest.feet + sizeOf(farthest) * 0.75 : farFeet;
+  const breathLength = Math.max(60, breathTop - mouthY);
+  const breathThick = Math.min(130, dragonSize * 0.55);
   const breathOpacity = breathPulse.interpolate({ inputRange: [0, 0.12, 0.75, 1], outputRange: [0, 1, 0.9, 0] });
-  const breathX = breathPulse.interpolate({ inputRange: [0, 1], outputRange: [-breathWidth * 0.3, 0] });
+  const breathX = breathPulse.interpolate({ inputRange: [0, 1], outputRange: [-breathLength * 0.3, 0] });
   const breathScaleX = breathPulse.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.3, 1, 1.04] });
   const swooshOpacity = twist.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 0.95, 0.6, 0] });
   const swooshScale = twist.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.4, 1, 1.08] });
   const goldY = goldFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -48] });
   const goldOpacity = goldFloat.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
+  // Tail Swipe: a sweep over the front row (the ones it hits).
   const tailReach = slots.slice(0, IDLE_CONFIG.combat.tailTargets);
-  const swooshRight = tailReach.length ? Math.max(...tailReach.map((s) => s.x + s.size)) : laneLeft + baseSize;
-  const frontSize = frontSlot?.size ?? baseSize * 0.6;
-  const frontX = frontSlot?.x ?? laneLeft;
+  const swooshLeft = tailReach.length ? Math.min(...tailReach.map((t) => t.cx - sizeOf(t) * 0.55)) : laneCx - baseSize * 0.4;
+  const swooshRight = tailReach.length ? Math.max(...tailReach.map((t) => t.cx + sizeOf(t) * 0.55)) : laneCx + baseSize * 0.4;
+  const frontSize = frontSlot ? sizeOf(frontSlot) : baseSize * 0.6;
+  const frontX = frontSlot ? frontSlot.cx - frontSize / 2 : laneCx - frontSize / 2;
+  const frontFeetY = frontSlot?.feet ?? frontFeet;
+  const marchY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -1] });
 
   return (
     <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
@@ -370,15 +411,14 @@ export default function IdleBattleView({
         ) : null}
       </View>
 
-      {/* The wave, back enemies first so the front one draws on top */}
-      {[...slots].reverse().map((s) => (
-        <WaveEnemy
-          key={s.key}
-          slot={s}
-          enterFrom={width + 20}
-          enterDelay={(s.rank + 1) * 70}
+      {/* The lane, farthest first so nearer enemies draw on top */}
+      {[...marchers].reverse().map((m) => (
+        <LaneEnemy
+          key={m.key}
+          slot={m}
           moveMs={clampMs(attackIntervalMs * 0.9, 220, 520)}
-          hit={hit && (hit.kind === "breath" || (hit.kind === "tail" && s.rank < IDLE_CONFIG.combat.tailTargets) || s.rank === 0) ? hit.id : 0}
+          march={marchY}
+          hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.rank < IDLE_CONFIG.combat.tailTargets) || m.rank === 0) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
         />
@@ -387,14 +427,14 @@ export default function IdleBattleView({
         <FallingEnemy key={g.key} ghost={g} onDone={() => setGhosts((list) => list.filter((x) => x.key !== g.key))} />
       ))}
 
-      {/* Breath, from the dragon across the whole wave */}
+      {/* Breath, fired up the lane through the whole wave (the art turned to point up) */}
       {breath ? (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.breath,
-            { left: breathLeft, width: breathWidth, bottom: groundHeight + dragonSize * 0.22, height: Math.min(150, dragonSize * 0.6) },
-            { opacity: breathOpacity, transform: [{ translateX: breathX }, { scaleX: breathScaleX }] }
+            { left: laneCx - breathLength / 2, width: breathLength, bottom: mouthY + breathLength / 2 - breathThick / 2, height: breathThick },
+            { opacity: breathOpacity, transform: [{ rotate: "-90deg" }, { translateX: breathX }, { scaleX: breathScaleX }] }
           ]}
         >
           <Image source={breath} resizeMode="stretch" style={styles.fill} />
@@ -406,19 +446,19 @@ export default function IdleBattleView({
         pointerEvents="none"
         style={[
           styles.swoosh,
-          { left: laneLeft - baseSize * 0.12, width: swooshRight - laneLeft + baseSize * 0.2, bottom: groundHeight + frontSize * 0.15, height: frontSize * 0.75 },
+          { left: swooshLeft, width: swooshRight - swooshLeft, bottom: frontFeetY + frontSize * 0.15, height: frontSize * 0.75 },
           { opacity: swooshOpacity, transform: [{ scaleX: swooshScale }] }
         ]}
       />
 
 
-      {/* Dragon (faces right, like BattleScreen) */}
+      {/* Dragon, at the foot of the lane (its art faces right, like BattleScreen) */}
       <Animated.View
         style={[
           styles.sprite,
-          { left: sideMargin, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
+          { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateX: lungeX }, { translateX: recoilX }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }]
+            transform: [{ translateY: lungeY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }]
           }
         ]}
       >
@@ -447,7 +487,7 @@ export default function IdleBattleView({
           key={f.id}
           text={f.text}
           color={f.crit ? "#ffe14d" : f.kind === "breath" ? "#ffc46b" : f.kind === "tail" ? "#d9c8ff" : "#fff"}
-          style={[{ left: frontX + frontSize * 0.2 + f.x, bottom: groundHeight + frontSize * 0.85 }, f.crit && styles.critText]}
+          style={[{ left: frontX + frontSize * 0.2 + f.x, bottom: frontFeetY + frontSize * 0.85 }, f.crit && styles.critText]}
           onDone={() => setDamageFloats((list) => list.filter((g) => g.id !== f.id))}
         />
       ))}
@@ -456,7 +496,7 @@ export default function IdleBattleView({
       {goldText ? (
         <Animated.View
           pointerEvents="none"
-          style={[styles.goldFloat, { left: frontX + frontSize * 0.1, bottom: groundHeight + frontSize + 26 }, { opacity: goldOpacity, transform: [{ translateY: goldY }] }]}
+          style={[styles.goldFloat, { left: frontX + frontSize * 0.1, bottom: frontFeetY + frontSize + 26 }, { opacity: goldOpacity, transform: [{ translateY: goldY }] }]}
         >
           <GoldIcon size={18} />
           <Text style={styles.gold}>{goldText}</Text>
@@ -494,43 +534,51 @@ export default function IdleBattleView({
   );
 }
 
-/** One enemy of the wave: charges in when it first appears, steps forward as the ones ahead fall, flinches when hit. */
-function WaveEnemy({
+/** The transform that puts an enemy's box where its place says (scaled about its center). */
+function placeTransform(p: Place) {
+  return { x: p.cx - p.box / 2, y: -(p.feet + ((p.s - 1) * p.box) / 2) };
+}
+
+/**
+ * One enemy in the lane: marches in from the top when it first comes into
+ * view, steps down as the ones ahead fall, bobs as it marches, flinches when
+ * hit. Only the wave being fought shows HP and takes hits.
+ */
+function LaneEnemy({
   slot,
-  enterFrom,
-  enterDelay,
   moveMs,
+  march,
   hit,
   hitKind,
   shield
 }: {
   slot: Slot;
-  enterFrom: number;
-  enterDelay: number;
   moveMs: number;
+  march: Animated.AnimatedInterpolation<number>;
   hit: number;
   hitKind: AttackKind;
   shield: boolean;
 }) {
-  const x = useRef(new Animated.Value(enterFrom)).current;
+  const at = placeTransform(slot);
+  const x = useRef(new Animated.Value(at.x)).current;
+  const y = useRef(new Animated.Value(at.y - slot.box * 0.5)).current;
+  const sc = useRef(new Animated.Value(slot.s * 0.8)).current;
+  const fadeIn = useRef(new Animated.Value(0)).current;
   const flinch = useRef(new Animated.Value(0)).current;
-  const hop = useRef(new Animated.Value(0)).current;
   const mounted = useRef(false);
 
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
+    const ms = first ? moveMs * 1.8 : moveMs;
     Animated.parallel([
-      Animated.timing(x, { toValue: slot.x, duration: first ? moveMs * 1.6 : moveMs, delay: first ? enterDelay : 0, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      // A little hop while charging in / stepping up.
-      Animated.sequence([
-        Animated.delay(first ? enterDelay : 0),
-        Animated.timing(hop, { toValue: 1, duration: (first ? moveMs * 1.6 : moveMs) / 2, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(hop, { toValue: 0, duration: (first ? moveMs * 1.6 : moveMs) / 2, easing: Easing.in(Easing.quad), useNativeDriver: true })
-      ])
+      Animated.timing(x, { toValue: at.x, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(y, { toValue: at.y, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(sc, { toValue: slot.s, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(fadeIn, { toValue: 1, duration: first ? ms : 1, useNativeDriver: true })
     ]).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot.x]);
+  }, [at.x, at.y, slot.s]);
 
   // The kind of the hit being played (kept until the next hit, so a re-render doesn't swap it).
   const [shownKind, setShownKind] = useState<AttackKind>(hitKind);
@@ -542,58 +590,68 @@ function WaveEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hit]);
 
-  // Claw: a small knock-back and three slash marks. Tail Swipe: a big shove
-  // with a tilt. Breath: an orange glow over the whole enemy.
-  const push = shownKind === "tail" ? 26 : shownKind === "breath" ? 6 : 12;
-  const recoil = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [0, push, -push / 3, 0] });
+  // Claw: a small knock-back up the lane and three slash marks. Tail Swipe: a
+  // shove to the side with a tilt. Breath: an orange glow over the whole enemy.
+  const size = slot.box;
+  const push = shownKind === "tail" ? 0 : shownKind === "breath" ? 5 : 12;
+  const shove = shownKind === "tail" ? 22 : 0;
+  const recoil = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [0, -push, push / 3, 0] });
+  const side = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [0, shove, -shove / 3, 0] });
   const tilt = flinch.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: ["0deg", shownKind === "tail" ? "12deg" : "0deg", "-3deg", "0deg"] });
   const flash = flinch.interpolate({ inputRange: [0, 0.1, 0.5, 1], outputRange: [0, 0.9, 0.3, 0] });
   const flashScale = flinch.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.3] });
   const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
   const slashOpacity = flinch.interpolate({ inputRange: [0, 0.08, 0.5, 1], outputRange: [0, 1, 0.6, 0] });
   const slashScale = flinch.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.2, 1, 1.05] });
-  const hopY = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -slot.size * (slot.look.cute ? 0.18 : 0.08)] });
+  // Marching: alternate enemies bob on opposite beats (critters hop higher).
+  const bobAmp = size * (slot.look.cute ? 0.07 : 0.035) * (slot.i % 2 ? 1 : -1);
+  const bob = Animated.multiply(march, bobAmp);
+  const opacity = slot.inWave ? fadeIn : Animated.multiply(fadeIn, 0.9);
 
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.sprite,
-        { left: 0, bottom: slot.bottom, width: slot.size, height: slot.size, zIndex: 2 },
-        { transform: [{ translateX: x }, { translateX: recoil }, { translateY: hopY }, { rotate: tilt }] }
+        { left: 0, bottom: 0, width: size, height: size, zIndex: 2, opacity },
+        { transform: [{ translateX: x }, { translateY: y }, { translateY: recoil }, { translateX: side }, { translateY: bob }, { rotate: tilt }, { scale: sc }] }
       ]}
     >
+      {/* A soft shadow on the ground under it */}
+      <View style={[styles.groundShadow, { width: size * 0.62, height: size * 0.12, borderRadius: size * 0.31 }]} />
       {/* Elite: a ring in the trait's color under the enemy; Shielded adds a bubble until broken */}
-      {slot.elite ? (
-        <View style={[styles.eliteRing, { width: slot.size * 0.8, height: slot.size * 0.2, borderRadius: slot.size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
+      {slot.elite && slot.inWave ? (
+        <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
       <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />
-      {slot.elite === "shielded" && shield ? (
-        <View style={[styles.shield, { width: slot.size * 0.9, height: slot.size * 0.9, borderRadius: slot.size * 0.45 }]} />
+      {slot.elite === "shielded" && shield && slot.inWave ? (
+        <View style={[styles.shield, { width: size * 0.9, height: size * 0.9, borderRadius: size * 0.45 }]} />
       ) : null}
-      {shownKind === "breath" ? (
-        <Animated.View
-          style={[styles.impact, styles.burn, { width: slot.size * 0.9, height: slot.size * 0.8, borderRadius: slot.size * 0.4 }, { opacity: glow }]}
-        />
-      ) : (
-        <Animated.View
-          style={[
-            styles.impact,
-            { width: slot.size * 0.5, height: slot.size * 0.5, borderRadius: slot.size * 0.25, backgroundColor: "rgba(255,255,255,0.35)" },
-            { opacity: flash, transform: [{ scale: flashScale }] }
-          ]}
-        />
-      )}
-      {shownKind === "claw" ? (
-        <Animated.View style={[styles.impact, styles.slashBox, { width: slot.size * 0.5, height: slot.size * 0.5 }, { opacity: slashOpacity, transform: [{ scale: slashScale }] }]}>
-          {[-1, 0, 1].map((k) => (
-            <View key={k} style={[styles.slash, { height: slot.size * 0.5, marginHorizontal: slot.size * 0.025, transform: [{ translateY: k * slot.size * 0.03 }, { rotate: "28deg" }] }]} />
-          ))}
-        </Animated.View>
+      {slot.inWave ? (
+        <>
+          {shownKind === "breath" ? (
+            <Animated.View style={[styles.impact, styles.burn, { width: size * 0.9, height: size * 0.8, borderRadius: size * 0.4 }, { opacity: glow }]} />
+          ) : (
+            <Animated.View
+              style={[
+                styles.impact,
+                { width: size * 0.5, height: size * 0.5, borderRadius: size * 0.25, backgroundColor: "rgba(255,255,255,0.35)" },
+                { opacity: flash, transform: [{ scale: flashScale }] }
+              ]}
+            />
+          )}
+          {shownKind === "claw" ? (
+            <Animated.View style={[styles.impact, styles.slashBox, { width: size * 0.5, height: size * 0.5 }, { opacity: slashOpacity, transform: [{ scale: slashScale }] }]}>
+              {[-1, 0, 1].map((k) => (
+                <View key={k} style={[styles.slash, { height: size * 0.5, marginHorizontal: size * 0.025, transform: [{ translateY: k * size * 0.03 }, { rotate: "28deg" }] }]} />
+              ))}
+            </Animated.View>
+          ) : null}
+          <View style={[styles.miniTrack, { width: size * 0.55 }]}>
+            <View style={[styles.miniFill, { width: `${slot.hpRatio * 100}%` }, slot.look.stageEnd && styles.miniFillBoss]} />
+          </View>
+        </>
       ) : null}
-      <View style={[styles.miniTrack, { width: slot.size * 0.55 }]}>
-        <View style={[styles.miniFill, { width: `${slot.hpRatio * 100}%` }, slot.look.stageEnd && styles.miniFillBoss]} />
-      </View>
     </Animated.View>
   );
 }
@@ -605,16 +663,17 @@ function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
     Animated.timing(t, { toValue: 1, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => onDone());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const at = placeTransform(ghost);
   const opacity = t.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] });
-  const y = t.interpolate({ inputRange: [0, 1], outputRange: [0, ghost.size * 0.12] });
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [ghost.s, ghost.s * 0.6] });
+  const y = t.interpolate({ inputRange: [0, 1], outputRange: [at.y, at.y + ghost.box * ghost.s * 0.12] });
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.sprite,
-        { left: ghost.x, bottom: ghost.bottom, width: ghost.size, height: ghost.size, zIndex: 2 },
-        { opacity, transform: [{ translateY: y }, { scale }] }
+        { left: 0, bottom: 0, width: ghost.box, height: ghost.box, zIndex: 2 },
+        { opacity, transform: [{ translateX: at.x }, { translateY: y }, { scale }] }
       ]}
     >
       <Image source={ghost.look.image} resizeMode="contain" style={styles.fill} />
@@ -748,6 +807,7 @@ const styles = StyleSheet.create({
   },
   miniFill: { height: "100%", backgroundColor: "#ff7d93" },
   miniFillBoss: { backgroundColor: "#ff3d5e" },
+  groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   breath: { position: "absolute", zIndex: 4 },
   swoosh: {
     position: "absolute",
