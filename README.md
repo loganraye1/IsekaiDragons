@@ -137,6 +137,17 @@ In development builds, Settings also has:
 - **Show tips again:** replays the first-time tips.
 - A readout of the current state, and a grid of every game icon.
 
+## Development build (needed for purchases)
+
+In-app purchases and other native code don't run in Expo Go, so the game has its own development build: the same app as the store version plus Expo's dev menu, loading code live from `npm start` like Expo Go does. The project is linked to EAS (`@loganraye1/isekai-dragons`) and the `development` profile in `eas.json` builds it.
+
+```bash
+npx eas-cli device:create                                   # once: register your iPhone (open the link on the phone)
+npx eas-cli build --platform ios --profile development      # cloud build; asks for your Apple ID the first time
+```
+
+Install it from the link EAS prints (scan its QR code with the iPhone camera). On iOS 16+ turn on Settings > Privacy & Security > Developer Mode the first time. Then run `npm run phone` and open the project from the development build instead of Expo Go. Rebuild only when native packages change; game code reloads live.
+
 ## Releasing to TestFlight
 
 Everything in the repo is ready: app icon and splash (`assets/app/`), version in `app.json`, and build profiles in `eas.json`. Build numbers are managed by EAS and go up by one on every production build.
