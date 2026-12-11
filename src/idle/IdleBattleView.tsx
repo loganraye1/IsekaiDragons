@@ -472,8 +472,15 @@ export default function IdleBattleView({
   }
 
   // ---- React to attacks, kills and Evolve ----
+  const lastSeenAt = useRef(Date.now());
   useEffect(() => {
     const p = prev.current;
+    // A catch-up (back from another tab or from the background, or a big batch of
+    // kills at once): the ones that fell meanwhile just go, rather than all dying
+    // on screen together like one blast.
+    const now = Date.now();
+    const catchUp = now - lastSeenAt.current > 2500 || (lastKills?.kills ?? 0) > 3;
+    lastSeenAt.current = now;
     const killId = lastKills?.id ?? 0;
     const aliveKeys = new Set(slots.map((s) => s.key));
 
@@ -489,7 +496,7 @@ export default function IdleBattleView({
       setDamageFloats([]);
     } else {
       // Enemies that were on screen and aren't any more fell: leave a ghost to play the fall.
-      const fallen = p.slots.filter((s) => !aliveKeys.has(s.key));
+      const fallen = catchUp ? [] : p.slots.filter((s) => !aliveKeys.has(s.key));
       if (fallen.length > 0) {
         // Felled by Breath, it burns (a heavy one still crumbles); otherwise it dies its kind's way.
         const byBreath = killId !== p.killId && lastKills?.lastAttack === "breath";
@@ -1186,7 +1193,7 @@ function LaneEnemy({
     const j = jitter(slot.key);
     const walk = (gait === "stomp" ? 0.15 : gait === "fly" ? 0.24 : 0.2) * stageH * j; // px per second
     // The rest of the stage comes slowly; the crowd being fought charges in (its pace set by eta), and steps into the ring briskly.
-    const pace = slot.around ? walk * 2.2 : walk * 0.45;
+    const pace = slot.around ? walk * 1.3 : walk * 0.45;
     const dist = Math.hypot(target.x - now.x, target.y - now.y);
     // A pack doesn't move as one: each sets off a ragged moment after the others.
     const delay = first ? Math.max(0, (j - 0.85) * 500, enterAfter - Date.now()) : 0;
