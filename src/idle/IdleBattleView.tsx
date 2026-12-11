@@ -187,12 +187,12 @@ export default function IdleBattleView({
     // side (blob, below) in the clump walking down the path, and the same side
     // in the heap round the dragon, so nobody crosses over or swaps.
     // blob: across the clump (about -1.4..1.4, + is right) and which row (0 = front) for member k of a crowd of size.
+    // Spread by the golden ratio, so a clump fills its width evenly without lining up in columns.
     const blob = (key: string, k: number, size: number) => {
       const wide = size >= 7 ? 4 : 3;
       const row = Math.floor(k / wide);
-      const inRow = Math.min(wide, size - row * wide);
-      const jx = (jitter(`${key}x`) - 1) * 0.9;
-      return { across: ((k % wide) - (inRow - 1) / 2) * 0.62 + jx + (row % 2 ? 0.3 : 0), row, rows: Math.ceil(size / wide), wide };
+      const u = (k * 0.618034 + (jitter(`${key}x`) - 0.85) * 0.5) % 1;
+      return { across: (u * 2 - 1) * 1.35, row, rows: Math.ceil(size / wide), wide };
     };
     // Where member k of the crowd being fought stands: a tight heap pressed up
     // against the dragon (overlapping), on its own side; the front row closest,
@@ -200,12 +200,13 @@ export default function IdleBattleView({
     const spotOf = (k: number) => {
       const key = keyAt(state.stage, wave.start + k);
       const b = blob(key, k, wave.size);
-      const side = Math.max(-1, Math.min(1, b.across / 1.3));
-      const ang = ((90 - side * 100) * Math.PI) / 180;
+      const side = Math.max(-1, Math.min(1, b.across / 1.35));
+      const ang = ((90 - side * 125 + (jitter(`${key}a`) - 1) * 60) * Math.PI) / 180;
       // Rows still standing ahead of it.
       const ahead = Math.max(0, b.row - Math.floor(front / b.wide));
-      const r = 0.52 + ahead * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
-      return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 0.8 * r * Math.sin(ang) + ahead * height * 0.035, behind: ahead >= 2 };
+      const r = 0.5 + ahead * 0.26 + (jitter(`${key}r`) - 1) * 0.9;
+      // A deep heap, not a flat ring: in front of the dragon up the path, round both sides, and down past it.
+      return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 1.9 * r * Math.sin(ang) + ahead * height * 0.045 + (jitter(`${key}y`) - 1) * dragonSize * 0.6, behind: ahead >= 2 };
     };
     // The stage boss comes in last and on its own: it isn't seen till its crowd's
     // turn, then stomps slowly down to loom behind the heap, and only charges in
@@ -274,16 +275,16 @@ export default function IdleBattleView({
         const w = waveAt(stage, state.depth, i, state.tier);
         const b = blob(key, i - w.start, w.size);
         if (nextStage) {
-          const dd = Math.min(0.98, 0.62 + (b.row - (b.rows - 1) / 2) * 0.045 + (jitter(`${key}d`) - 1) * 0.05);
+          const dd = Math.min(0.98, 0.62 + (b.row - (b.rows - 1) / 2) * 0.06 + (jitter(`${key}d`) - 1) * 0.8);
           spots.push({ i, cx: laneCx + b.across * width * 0.21 * scaleAt(dd) * 1.6, feet: feetAt(dd), around: null, d: dd, eta: null, stage });
           return;
         }
         // Round the heap, on its own side, a ring further out per crowd (and per row of its crowd).
-        const side = Math.max(-1, Math.min(1, b.across / 1.3));
-        const ang = ((90 - side * 115) * Math.PI) / 180;
+        const side = Math.max(-1, Math.min(1, b.across / 1.35));
+        const ang = ((90 - side * 128 + (jitter(`${key}a`) - 1) * 60) * Math.PI) / 180;
         const out = heapRows + ringOut + b.row * 0.7;
-        const r = 0.52 + out * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
-        const feet = ringCy + ringRy * 0.8 * r * Math.sin(ang) + out * height * 0.035;
+        const r = 0.5 + out * 0.28 + (jitter(`${key}r`) - 1) * 0.9;
+        const feet = ringCy + ringRy * 1.9 * r * Math.sin(ang) + out * height * 0.045 + (jitter(`${key}y`) - 1) * dragonSize * 0.6;
         spots.push({ i, cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet, around: null, d: 0.15, eta: null, stage, s: Math.min(1.2, 1 + (frontFeet - feet) / height), crowd: true });
       });
       if (!nextStage) ringOut += Math.max(1, members.length > 4 ? 1.4 : 1);
@@ -1057,7 +1058,11 @@ function LaneEnemy({
   // Every enemy comes over the crest of the path at the far end, small and
   // bunched toward the middle, and walks the whole way down.
   const crestS = 0.12;
-  const spawn = { x: laneCx + (at.x + slot.box / 2 - laneCx) * 0.45 - slot.box / 2, y: -(crestFeet + ((crestS - 1) * slot.box) / 2), s: crestS };
+  // Each comes into sight at its own point of the crest, some a little further down the path, so a clump walks in as a clump, not a row.
+  const down = (jitter(`${slot.key}s`) - 0.85) / 0.3;
+  const spawnFeet = crestFeet - down * stageH * 0.14;
+  const spawnS = crestS + down * 0.12;
+  const spawn = { x: laneCx + (at.x + slot.box / 2 - laneCx) * (0.35 + down * 0.25) - slot.box / 2, y: -(spawnFeet + ((spawnS - 1) * slot.box) / 2), s: spawnS };
   const x = useRef(new Animated.Value(spawn.x)).current;
   const y = useRef(new Animated.Value(spawn.y)).current;
   const sc = useRef(new Animated.Value(spawn.s)).current;
@@ -1105,7 +1110,28 @@ function LaneEnemy({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [melee]);
+  // Pressed round the dragon it never stands still: it shuffles to and fro around it, jostling for a way in.
+  const mill = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (!melee) return;
+    const j = jitter(`${slot.key}m`);
+    const half = 700 + (j - 0.85) * 3000;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(mill, { toValue: 1, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(mill, { toValue: 0, duration: half * 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(mill, { toValue: 0.5, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [melee]);
   const dist = toward ? Math.max(1, Math.hypot(toward.x, toward.y)) : 1;
+  // Round the dragon (across the line to it), a bit either way, and a little in and out.
+  const millReach = slot.box * 0.45;
+  const millX = mill.interpolate({ inputRange: [0, 1], outputRange: toward ? [(toward.y / dist) * millReach, (-toward.y / dist) * millReach] : [0, 0] });
+  const millY = mill.interpolate({ inputRange: [0, 0.5, 1], outputRange: toward ? [(-toward.x / dist) * millReach * 0.5, (toward.y / dist) * millReach * 0.15, (toward.x / dist) * millReach * 0.5] : [0, 0, 0] });
   const reach = Math.min(slot.box * 0.4, dist * 0.3);
   const lungeX = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.x / dist) * reach : 0] });
   const lungeY = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.y / dist) * reach : 0] });
@@ -1203,7 +1229,7 @@ function LaneEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: 0, width: size, height: size, zIndex: inFront ? 4 : 2, opacity },
-        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
+        { transform: [{ translateX: x }, { translateY: y }, { translateX: millX }, { translateY: millY }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
       ]}
     >
       {/* A soft shadow on the ground under it (it stays down while the body moves) */}
