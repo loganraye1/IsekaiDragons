@@ -64,8 +64,13 @@ const Ev = loadTs("idleEvents"), Gr = loadTs("idleGear");
   // Shop
   s = { ...r.state, event: { ...r.state.event, currency: 5000 } };
   const now = D(2026, 11, 9);
+  const held = IDLE_CONFIG.arena.enabled;
+  IDLE_CONFIG.arena.enabled = false;
+  ok(Ev.buyEventItem(s, "title", now) === s && Ev.cantBuy(s, "title", now) === "Not on sale" && !Ev.shopItems(Ev.currentEvent(now).theme).some((i) => i.id === "title"), "no title on sale while the Arena is held");
+  IDLE_CONFIG.arena.enabled = true;
   let b = Ev.buyEventItem(s, "title", now);
   ok(b.arena.title === "Frostbound" && b.arena.titles.includes("Frostbound") && b.event.currency === 5000 - IDLE_CONFIG.events.shop.title && Ev.cantBuy(b, "title", now) === "Owned", "title: shown, owned once");
+  IDLE_CONFIG.arena.enabled = held;
   b = Ev.buyEventItem(b, "aura", now);
   ok(b.cosmetics.aura === "frostfall" && b.cosmetics.auras.includes("frostfall") && P.snapshotOf(b).aura === "frostfall" && Ev.auraColor("frostfall") === th.color, "aura worn, carried by your Arena dragon");
   ok(Ev.setAura(b, "").cosmetics.aura === "" && Ev.setAura(b, "ember") === b, "take the aura off; can't wear one you don't own");

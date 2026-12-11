@@ -4,7 +4,7 @@
 import { useState } from "react";
 import CloudSaveCard from "./CloudSaveCard";
 import type { IdleLoop } from "../useIdleLoop";
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { dragonForms } from "../../content";
 import { IDLE_CONFIG } from "../idleConfig";
@@ -26,6 +26,8 @@ import type { IdlePrefs } from "../idlePrefs";
 import GameIcon, { type IconName } from "./GameIcon";
 import SaveBackupCard from "./SaveBackupCard";
 import { useRestore } from "./useShopActions";
+import { sendFeedback } from "../feedbackSend";
+import { feedbackContext } from "../idleFeedback";
 import appJson from "../../../app.json";
 
 const APP_VERSION = appJson.expo.version;
@@ -69,6 +71,7 @@ export default function IdleSettingsPanel({
 
       {cloud ? <CloudSaveCard cloud={cloud} /> : null}
       {shopAction ? <PurchasesCard shopAction={shopAction} /> : null}
+      <FeedbackCard state={state} prompts={prefs.feedbackPrompts} onPrompts={(feedbackPrompts) => onPrefs({ feedbackPrompts })} />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Sound & haptics</Text>
@@ -209,6 +212,51 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+const KINDS = ["Bug", "Idea", "Balance", "Other"];
+
+/** Send feedback any time, and turn the in-game quick questions on or off. */
+function FeedbackCard({ state, prompts, onPrompts }: { state: IdleState; prompts: boolean; onPrompts: (on: boolean) => void }) {
+  const [kind, setKind] = useState("Idea");
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState(false);
+  const send = () => {
+    if (!text.trim()) return;
+    void sendFeedback({ prompt: "settings", answer: kind, note: text, context: feedbackContext(state) });
+    setText("");
+    setSent(true);
+  };
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Feedback</Text>
+      <Toggle label="Quick questions while playing" value={prompts} onChange={onPrompts} />
+      <View style={styles.iconGrid}>
+        {KINDS.map((k) => (
+          <Pressable key={k} onPress={() => setKind(k)} style={[styles.kind, kind === k && styles.kindOn]} accessibilityRole="button" accessibilityState={{ selected: kind === k }}>
+            <Text style={[styles.tipsText, kind === k && { color: c.goldDark }]}>{k}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setSent(false);
+        }}
+        placeholder="Tell us anything: a bug, an idea, something too slow…"
+        placeholderTextColor={c.faint}
+        style={styles.feedbackInput}
+        maxLength={500}
+        multiline
+        accessibilityLabel="Your feedback"
+      />
+      <Pressable onPress={send} disabled={!text.trim()} style={[styles.tipsButton, !text.trim() && { opacity: 0.4 }]} accessibilityRole="button">
+        <Text style={styles.tipsText}>Send feedback</Text>
+      </Pressable>
+      <Text style={styles.hint}>{sent ? "Thanks! It's on its way." : "Sent with your stage and form, nothing personal."}</Text>
+    </View>
+  );
+}
+
 /** Restore Purchases (Apple requires one): brings back the starter pack, Golden Hoard and Ad-free Rewards. */
 function PurchasesCard({ shopAction }: { shopAction: IdleLoop["shopAction"] }) {
   const r = useRestore({ shopAction });
@@ -248,5 +296,8 @@ const styles = StyleSheet.create({
   iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   iconCell: { width: 64, alignItems: "center", gap: 2 },
   iconLabel: { color: c.faint, fontSize: 9 },
-  footer: { color: c.faint, fontSize: 11, textAlign: "center" }
+  footer: { color: c.faint, fontSize: 11, textAlign: "center" },
+  kind: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: c.border },
+  kindOn: { backgroundColor: c.gold, borderColor: c.gold },
+  feedbackInput: { minHeight: 70, color: c.text, fontSize: 14, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: "rgba(255,255,255,0.05)", textAlignVertical: "top" }
 });

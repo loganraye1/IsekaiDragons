@@ -8,8 +8,10 @@ import { setFeedbackPrefs } from "./feedback";
 const PREFS_KEY = "isekai-dragons-idle-prefs-v1";
 
 // introSeen: the title screen and opening comic have been shown on this device.
-export type IdlePrefs = { sound: boolean; haptics: boolean; introSeen: boolean };
-const DEFAULT_PREFS: IdlePrefs = { sound: true, haptics: true, introSeen: false };
+// feedbackPrompts: the in-game "how does this feel?" questions are on;
+// feedbackAsked / feedbackLastAt: which were asked, and when the last was (ms).
+export type IdlePrefs = { sound: boolean; haptics: boolean; introSeen: boolean; feedbackPrompts: boolean; feedbackAsked: string[]; feedbackLastAt: number };
+const DEFAULT_PREFS: IdlePrefs = { sound: true, haptics: true, introSeen: false, feedbackPrompts: true, feedbackAsked: [], feedbackLastAt: 0 };
 
 export function useIdlePrefs() {
   const [prefs, setPrefs] = useState<IdlePrefs>(DEFAULT_PREFS);

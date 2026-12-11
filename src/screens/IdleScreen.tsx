@@ -51,6 +51,9 @@ import AchievementToast from "../idle/ui/AchievementToast";
 import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
 import { useAdReward } from "../idle/ui/useShopActions";
+import FeedbackPrompt from "../idle/ui/FeedbackPrompt";
+import { dueFeedback, type FeedbackPrompt as FeedbackQuestion } from "../idle/idleFeedback";
+import { flushFeedback } from "../idle/feedbackSend";
 import { canDoubleOffline, doubleOfflineGold } from "../idle/idleShop";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
@@ -118,6 +121,20 @@ export default function IdleScreen() {
   }, [hint?.id]);
   const [mode, setMode] = useState<BuyMode>(1);
   const { width, height } = useWindowDimensions();
+
+  // Feedback questions: one at a time, only when nothing else is asking for attention.
+  const [openedAt] = useState(() => Date.now());
+  const [question, setQuestion] = useState<FeedbackQuestion | null>(null);
+  useEffect(() => void flushFeedback(), []);
+  const quiet = idle.ready && prefsLoaded && prefs.feedbackPrompts && !hint && !chapter && !reading && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !idle.cloud.conflict;
+  const dueQuestion = quiet && !question ? dueFeedback(idle.state, prefs.feedbackAsked, prefs.feedbackLastAt, openedAt, Date.now()) : null;
+  useEffect(() => {
+    if (!dueQuestion) return;
+    setQuestion(dueQuestion);
+    // Counted as asked as soon as it shows: skipping it never brings it back.
+    updatePrefs({ feedbackAsked: [...prefs.feedbackAsked, dueQuestion.id], feedbackLastAt: Date.now() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueQuestion?.id]);
 
   if (!idle.ready || !prefsLoaded) {
     return (
@@ -218,6 +235,7 @@ export default function IdleScreen() {
             onClose={() => idle.dismissHint(hint.id)}
           />
         ) : null}
+        {question && quiet ? <FeedbackPrompt prompt={question} state={idle.state} bottom={72} onDone={() => setQuestion(null)} /> : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
         <TemperamentPrompt idle={idle} />

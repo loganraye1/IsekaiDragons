@@ -9,6 +9,7 @@
 // Shards). Pure rules; the screen is ui/EventTab.
 
 import { IDLE_CONFIG, type GearSlot, type GearStat, type IdleElement } from "./idleConfig";
+import { arenaInBuild } from "./idleUnlocks";
 import { currentFormName } from "./idleForms";
 import type { GearPiece } from "./idleGear";
 import { grantTitle, seededRandom, snapshotOf, snapshotPower, type DragonSnapshot } from "./idlePvp";
@@ -213,7 +214,7 @@ export function recordEventFight(state: IdleState, won: boolean): { state: IdleS
 
 export function shopItems(theme: EventTheme) {
   const s = E().shop;
-  return [
+  const items = [
     { id: "title" as const, name: `Title "${theme.title}"`, cost: s.title, limit: 1, exclusive: true },
     { id: "aura" as const, name: theme.aura, cost: s.aura, limit: 1, exclusive: true },
     { id: "piece" as const, name: `${theme.piece.name} (${IDLE_CONFIG.gear.rarities[4].name})`, cost: s.piece, limit: 1, exclusive: true },
@@ -222,6 +223,8 @@ export function shopItems(theme: EventTheme) {
     { id: "essence" as const, name: `${s.essence.amount} spirit essence`, cost: s.essence.cost, limit: s.essence.limit, exclusive: false },
     { id: "starscale" as const, name: `${s.starscale.amount} starscale`, cost: s.starscale.cost, limit: s.starscale.limit, exclusive: false }
   ];
+  // A title only shows on the Arena card: not on sale while the Arena is held (v1.1).
+  return arenaInBuild() ? items : items.filter((i) => i.id !== "title");
 }
 
 /** The event's Mythic piece: top rolls in the theme's stats. */
@@ -239,7 +242,8 @@ export function cantBuy(state: IdleState, item: EventShopItem, now: number): str
   const ev = state.event;
   const cur = currentEvent(now);
   if (!ev || ev.id !== cur.id) return "The event has ended";
-  const it = shopItems(cur.theme).find((i) => i.id === item)!;
+  const it = shopItems(cur.theme).find((i) => i.id === item);
+  if (!it) return "Not on sale";
   if ((ev.bought[item] ?? 0) >= it.limit) return it.limit === 1 ? "Owned" : "Sold out";
   if (ev.currency < it.cost) return `Need ${it.cost}`;
   if (item === "piece" && state.forge?.offer) return "Decide your Forge piece first";
