@@ -94,7 +94,7 @@ type CoinBurstInfo = { key: string; x: number; y: number; n: number };
 // d: how far up the lane (0 = front, 1 = the far end); heavy: a stage boss, Zone Guardian or Giant (stomps).
 // around: in the melee ring round the dragon, shooting from range just behind it, or still coming (null).
 // eta: ms until it reaches its spot by the dragon (walking in on the rules' schedule); ranged: a kind that shoots from range.
-type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean; d: number; heavy: boolean; around: "melee" | "ranged" | null; eta: number | null; ranged: boolean };
+type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean; d: number; heavy: boolean; around: "melee" | "ranged" | null; eta: number | null; ranged: boolean; crowd: boolean; boss: boolean };
 
 // How each enemy moves on the march (pure look; the fight doesn't care).
 type Gait = "walk" | "hop" | "fly" | "stomp";
@@ -178,7 +178,8 @@ export default function IdleBattleView({
     // eta: ms until it reaches its spot by the dragon (null: already there, or waiting in the pack).
     // stage: the next stage's first crowd, already coming over the hill while the last one is fought.
     // s: its size, where it isn't simply its distance down the path (d).
-    type Spot = { i: number; cx: number; feet: number; around: "melee" | "ranged" | null; d: number; eta: number | null; stage: number; s?: number };
+    // crowd: pressed round the dragon (bouncing at it). hold: the stage boss, looming behind the heap till its turn.
+    type Spot = { i: number; cx: number; feet: number; around: "melee" | "ranged" | null; d: number; eta: number | null; stage: number; s?: number; crowd?: boolean };
     const spots: Spot[] = [];
     const around = crowdAround(state);
     const ring = IDLE_CONFIG.combat.tailTargets;
@@ -206,11 +207,23 @@ export default function IdleBattleView({
       const r = 0.52 + ahead * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
       return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 0.8 * r * Math.sin(ang) + ahead * height * 0.035, behind: ahead >= 2 };
     };
+    // The stage boss comes in last and on its own: it isn't seen till its crowd's
+    // turn, then stomps slowly down to loom behind the heap, and only charges in
+    // once everyone ahead of it has fallen.
+    const bossI = stageKills(state.stage, state.depth, state.tier) - 1;
+    const bossK = bossI - wave.start;
+    const bossHold = (k: number) => k === bossK && k > front && !waveAt(state.stage, state.depth, bossI, state.tier).guardian;
+    const holdD = 0.3;
+    const pushHold = (k: number) => spots.push({ i: wave.start + k, cx: laneCx, feet: feetAt(holdD), around: null, d: holdD, eta: null, stage: state.stage });
     for (let r = 0; r < around; r += 1) {
       const k = front + r;
       const i = wave.start + k;
+      if (bossHold(k)) {
+        pushHold(k);
+        continue;
+      }
       const { cx, feet, behind } = spotOf(k);
-      spots.push({ i, cx, feet, around: behind ? "ranged" : "melee", d: 0, eta: null, stage: state.stage });
+      spots.push({ i, cx, feet, around: behind ? "ranged" : "melee", d: 0, eta: null, stage: state.stage, crowd: true });
     }
     // On the way: the crowd being fought charges the last stretch, each reaching
     // its spot right when the rules have it arrive.
@@ -218,6 +231,10 @@ export default function IdleBattleView({
     let k = front + around;
     for (; k < wave.size; k += 1) {
       const eta = arriveTime(k) - elapsed;
+      if (bossHold(k)) {
+        pushHold(k);
+        continue;
+      }
       if (eta > WALK_SECONDS) break;
       const { cx, feet } = spotOf(k);
       spots.push({ i: wave.start + k, cx, feet, around: null, d: 0.15, eta: Math.max(0, eta) * 1000, stage: state.stage });
@@ -226,16 +243,16 @@ export default function IdleBattleView({
     // over the crest together and walks slowly down the path, each later crowd
     // a clump of its own, and keeps coming till it has the dragon surrounded:
     // each later crowd a ring further out round the heap being fought, every
-    // enemy on its own side. On the stage's last crowd the next stage's first
-    // crowd is already in sight, waiting further up the path where the dragon
-    // flies on to meet it.
+    // enemy on its own side. The next stage's enemies only appear once the
+    // dragon has cleared this one and flown on.
     const coming: Array<{ i: number; stage: number }> = [];
-    for (let j = wave.start + k; j < stageKills(state.stage, state.depth, state.tier); j += 1) coming.push({ i: j, stage: state.stage });
-    if (wave.index === stageWaves(state.stage, state.depth, state.tier).length - 1) {
-      // After a knock-back it repeats this stage until the next one is safe.
-      const next = state.retreated ? state.stage : state.stage + 1;
-      const n = stageWaves(next, state.depth, state.tier)[0];
-      for (let j = 0; j < n; j += 1) coming.push({ i: j, stage: next });
+    for (let j = wave.start + k; j < stageKills(state.stage, state.depth, state.tier); j += 1) {
+      // The boss: held back (above) in its own crowd, unseen before it.
+      if (j === bossI && !waveAt(state.stage, state.depth, j, state.tier).guardian) {
+        if (bossK < wave.size && !spots.some((p) => p.i === j && p.stage === state.stage)) pushHold(bossK);
+        continue;
+      }
+      coming.push({ i: j, stage: state.stage });
     }
     const groups: Array<Array<{ i: number; stage: number }>> = [];
     let groupKey = "";
@@ -267,11 +284,11 @@ export default function IdleBattleView({
         const out = heapRows + ringOut + b.row * 0.7;
         const r = 0.52 + out * 0.3 + (jitter(`${key}r`) - 1) * 0.3;
         const feet = ringCy + ringRy * 0.8 * r * Math.sin(ang) + out * height * 0.035;
-        spots.push({ i, cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet, around: null, d: 0.15, eta: null, stage, s: Math.min(1.2, 1 + (frontFeet - feet) / height) });
+        spots.push({ i, cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet, around: null, d: 0.15, eta: null, stage, s: Math.min(1.2, 1 + (frontFeet - feet) / height), crowd: true });
       });
       if (!nextStage) ringOut += Math.max(1, members.length > 4 ? 1.4 : 1);
     });
-    for (const { i, cx, feet, around: near, d: dd, eta, stage, s: size } of spots) {
+    for (const { i, cx, feet, around: near, d: dd, eta, stage, s: size, crowd } of spots) {
       const here = stage === state.stage;
       const w = waveAt(stage, state.depth, i, state.tier);
       const inWave = here && w.start === wave.start;
@@ -281,7 +298,8 @@ export default function IdleBattleView({
       const look = enemyFor(floor, stage, i, state.tier, i === stageLast);
       // Floor 1 critters are small (the boss a bit bigger); a Giant or Zone Guardian is one big enemy.
       const big = w.guardian ? 1.35 : w.trait === "giant" ? 1.15 : 1;
-      const box = baseSize * (look.cute ? (look.stageEnd ? 0.42 : 0.3) : look.stageEnd ? 0.58 : 0.4) * big;
+      // The stage boss towers over its crowd.
+      const box = baseSize * (look.cute ? (look.stageEnd ? 0.5 : 0.3) : look.stageEnd ? 0.74 : 0.4) * big;
       const slot: Slot = {
         key: keyAt(stage, i),
         i: i - w.start,
@@ -298,6 +316,8 @@ export default function IdleBattleView({
         around: near,
         eta,
         ranged: RANGED_ENEMIES.has(look.key) && !w.guardian,
+        crowd: !!crowd,
+        boss: !!look.stageEnd,
         heavy: !!(w.guardian || w.trait === "giant" || look.stageEnd)
       };
       marchers.push(slot);
@@ -363,6 +383,10 @@ export default function IdleBattleView({
   const dragonPop = useRef(new Animated.Value(1)).current;
   const idleBob = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
+  const quake = useRef(new Animated.Value(1)).current; // the stage boss landing
+  // When the dragon last set off for the next fight: the new stage's enemies come into sight a moment into the flight.
+  const flewAt = useRef(0);
+  const bossWarn = useRef(new Animated.Value(1)).current;
   const hurt = useRef(new Animated.Value(0)).current; // the dragon took a big hit
   const knocked = useRef(new Animated.Value(0)).current; // knocked back a stage
   // Banner over the fight: knocked back, or a new zone reached.
@@ -475,6 +499,7 @@ export default function IdleBattleView({
           setStageShown(state.stage);
           stageBeat.setValue(0);
           Animated.timing(stageBeat, { toValue: 1, duration: 1500, easing: Easing.linear, useNativeDriver: true }).start();
+          flewAt.current = Date.now();
           advance.setValue(0);
           Animated.timing(advance, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start();
           if (ground) {
@@ -553,6 +578,26 @@ export default function IdleBattleView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frontKey]);
 
+  // The stage boss: a warning as it comes over the crest, and a heavy quake when it lands at the front.
+  const bossSlot = marchers.find((m) => m.boss && m.inWave);
+  const bossComing = bossSlot ? `${bossSlot.key}` : "";
+  useEffect(() => {
+    if (!bossComing || rush) return;
+    bossWarn.setValue(0);
+    Animated.timing(bossWarn, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: true }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bossComing]);
+  const bossFront = !!frontSlot?.boss;
+  useEffect(() => {
+    if (!bossFront || rush) return;
+    const t = setTimeout(() => {
+      quake.setValue(0);
+      Animated.timing(quake, { toValue: 1, duration: 750, easing: Easing.linear, useNativeDriver: true }).start();
+    }, 650);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frontKey, bossFront]);
+
   // ---- Idle bob; paused while the app is backgrounded ----
   useEffect(() => {
     const loop = Animated.loop(
@@ -582,6 +627,11 @@ export default function IdleBattleView({
   const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -7, 6, -4, 2, 0] });
   const shakeY = shake.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 3, -2, 1, 0] });
+  const quakeX = quake.interpolate({ inputRange: [0, 0.08, 0.2, 0.32, 0.45, 0.6, 0.78, 1], outputRange: [0, -14, 12, -10, 7, -4, 2, 0] });
+  const quakeY = quake.interpolate({ inputRange: [0, 0.06, 0.16, 0.3, 0.5, 1], outputRange: [0, 10, -6, 4, -2, 0] });
+  const bossWarnOpacity = bossWarn.interpolate({ inputRange: [0, 0.08, 0.75, 1], outputRange: [0, 1, 1, 0] });
+  const bossWarnScale = bossWarn.interpolate({ inputRange: [0, 0.08, 0.16, 1], outputRange: [1.6, 0.95, 1, 1.03] });
+  const bossVignette = bossWarn.interpolate({ inputRange: [0, 0.1, 0.25, 0.4, 0.55, 0.7, 1], outputRange: [0, 0.8, 0.3, 0.8, 0.3, 0.6, 0] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
   const BG_REST = 1.08;
   // With a scrolling ground the far background only drifts a touch (parallax); without one it zooms.
@@ -624,7 +674,7 @@ export default function IdleBattleView({
   const frontFeetY = frontSlot?.feet ?? frontFeet;
 
   return (
-    <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }] }]}>
+    <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }, { translateX: quakeX }, { translateY: quakeY }] }]}>
       {/* The path. A cleared stage walks the dragon on to the next fight: the
           path zooms toward the camera (a copy on top zooming on and fading out
           over the one underneath, which zooms in behind it), then it holds again. */}
@@ -752,11 +802,12 @@ export default function IdleBattleView({
           stageH={height}
           laneCx={laneCx}
           crestFeet={farFeet + height * 0.03}
-          toward={m.around ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
-          inFront={m.around === "melee" && m.feet < ringCy}
+          toward={m.around || m.crowd ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
+          inFront={(m.around === "melee" || m.crowd) && m.feet < ringCy}
           hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
+          enterAfter={flewAt.current + 650}
         />
       ))}
       {/* The ones hanging back shoot at the dragon */}
@@ -863,6 +914,21 @@ export default function IdleBattleView({
         />
       ))}
 
+      {/* The stage boss coming: red pulses at the screen's edges and a warning */}
+      {bossSlot ? (
+        <>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: bossVignette, zIndex: 7 }]}>
+            <LinearGradient colors={["rgba(190,20,30,0.55)", "rgba(190,20,30,0)"]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: height * 0.22 }} />
+            <LinearGradient colors={["rgba(190,20,30,0)", "rgba(190,20,30,0.55)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: height * 0.22 }} />
+            <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={["rgba(190,20,30,0.5)", "rgba(190,20,30,0)"]} style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: width * 0.18 }} />
+            <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={["rgba(190,20,30,0)", "rgba(190,20,30,0.5)"]} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: width * 0.18 }} />
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[styles.bossWarn, { opacity: bossWarnOpacity, transform: [{ scale: bossWarnScale }] }]}>
+            <Text style={styles.bossWarnText}>⚠ BOSS ⚠</Text>
+            <Text style={styles.bossWarnName}>{bossSlot.look.name}</Text>
+          </Animated.View>
+        </>
+      ) : null}
       {/* Stage cleared: the next stage's number, up the path */}
       {stageShown > 0 ? (
         <Animated.View pointerEvents="none" style={[styles.stageBeat, { opacity: stageBeatOpacity, transform: [{ scale: stageBeatScale }] }]}>
@@ -929,7 +995,8 @@ function LaneEnemy({
   inFront,
   hit,
   hitKind,
-  shield
+  shield,
+  enterAfter
 }: {
   slot: Slot;
   walkers: Map<string, () => Walk>;
@@ -943,6 +1010,7 @@ function LaneEnemy({
   hit: number;
   hitKind: AttackKind;
   shield: boolean;
+  enterAfter: number;
 }) {
   const at = placeTransform(slot);
   const gait = gaitOf(slot.look, slot.heavy);
@@ -975,28 +1043,30 @@ function LaneEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // In the melee ring it lunges at the dragon now and then (each on its own beat).
-  const melee = slot.around === "melee" && !rush;
+  // Round the dragon it bounces at it like mad: hop after hop, each one a lunge in (each on its own beat).
+  const melee = (slot.around === "melee" || slot.crowd) && !rush;
   useEffect(() => {
     if (!melee) return;
     const j = jitter(slot.key);
+    const up = 95 + (j - 0.85) * 120;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.delay(300 + (j - 0.85) * 3000),
-        Animated.timing(lunge, { toValue: 1, duration: 130, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(lunge, { toValue: 0, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.delay(500 + (1.15 - j) * 2200)
+        Animated.timing(lunge, { toValue: 1, duration: up, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(lunge, { toValue: 0, duration: up * 1.25, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        Animated.delay(40 + (1.15 - j) * 260)
       ])
     );
-    loop.start();
+    lunge.setValue(0);
+    const start = setTimeout(() => loop.start(), (j - 0.85) * 900);
     return () => {
+      clearTimeout(start);
       loop.stop();
       lunge.setValue(0);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [melee]);
   const dist = toward ? Math.max(1, Math.hypot(toward.x, toward.y)) : 1;
-  const reach = Math.min(slot.box * 0.3, dist * 0.25);
+  const reach = Math.min(slot.box * 0.4, dist * 0.3);
   const lungeX = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.x / dist) * reach : 0] });
   const lungeY = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.y / dist) * reach : 0] });
 
@@ -1015,7 +1085,7 @@ function LaneEnemy({
     const pace = slot.around ? walk * 2.2 : walk * 0.45;
     const dist = Math.hypot(target.x - now.x, target.y - now.y);
     // A pack doesn't move as one: each sets off a ragged moment after the others.
-    const delay = first ? Math.max(0, (j - 0.85) * 500) : 0;
+    const delay = first ? Math.max(0, (j - 0.85) * 500, enterAfter - Date.now()) : 0;
     // On its way in, it still reaches the dragon right when the fight says it does.
     const dur = slot.eta !== null ? Math.max(120, slot.eta - delay) : Math.max(160, Math.min(5000, (dist / pace) * 1000));
     motion.current = { from: now, to: target, t0: Date.now() + delay, dur };
@@ -1070,7 +1140,19 @@ function LaneEnemy({
   const slashScale = flinch.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.2, 1, 1.05] });
   // The gait. Waiting ones march in place; the wave being fought plants its feet (smaller moves); flyers keep floating.
   const amp = size * jitter(slot.key) * (slot.inWave && gait !== "fly" ? 0.4 : 1);
-  const g = gaitCurves(clock, gait, amp);
+  // Bouncing at the dragon: the body leaps up on each lunge and squashes as it lands.
+  const g = melee
+    ? {
+        lift: lunge.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.2] }),
+        sway: lunge.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${(toward && toward.x < 0 ? -1 : 1) * 8}deg`] }),
+        sx: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [1.14, 0.94, 0.97, 1] }),
+        sy: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [0.86, 1.1, 1.04, 1] })
+      }
+    : gaitCurves(clock, gait, amp);
+  // The stage boss: a dark red glow pulsing round it, on its own slow beat.
+  const menace = slot.boss && !slot.look.cute;
+  const auraOpacity = clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.75, 0.35] });
+  const auraScale = clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.95, 1.08, 0.95] });
   const opacity = slot.inWave ? fadeIn : Animated.multiply(fadeIn, 0.92);
   const dustOpacity = dust.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.75, 0] });
   const dustScale = dust.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] });
@@ -1086,6 +1168,9 @@ function LaneEnemy({
     >
       {/* A soft shadow on the ground under it (it stays down while the body moves) */}
       <View style={[styles.groundShadow, { width: size * 0.62, height: size * 0.12, borderRadius: size * 0.31 }]} />
+      {menace ? (
+        <Animated.View style={[styles.bossAura, { width: size * 1.05, height: size * 0.95, borderRadius: size * 0.5, opacity: auraOpacity, transform: [{ scale: auraScale }] }]} />
+      ) : null}
       {slot.heavy ? (
         <Animated.View style={[styles.dust, { width: size * 0.9, height: size * 0.2, borderRadius: size * 0.45, opacity: dustOpacity, transform: [{ scaleX: dustScale }] }]} />
       ) : null}
@@ -1694,6 +1779,10 @@ const styles = StyleSheet.create({
   chargePipFull: { backgroundColor: "#ffd25e" },
   coin: { position: "absolute", zIndex: 7 },
   stageBeat: { position: "absolute", top: "46%", alignSelf: "center", zIndex: 8 },
+  bossAura: { position: "absolute", alignSelf: "center", bottom: "2%", backgroundColor: "rgba(150,10,25,0.55)", shadowColor: "#ff1a2e", shadowOpacity: 0.9, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
+  bossWarn: { position: "absolute", top: "50%", alignSelf: "center", alignItems: "center", zIndex: 8 },
+  bossWarnText: { color: "#ff4d5e", fontSize: 30, fontWeight: "900", letterSpacing: 3, textShadowColor: "rgba(0,0,0,0.85)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 8 },
+  bossWarnName: { color: "#ffd9dd", fontSize: 14, fontWeight: "800", textShadowColor: "rgba(0,0,0,0.85)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   stageBeatText: { color: "#fff6de", fontSize: 26, fontWeight: "900", letterSpacing: 1, textShadowColor: "rgba(0,0,0,0.75)", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
   knock: { position: "absolute", top: "52%", alignSelf: "center", alignItems: "center", paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "rgba(40,8,16,0.82)", borderWidth: 1, borderColor: "#ff6b7d", zIndex: 9 },
   knockTitle: { color: "#ff8f9c", fontSize: 18, fontWeight: "900" },
