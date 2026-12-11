@@ -149,6 +149,18 @@ npx eas-cli build --platform ios --profile development      # cloud build; asks 
 
 Install it from the link EAS prints (scan its QR code with the iPhone camera). On iOS 16+ turn on Settings > Privacy & Security > Developer Mode the first time. Then run `npm run phone` and open the project from the development build instead of Expo Go. Rebuild only when native packages change; game code reloads live.
 
+## Purchases, ads and crash reports
+
+Three native services, each behind a small wrapper in `src/services/` (`*.native.ts` is the real one, the plain `.ts` a stand-in for the web build). Each one switches itself off on the web, in Expo Go and until its key is set, so nothing breaks without it. Keys go in `.env` (local) and in EAS environment variables (cloud builds); all of them are public client keys.
+
+| Service | Package | Key | Used for |
+| --- | --- | --- | --- |
+| RevenueCat | `react-native-purchases` | `EXPO_PUBLIC_REVENUECAT_IOS_KEY` (and `_ANDROID_KEY`) | In-app purchases; receipts checked on RevenueCat's server; Restore Purchases |
+| Google AdMob | `react-native-google-mobile-ads` | App IDs in `app.json` (Google's sample IDs for now); `EXPO_PUBLIC_ADMOB_REWARDED_IOS` (and `_ANDROID`) | Opt-in rewarded ads only, non-personalized (no tracking prompt). Dev builds always show test ads |
+| Sentry | `@sentry/react-native` | `EXPO_PUBLIC_SENTRY_DSN` | Crash reports from release builds (off in dev); no personal data |
+
+Native packages only take effect after a new development build (`npx eas-cli build --platform ios --profile development`). Builds skip Sentry's source-map upload (`SENTRY_DISABLE_AUTO_UPLOAD` in `eas.json`) until a Sentry auth token is set up.
+
 ## Releasing to TestFlight
 
 Everything in the repo is ready: app icon and splash (`assets/app/`), version in `app.json`, and build profiles in `eas.json`. Build numbers are managed by EAS and go up by one on every production build.
