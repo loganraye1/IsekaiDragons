@@ -365,6 +365,46 @@ export const IDLE_CONFIG = {
     }
   },
 
+  // The Dragonstones shop (idleShop), signed off 11 Dec 2026. Dragonstones are
+  // bought with real money and earned slowly from play; the shop sells time,
+  // convenience and looks, never power that can't be earned.
+  shop: {
+    // Earned in play: about 20-30 a day for a daily player in the first month.
+    earn: { daily: 5, dailyWeekEnd: 25, bounty: 3, achievement: 10, evolve: 50, rebirth: 100 },
+    // What Dragonstones buy. limit = per UTC day (0 = no limit).
+    items: {
+      timeWarp: { name: "Time warp", cost: 40, limit: 0, seconds: 7200 },
+      recharge: { name: "Recharge abilities", cost: 20, limit: 0 },
+      ore: { name: "Ore crate", cost: 60, limit: 5, amount: 30 },
+      shards: { name: "Shard bundle", cost: 50, limit: 5, amount: 40 },
+      essence: { name: "Spirit essence", cost: 80, limit: 3, amount: 5 },
+      // Free: a finished rewarded ad (or Ad-free Rewards) gives double gold for adGoldBoostSeconds.
+      adBoost: { name: "Double gold", cost: 0, limit: 6 }
+    },
+    // Auras sold for Dragonstones (cosmetic). starterOnly: only in the starter pack.
+    auras: {
+      emberCrown: { name: "Ember Crown aura", color: "#ff7a2f", cost: 0, starterOnly: true },
+      moonsilver: { name: "Moonsilver aura", color: "#cfe3ff", cost: 300, starterOnly: false },
+      verdant: { name: "Verdant aura", color: "#3be08a", cost: 300, starterOnly: false },
+      royalViolet: { name: "Royal Violet aura", color: "#9b5cff", cost: 450, starterOnly: false },
+      sunfire: { name: "Sunfire aura", color: "#ffd23b", cost: 600, starterOnly: false }
+    },
+    // Real-money products (App Store / Play IDs are permanent: never rename one).
+    products: {
+      starter_pack: { name: "Starter pack", kind: "once", stones: 500, goldBoostSeconds: 3 * 24 * 3600, aura: "emberCrown" },
+      stones_80: { name: "Dragonstones", kind: "consumable", stones: 80 },
+      stones_500: { name: "Pouch of Dragonstones", kind: "consumable", stones: 500 },
+      stones_1100: { name: "Chest of Dragonstones", kind: "consumable", stones: 1100 },
+      stones_2400: { name: "Hoard of Dragonstones", kind: "consumable", stones: 2400 },
+      stones_6500: { name: "Vault of Dragonstones", kind: "consumable", stones: 6500 },
+      golden_hoard: { name: "Golden Hoard", kind: "once", goldMultiplier: 2 },
+      adfree_rewards: { name: "Ad-free Rewards", kind: "once" }
+    },
+    // Double gold from the starter pack and the rewarded ad (x this, in fight seconds).
+    boostGold: 2,
+    adGoldBoostSeconds: 30 * 60
+  },
+
   events: {
     startScale: 0.55,
     stageGrowth: 1.05,

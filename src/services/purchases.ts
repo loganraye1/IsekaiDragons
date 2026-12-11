@@ -1,19 +1,21 @@
 // In-app purchases: web stand-in (the web build has no store). The real one is
 // purchases.native.ts; both export the same functions.
 export type StoreProduct = { id: string; title: string; price: string };
-export type BuyResult = { ok: true; productId: string } | { ok: false; cancelled: boolean; message?: string };
+export type StoreTransaction = { productId: string; transactionId: string; date: number };
+export type BuyResult = { ok: true; transaction: StoreTransaction } | { ok: false; cancelled: boolean; message?: string };
 
 export function purchasesAvailable() {
   return false;
 }
 export async function initPurchases(_appUserId?: string) {}
-export async function listProducts(): Promise<StoreProduct[]> {
+/** Store prices for these product ids (only the ones the store knows). */
+export async function listProducts(_ids: string[]): Promise<StoreProduct[]> {
   return [];
 }
 export async function buyProduct(_id: string): Promise<BuyResult> {
-  return { ok: false, cancelled: false, message: "Purchases need the app." };
+  return { ok: false, cancelled: false, message: "Purchases are in the app on the App Store." };
 }
-/** Product ids the player owns for good (non-consumables), after asking the store. */
-export async function restorePurchases(): Promise<string[]> {
+/** Every non-subscription purchase this store account has made (for Restore and catch-up). */
+export async function purchaseHistory(_restore = false): Promise<StoreTransaction[]> {
   return [];
 }

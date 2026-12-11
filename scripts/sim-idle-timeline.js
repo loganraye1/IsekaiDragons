@@ -284,7 +284,7 @@ function run(seed) {
           own = (per - br - tl) * L.claw + tl * L.tail * Math.min(tailTargets, 3) + br * L.breath * 3;
           comp = per * L.assist;
           const sp = S.clutchMates(state.element).map((el) => S.companionLevel(state, el)).join("/");
-          return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}% spirits ${sp} essence ${Math.round(state.stats.spiritEssenceEarned ?? 0)}`;
+          return `C${state.upgrades.claws} T${state.upgrades.tail ?? 0} B${state.upgrades.breath ?? 0} dragon ${Math.round((own / (own + comp)) * 100)}% spirits ${sp} essence ${Math.round(state.stats.spiritEssenceEarned ?? 0)} stones ${state.shop?.earned ?? 0}`;
         })(),
         defeats: state.stats.defeats,
         jewels: Object.entries((state.treasure && state.treasure.jewels) || {}).map(([k, v]) => `${k[0]}${v}`).join(" "),

@@ -13,7 +13,7 @@ import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
 // "event" (the seasonal event) opens from the Dragon tab's banner, not the bar.
-export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "stats" | "settings" | "event";
+export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "shop" | "stats" | "settings" | "event";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
@@ -21,6 +21,7 @@ const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: 
   { key: "gear", label: "Gear", icon: "anvil", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
   { key: "arena", label: "Arena", icon: "arena", locked: false },
+  { key: "shop", label: "Shop", icon: "dragonstone", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },
   { key: "settings", label: "Settings", icon: "settings", locked: false }
 ];

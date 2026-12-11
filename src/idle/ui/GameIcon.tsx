@@ -33,7 +33,8 @@ export type IconName =
   | "heart"
   | "anvil"
   | "essence"
-  | "arena";
+  | "arena"
+  | "dragonstone";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -268,6 +269,24 @@ function renderIcon(name: IconName) {
           <Rect x="4.8" y="10.6" width="14.4" height="10.6" rx="2.2" fill="#f8c24a" stroke="#8a5a12" strokeWidth={1.3} />
           <Circle cx="12" cy="15" r="1.5" fill="#6b4512" />
           <Rect x="11.35" y="15.2" width="1.3" height="3.2" rx="0.6" fill="#6b4512" />
+        </>
+      );
+
+    // A faceted ember gem with a dragon's slit eye: Dragonstones, the shop currency.
+    case "dragonstone":
+      return (
+        <>
+          <Defs>
+            <LinearGradient id="gi-dstone" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#ffd36b" />
+              <Stop offset="0.45" stopColor="#ff6a3d" />
+              <Stop offset="1" stopColor="#b3164a" />
+            </LinearGradient>
+          </Defs>
+          <Path d="M12 2.2 L19.6 7.2 L19.6 16.4 L12 21.8 L4.4 16.4 L4.4 7.2 Z" fill="url(#gi-dstone)" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M4.4 7.2 L12 10.2 L19.6 7.2 M12 10.2 L12 21.8" fill="none" stroke={INK} strokeWidth={0.7} strokeOpacity={0.45} />
+          <Path d="M12 9.6 C13.6 11.6 13.6 15 12 17.2 C10.4 15 10.4 11.6 12 9.6 Z" fill={INK} />
+          <Path d="M7.2 6.4 L10.4 4.6" stroke="#fff6d6" strokeWidth={1.1} strokeLinecap="round" />
         </>
       );
 

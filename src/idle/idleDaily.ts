@@ -6,6 +6,7 @@ import { IDLE_CONFIG } from "./idleConfig";
 import { idleGoldRate } from "./idleBounties";
 import type { IdleState } from "./idleState";
 import { dailiesOpen } from "./idleUnlocks";
+import { earnStones } from "./idleShopState";
 
 export type DailyState = { claimed: number; lastDay: string | null };
 export type DailyGift = (typeof IDLE_CONFIG.daily.calendar)[number];
@@ -44,11 +45,13 @@ export function dailyReward(state: IdleState, gift: DailyGift = IDLE_CONFIG.dail
 export function claimDaily(state: IdleState, today: string): IdleState {
   if (!dailyReady(state, today)) return state;
   const r = dailyReward(state);
+  const cal = IDLE_CONFIG.daily.calendar;
+  const stones = dailyIndex(state) === cal.length - 1 ? IDLE_CONFIG.shop.earn.dailyWeekEnd : IDLE_CONFIG.shop.earn.daily;
   const now = state.stats.fightSeconds;
   const abilities = r.recharge
     ? Object.fromEntries(Object.entries(state.abilities ?? {}).map(([id, a]) => [id, a && a.activeUntil <= now ? { ...a, readyAt: Math.min(a.readyAt, now) } : a]))
     : state.abilities;
-  return {
+  return earnStones({
     ...state,
     gold: state.gold + r.gold,
     goldEarnedThisRun: state.goldEarnedThisRun + r.gold,
@@ -65,5 +68,5 @@ export function claimDaily(state: IdleState, today: string): IdleState {
       dailiesClaimed: (state.stats.dailiesClaimed ?? 0) + 1,
       oreEarned: (state.stats.oreEarned ?? 0) + r.ore
     }
-  };
+  }, stones);
 }

@@ -32,6 +32,7 @@ import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from
 import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
 import { addXp, canLearn, clearTalents, createTalents, learn, talentMods, TALENT_CONFIG, type TalentId, type Talents } from "./idleTalents";
 import { talentsOpen } from "./idleUnlocks";
+import { earnStones, shopGoldMultiplier, type ShopState } from "./idleShopState";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -137,6 +138,7 @@ export type IdleState = {
   arena?: ArenaState; // the Arena record (trophies, glory, fights); kept forever
   event?: EventState; // this month's seasonal event (idleEvents); kept through resets
   cosmetics?: { auras: string[]; aura: string }; // event (and destiny) auras owned and the one worn; kept forever
+  shop?: ShopState; // Dragonstones, daily shop limits and purchases (idleShopState); kept forever
   story?: StoryState; // story chapters seen and the destiny (idleStory); kept forever
   // First-time tips already shown (HintId values from idleHints; kept through every reset).
   seenHints: string[];
@@ -592,7 +594,7 @@ export function goldMultiplier(state: IdleState) {
   const starscale = starscaleMultiplier(state.starscale);
   const rush = abilityActive(state, "goldRush") ? IDLE_CONFIG.abilities.list.goldRush.power : 1;
   const hoard = hoardPower(state, "deepPockets");
-  return plunder * eggBoostMultiplier(state, "fortune") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush;
+  return plunder * eggBoostMultiplier(state, "fortune") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush * shopGoldMultiplier(state);
 }
 
 /** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
@@ -1259,6 +1261,8 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     arena: state.arena,
     event: state.event,
     cosmetics: state.cosmetics,
+    // Dragonstones and purchases are kept forever; an Evolve pays some.
+    shop: earnStones(state, IDLE_CONFIG.shop.earn.evolve).shop,
     story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,
@@ -1345,6 +1349,8 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     arena: state.arena,
     event: state.event,
     cosmetics: state.cosmetics,
+    // Dragonstones and purchases are kept forever; a Rebirth pays some.
+    shop: earnStones(state, IDLE_CONFIG.shop.earn.rebirth).shop,
     story: state.story,
     equippedRelics: state.equippedRelics,
     relicOffer: offer.length > 0 ? offer : null,

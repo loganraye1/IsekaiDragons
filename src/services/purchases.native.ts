@@ -2,14 +2,15 @@
 // (and later Google) on its server before we grant anything. Off until
 // EXPO_PUBLIC_REVENUECAT_IOS_KEY is set, and in Expo Go. Same exports as purchases.ts.
 import { Platform } from "react-native";
-import Purchases from "react-native-purchases";
+import Purchases, { LOG_LEVEL, PRODUCT_CATEGORY, type PurchasesStoreProduct, type PurchasesStoreTransaction } from "react-native-purchases";
 import { inOwnBuild } from "./runtime";
-import type { BuyResult, StoreProduct } from "./purchases";
+import type { BuyResult, StoreProduct, StoreTransaction } from "./purchases";
 
-export type { BuyResult, StoreProduct } from "./purchases";
+export type { BuyResult, StoreProduct, StoreTransaction } from "./purchases";
 
 const KEY = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
 let ready = false;
+const cache = new Map<string, PurchasesStoreProduct>();
 
 export function purchasesAvailable() {
   return ready;
@@ -21,6 +22,7 @@ export async function initPurchases(appUserId?: string) {
   // refuses to run a release build with one, so the store just stays off there.
   if (KEY.startsWith("test_") && !__DEV__) return;
   try {
+    Purchases.setLogLevel(LOG_LEVEL.WARN);
     Purchases.configure({ apiKey: KEY, appUserID: appUserId });
     ready = true;
   } catch {
@@ -28,28 +30,40 @@ export async function initPurchases(appUserId?: string) {
   }
 }
 
-export async function listProducts(): Promise<StoreProduct[]> {
+const toTx = (t: PurchasesStoreTransaction): StoreTransaction => ({ productId: t.productIdentifier, transactionId: t.transactionIdentifier, date: Date.parse(t.purchaseDate) || 0 });
+
+export async function listProducts(ids: string[]): Promise<StoreProduct[]> {
   if (!ready) return [];
-  const offerings = await Purchases.getOfferings();
-  return (offerings.current?.availablePackages ?? []).map((p) => ({ id: p.product.identifier, title: p.product.title, price: p.product.priceString }));
+  try {
+    const products = await Purchases.getProducts(ids, PRODUCT_CATEGORY.NON_SUBSCRIPTION);
+    for (const p of products) cache.set(p.identifier, p);
+    return products.map((p) => ({ id: p.identifier, title: p.title, price: p.priceString }));
+  } catch {
+    return [];
+  }
 }
 
 export async function buyProduct(id: string): Promise<BuyResult> {
   if (!ready) return { ok: false, cancelled: false, message: "The store isn't available." };
   try {
-    const offerings = await Purchases.getOfferings();
-    const pkg = offerings.current?.availablePackages.find((p) => p.product.identifier === id);
-    if (!pkg) return { ok: false, cancelled: false, message: "That item isn't on sale right now." };
-    await Purchases.purchasePackage(pkg);
-    return { ok: true, productId: id };
+    const product = cache.get(id) ?? (await Purchases.getProducts([id], PRODUCT_CATEGORY.NON_SUBSCRIPTION))[0];
+    if (!product) return { ok: false, cancelled: false, message: "That item isn't on sale right now." };
+    const r = await Purchases.purchaseStoreProduct(product);
+    const t = r.transaction;
+    // The store's transaction id guards against granting twice; fall back to a unique stand-in.
+    return { ok: true, transaction: t ? toTx(t) : { productId: r.productIdentifier, transactionId: `local-${Date.now()}`, date: Date.now() } };
   } catch (e) {
     const err = e as { userCancelled?: boolean; message?: string };
     return { ok: false, cancelled: !!err.userCancelled, message: err.message };
   }
 }
 
-export async function restorePurchases(): Promise<string[]> {
+export async function purchaseHistory(restore = false): Promise<StoreTransaction[]> {
   if (!ready) return [];
-  const info = await Purchases.restorePurchases();
-  return info.nonSubscriptionTransactions.map((t) => t.productIdentifier);
+  try {
+    const info = restore ? await Purchases.restorePurchases() : await Purchases.getCustomerInfo();
+    return info.nonSubscriptionTransactions.map(toTx);
+  } catch {
+    return [];
+  }
 }

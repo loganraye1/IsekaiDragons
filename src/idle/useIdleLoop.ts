@@ -395,6 +395,18 @@ export function useIdleLoop() {
     cue("collect");
   }, [commit, persistNow]);
 
+  // The Dragonstones shop: any pure shop rule (idleShop), applied and saved at once.
+  // Purchases are saved straight away so a closed app never loses one.
+  const shopAction = useCallback((make: (s: IdleState, day: string) => IdleState, sound: Parameters<typeof cue>[0] = "buy") => {
+    const current = stateRef.current;
+    const next = make(current, dayKey(Date.now()));
+    if (next === current) return false;
+    commit(next);
+    persistNow();
+    cue(sound);
+    return true;
+  }, [commit, persistNow]);
+
   // Gear: forge, then equip or salvage the piece; level gear with Shards.
   const gearAction = useCallback((make: (s: IdleState) => IdleState, sound: Parameters<typeof cue>[0]) => {
     const current = stateRef.current;
@@ -570,6 +582,7 @@ export function useIdleLoop() {
     updateArena,
     claimBounty: claimBountyAt,
     claimDaily: claimDailyGift,
+    shopAction,
     forgeGear: forge,
     forgeAll: forgeEverything,
     equipGear,

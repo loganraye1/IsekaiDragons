@@ -13,6 +13,7 @@ import { markReachedHints, upgradeHints } from "./idleHints";
 import { cleanStory, upgradeStory } from "./idleStory";
 import { cleanForge, cleanGear, loadoutGear } from "./idleGear";
 import { createIdleState, createStats, eggSpent, floorKey, hoardSpent, stageKills, waveAt, unlockAbilities, type AbilityTimer, type IdleState, type IdleStats } from "./idleState";
+import { cleanShop } from "./idleShop";
 
 const isRelic = (id: unknown): id is RelicId => typeof id === "string" && id in IDLE_CONFIG.relics.list;
 
@@ -166,6 +167,7 @@ export function parseSave(raw: unknown): IdleState | null {
     if (event) loaded.event = event;
     else delete loaded.event;
     loaded.cosmetics = cleanCosmetics(parsed.cosmetics);
+    loaded.shop = cleanShop(parsed.shop);
     const story = cleanStory(parsed.story);
     if (story) loaded.story = story;
     else delete loaded.story;

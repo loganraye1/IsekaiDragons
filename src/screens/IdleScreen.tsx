@@ -54,6 +54,7 @@ import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
 import ArenaTab from "../idle/ui/ArenaTab";
+import ShopTab from "../idle/ui/ShopTab";
 import EventScene from "../idle/scenes/EventScene";
 import EventTab from "../idle/ui/EventTab";
 import EventBanner from "../idle/ui/EventBanner";
@@ -185,6 +186,8 @@ export default function IdleScreen() {
             <RelicsTab idle={idle} view={relicsView} onView={setRelicsView} />
           ) : tab === "arena" ? (
             <ArenaTab idle={idle} />
+          ) : tab === "shop" ? (
+            <ShopTab idle={idle} />
           ) : tab === "event" ? (
             <EventTab idle={idle} />
           ) : tab === "stats" ? (

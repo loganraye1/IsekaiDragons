@@ -5,6 +5,7 @@
 
 import { IDLE_CONFIG } from "./idleConfig";
 import { clutchMates, companionBonded, companionLevel, type IdleState } from "./idleState";
+import { earnStones } from "./idleShopState";
 import type { IconName } from "./ui/GameIcon";
 
 export type AchievementDef = {
@@ -136,7 +137,7 @@ export function claimAchievements(state: IdleState): { state: IdleState; earned:
   const have = state.achievements ?? []; // ?? : in-memory state from before a dev hot reload
   const earned = ACHIEVEMENTS.filter((a) => !have.includes(a.id) && achievementDone(a, state)).map((a) => a.id);
   if (earned.length === 0) return { state, earned };
-  return { state: { ...state, achievements: [...have, ...earned] }, earned };
+  return { state: earnStones({ ...state, achievements: [...have, ...earned] }, earned.length * IDLE_CONFIG.shop.earn.achievement), earned };
 }
 
 export function achievementById(id: string) {

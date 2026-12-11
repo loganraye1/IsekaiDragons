@@ -1,0 +1,170 @@
+// The Dragonstones shop: spending Dragonstones, and granting real-money
+// products once the store has confirmed them (src/services/purchases).
+// Pure: every function returns the same state back when it can't act.
+
+import { IDLE_CONFIG } from "./idleConfig";
+import type { IdleState } from "./idleState";
+import { idleGoldRate } from "./idleBounties";
+import { addGoldBoost, createShop, earnStones, shopOf, type ProductId, type ShopAuraId, type ShopItemId, type ShopState } from "./idleShopState";
+
+export * from "./idleShopState";
+
+const CFG = () => IDLE_CONFIG.shop;
+
+/** The daily counts, reset when the UTC day changes. */
+function today(s: ShopState, day: string): ShopState {
+  return s.day === day ? s : { ...s, day, bought: {} };
+}
+
+/** How many more of an item can be bought today (Infinity when unlimited). */
+export function leftToday(state: IdleState, id: ShopItemId, day: string) {
+  const limit = CFG().items[id].limit;
+  if (!limit) return Infinity;
+  return Math.max(0, limit - (today(shopOf(state), day).bought[id] ?? 0));
+}
+
+/** Abilities cooling down (what a recharge would make ready). */
+export function abilitiesCooling(state: IdleState) {
+  const now = state.stats.fightSeconds;
+  return Object.values(state.abilities ?? {}).filter((a) => a && a.activeUntil <= now && a.readyAt > now).length;
+}
+
+/** Gold a time warp pays right now. */
+export function timeWarpGold(state: IdleState) {
+  return idleGoldRate(state) * CFG().items.timeWarp.seconds;
+}
+
+export function canBuyItem(state: IdleState, id: ShopItemId, day: string) {
+  if (state.phase !== "fight") return false;
+  if (shopOf(state).stones < CFG().items[id].cost || leftToday(state, id, day) <= 0) return false;
+  if (id === "recharge") return abilitiesCooling(state) > 0;
+  if (id === "timeWarp") return timeWarpGold(state) > 0;
+  return true;
+}
+
+/** Spend Dragonstones on an item. */
+export function buyItem(state: IdleState, id: ShopItemId, day: string): IdleState {
+  if (!canBuyItem(state, id, day)) return state;
+  const it = CFG().items;
+  const s0 = today(shopOf(state), day);
+  let next: IdleState = { ...state, shop: { ...s0, stones: s0.stones - it[id].cost, bought: { ...s0.bought, [id]: (s0.bought[id] ?? 0) + 1 } } };
+  if (id === "timeWarp") {
+    const gold = timeWarpGold(state);
+    next = {
+      ...next,
+      gold: next.gold + gold,
+      goldEarnedThisRun: next.goldEarnedThisRun + gold,
+      // Bought gold isn't fight gold: keep it out of a gold bounty's progress.
+      bounties: (next.bounties ?? []).map((b) => (b.kind === "gold" ? { ...b, base: b.base + gold } : b)),
+      stats: { ...next.stats, goldEarned: next.stats.goldEarned + gold }
+    };
+  }
+  if (id === "recharge") {
+    const now = next.stats.fightSeconds;
+    next = { ...next, abilities: Object.fromEntries(Object.entries(next.abilities ?? {}).map(([k, a]) => [k, a && a.activeUntil <= now ? { ...a, readyAt: Math.min(a.readyAt, now) } : a])) };
+  }
+  if (id === "ore") next = { ...next, forge: { ...next.forge, ore: next.forge.ore + it.ore.amount } };
+  if (id === "shards") next = { ...next, forge: { ...next.forge, shards: next.forge.shards + it.shards.amount } };
+  if (id === "essence") next = { ...next, spiritEssence: (next.spiritEssence ?? 0) + it.essence.amount };
+  if (id === "adBoost") next = addGoldBoost(next, CFG().adGoldBoostSeconds);
+  return next;
+}
+
+/** Auras on sale (the starter pack's isn't). */
+export function shopAuras() {
+  return (Object.keys(CFG().auras) as ShopAuraId[]).filter((id) => !CFG().auras[id].starterOnly);
+}
+
+function giveAura(state: IdleState, id: ShopAuraId): IdleState {
+  const c = state.cosmetics ?? { auras: [], aura: "" };
+  return { ...state, cosmetics: { auras: [...new Set([...c.auras, id])], aura: id } };
+}
+
+export function ownsAura(state: IdleState, id: string) {
+  return (state.cosmetics?.auras ?? []).includes(id);
+}
+
+export function canBuyAura(state: IdleState, id: ShopAuraId) {
+  const a = CFG().auras[id];
+  return !!a && !a.starterOnly && !ownsAura(state, id) && shopOf(state).stones >= a.cost;
+}
+
+/** Buy an aura with Dragonstones and wear it. */
+export function buyAura(state: IdleState, id: ShopAuraId): IdleState {
+  if (!canBuyAura(state, id)) return state;
+  const s = shopOf(state);
+  return giveAura({ ...state, shop: { ...s, stones: s.stones - CFG().auras[id].cost } }, id);
+}
+
+export function isProductId(id: string): id is ProductId {
+  return id in CFG().products;
+}
+
+/**
+ * Grant a product the store has confirmed. Each store transaction is granted
+ * once (consumables can be bought again with a new transaction); a one-time
+ * product is granted once per save, however many times it is restored.
+ */
+export function grantProduct(state: IdleState, productId: string, transactionId: string): IdleState {
+  if (!isProductId(productId)) return state;
+  const s = shopOf(state);
+  if (transactionId && s.granted.includes(transactionId)) return state;
+  const p = CFG().products[productId] as { kind: string; stones?: number; goldBoostSeconds?: number; aura?: ShopAuraId };
+  const granted = transactionId ? [...s.granted, transactionId] : s.granted;
+  if (p.kind === "once" && s.owned.includes(productId)) return { ...state, shop: { ...s, granted } };
+  // Bought stones aren't "earned in play": add them to stones only.
+  let next: IdleState = { ...state, shop: { ...s, granted, owned: p.kind === "once" ? [...s.owned, productId] : s.owned, stones: s.stones + (p.stones ?? 0) } };
+  if (p.goldBoostSeconds) next = addGoldBoost(next, p.goldBoostSeconds);
+  if (p.aura) next = giveAura(next, p.aura);
+  return next;
+}
+
+/** A finished rewarded ad (or Ad-free Rewards): double gold for a while. */
+export function adGoldBoost(state: IdleState): IdleState {
+  return addGoldBoost(state, CFG().adGoldBoostSeconds);
+}
+
+export type StoreTx = { productId: string; transactionId: string; date: number };
+
+/** How long after a purchase it is still granted on catch-up (the app closed mid-purchase). */
+const CATCH_UP_MS = 24 * 3600 * 1000;
+
+/**
+ * Grant what the store has that this save hasn't. One-time products always
+ * (they're kept forever); Dragonstone packs only from the last day, so a
+ * reinstall or a second device doesn't hand out old packs again. restore:
+ * the Restore Purchases button, which only ever brings back one-time products.
+ */
+export function catchUpPurchases(state: IdleState, txs: StoreTx[], nowMs: number, restore = false): IdleState {
+  let next = state;
+  for (const t of [...txs].sort((a, b) => a.date - b.date)) {
+    if (!isProductId(t.productId)) continue;
+    const once = CFG().products[t.productId].kind === "once";
+    if (once || (!restore && nowMs - t.date < CATCH_UP_MS)) next = grantProduct(next, t.productId, t.transactionId);
+  }
+  return next;
+}
+
+// ---------- Saves ----------
+
+export function cleanShop(raw: unknown): ShopState {
+  const o = raw as Partial<ShopState> | null;
+  const fresh = createShop();
+  if (!o || typeof o !== "object") return fresh;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const bought: Partial<Record<ShopItemId, number>> = {};
+  for (const k of Object.keys(CFG().items) as ShopItemId[]) {
+    const v = (o.bought as Record<string, unknown> | undefined)?.[k];
+    if (Number.isInteger(v) && (v as number) > 0) bought[k] = v as number;
+  }
+  return {
+    stones: Math.floor(num(o.stones)),
+    earned: Math.floor(num(o.earned)),
+    day: typeof o.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.day) ? o.day : null,
+    bought,
+    owned: Array.isArray(o.owned) ? [...new Set(o.owned.filter((id): id is ProductId => typeof id === "string" && isProductId(id) && CFG().products[id].kind === "once"))] : [],
+    granted: Array.isArray(o.granted) ? o.granted.filter((t) => typeof t === "string").slice(-500) : [],
+    goldUntil: num(o.goldUntil)
+  };
+}
+

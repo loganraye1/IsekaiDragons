@@ -7,6 +7,7 @@
 
 import { IDLE_CONFIG } from "./idleConfig";
 import { dailiesOpen } from "./idleUnlocks";
+import { earnStones } from "./idleShopState";
 import { abilityUnlocked, hoardLevel, killReward, killTime, type IdleState } from "./idleState";
 
 export type BountyKind = keyof typeof IDLE_CONFIG.bounties.kinds;
@@ -115,7 +116,7 @@ export function claimBounty(state: IdleState, index: number): IdleState {
   const bounties: BountySlot[] = state.bounties.map((s, i) =>
     i === index ? { kind: null, readyAt: state.stats.fightSeconds + IDLE_CONFIG.bounties.refreshSeconds } : s.kind === "gold" ? { ...s, base: s.base + reward } : s
   );
-  return {
+  return earnStones({
     ...state,
     gold: state.gold + reward,
     goldEarnedThisRun: state.goldEarnedThisRun + reward,
@@ -127,5 +128,5 @@ export function claimBounty(state: IdleState, index: number): IdleState {
       bountiesClaimed: (state.stats.bountiesClaimed ?? 0) + 1,
       oreEarned: (state.stats.oreEarned ?? 0) + IDLE_CONFIG.gear.ore.bounty
     }
-  };
+  }, IDLE_CONFIG.shop.earn.bounty);
 }
