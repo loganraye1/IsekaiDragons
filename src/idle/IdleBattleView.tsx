@@ -65,6 +65,7 @@ import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
 import { BreathFx, ClawFx, TailFx, fxPalette } from "./ui/AttackFx";
 import SpriteSheet from "./ui/SpriteSheet";
+import EnemyDeath, { type DeathStyle, type EnemyDeathInfo } from "./ui/EnemyDeath";
 import { dragonSheets, enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
@@ -90,7 +91,8 @@ type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit
 // Where an enemy stands in the lane: its center x, its feet (from the stage
 // bottom), its drawn size at full scale (box) and its distance scale.
 type Place = { cx: number; feet: number; box: number; s: number };
-type Ghost = Place & { key: string; look: IdleEnemyLook };
+// One that just fell, playing its death (ui/EnemyDeath).
+type Ghost = EnemyDeathInfo & { key: string };
 // x, y: where the coins burst from (y measured up from the bottom of the fight).
 type CoinBurstInfo = { key: string; x: number; y: number; n: number };
 // One enemy in the lane: in the wave being fought (rank 0 = the front one), or marching up behind.
@@ -211,12 +213,12 @@ export default function IdleBattleView({
       // A deep heap, not a flat ring: in front of the dragon up the path, round both sides, and down past it.
       return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 1.9 * r * Math.sin(ang) + ahead * height * 0.045 + (jitter(`${key}y`) - 1) * dragonSize * 0.6, behind: ahead >= 2 };
     };
-    // The stage boss comes in last and on its own: it isn't seen till its crowd's
-    // turn, then stomps slowly down to loom behind the heap, and only charges in
-    // once everyone ahead of it has fallen.
+    // The stage's last enemy (its boss, or a Zone Guardian or Giant in its place)
+    // comes in last and on its own: it isn't seen till its turn, then comes
+    // straight down the middle to the dragon.
     const bossI = stageKills(state.stage, state.depth, state.tier) - 1;
     const bossK = bossI - wave.start;
-    const bossHold = (k: number) => k === bossK && k > front && !waveAt(state.stage, state.depth, bossI, state.tier).guardian;
+    const bossHold = (k: number) => k === bossK && k > front;
     const holdD = 0.3;
     const pushHold = (k: number) => spots.push({ i: wave.start + k, cx: laneCx, feet: feetAt(holdD), around: null, d: holdD, eta: null, stage: state.stage });
     for (let r = 0; r < around; r += 1) {
@@ -252,8 +254,8 @@ export default function IdleBattleView({
     // dragon has cleared this one and flown on.
     const coming: Array<{ i: number; stage: number }> = [];
     for (let j = wave.start + wave.size; j < stageKills(state.stage, state.depth, state.tier); j += 1) {
-      // The boss: held back (above) in its own crowd, unseen before it.
-      if (j === bossI && !waveAt(state.stage, state.depth, j, state.tier).guardian) {
+      // The boss (or a Guardian in its place): unseen before its turn (it used to stand round the heap, off to one side).
+      if (j === bossI) {
         if (bossK < wave.size && !spots.some((p) => p.i === j && p.stage === state.stage)) pushHold(bossK);
         continue;
       }
@@ -487,15 +489,31 @@ export default function IdleBattleView({
       // Enemies that were on screen and aren't any more fell: leave a ghost to play the fall.
       const fallen = p.slots.filter((s) => !aliveKeys.has(s.key));
       if (fallen.length > 0) {
+        // Felled by Breath, it burns (a heavy one still crumbles); otherwise it dies its kind's way.
+        const byBreath = killId !== p.killId && lastKills?.lastAttack === "breath";
         setGhosts((list) =>
           [
             ...list,
-            ...fallen.slice(0, 8).map((s) => {
+            ...fallen.slice(0, 10).map((s): Ghost => {
               const w = walkers.get(s.key)?.();
               const sc = w ? w.s : s.s;
-              return { key: `${s.key}:${killId}`, look: s.look, cx: w ? w.x + s.box / 2 : s.cx, feet: w ? -w.y - ((sc - 1) * s.box) / 2 : s.feet, box: s.box, s: sc };
+              const cx = w ? w.x + s.box / 2 : s.cx;
+              const gait = gaitOf(s.look, s.heavy);
+              const style: DeathStyle = s.heavy ? "crumble" : byBreath ? "burn" : gait === "hop" ? "splat" : gait === "fly" ? "spiral" : "topple";
+              return {
+                key: `${s.key}:${killId}`,
+                image: s.look.image,
+                cx,
+                feet: w ? -w.y - ((sc - 1) * s.box) / 2 : s.feet,
+                box: s.box,
+                s: sc,
+                style,
+                boss: s.heavy,
+                color: SHOT_COLOR[floor],
+                away: cx < laneCx ? -1 : 1
+              };
             })
-          ].slice(-8)
+          ].slice(-12)
         );
         if (lastKills && lastKills.gold > 0 && killId !== p.killId) {
           setCoinBursts((list) =>
@@ -885,7 +903,7 @@ export default function IdleBattleView({
         <CoinBurst key={b.key} burst={b} to={{ x: width * 0.14, y: -24 }} onDone={() => setCoinBursts((list) => list.filter((x) => x.key !== b.key))} />
       ))}
       {ghosts.map((g) => (
-        <FallingEnemy key={g.key} ghost={g} onDone={() => setGhosts((list) => list.filter((x) => x.key !== g.key))} />
+        <EnemyDeath key={g.key} death={g} onDone={() => setGhosts((list) => list.filter((x) => x.key !== g.key))} />
       ))}
 
       {/* Breath: a long, narrow cone of flame aimed at the front enemy, and the screen glowing with it */}
@@ -1389,30 +1407,6 @@ function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, a
   };
 }
 
-/** An enemy that just fell: drops, shrinks and fades where it stood. */
-function FallingEnemy({ ghost, onDone }: { ghost: Ghost; onDone: () => void }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(t, { toValue: 1, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => onDone());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const at = placeTransform(ghost);
-  const opacity = t.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [ghost.s, ghost.s * 0.6] });
-  const y = t.interpolate({ inputRange: [0, 1], outputRange: [at.y, at.y + ghost.box * ghost.s * 0.12] });
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.sprite,
-        { left: 0, bottom: 0, width: ghost.box, height: ghost.box, zIndex: 2 },
-        { opacity, transform: [{ translateX: at.x }, { translateY: y }, { scale }] }
-      ]}
-    >
-      <Image source={ghost.look.image} resizeMode="contain" style={styles.fill} />
-    </Animated.View>
-  );
-}
 
 /**
  * The ground: a flat strip that repeats up the path, seen in perspective (a
