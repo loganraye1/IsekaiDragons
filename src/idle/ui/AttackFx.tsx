@@ -2,8 +2,8 @@
 // art needed) and coloured by the dragon's element:
 // - Claw: three claw streaks raking across the front enemy, and a burst of sparks.
 // - Tail Swipe: a crescent sweeping round the dragon through the ring of enemies, with a trail.
-// - Breath: a cone of flame (a stream of puffs, hot core to coloured edge)
-//   roaring up the lane from the dragon's mouth, and a blast where it hits.
+// - Breath: a long, narrow cone of flame (a stream of puffs, hot core to coloured edge)
+//   aimed at the front enemy, and a blast at its far end.
 // Each is driven by the attack's own 0..1 value (native driver), so it costs
 // no re-renders. Positions are in the lane's coordinates: x from the left,
 // y up from the bottom.
@@ -43,43 +43,49 @@ function span(a: number, b: number) {
 const PUFFS = 34;
 
 /**
- * Flame roaring up the lane: puffs leave the mouth over the first half of the
- * Breath, each flying up and widening into a cone, growing and cooling from
- * the hot core colour to the element's edge colour; a blast flares where the
- * stream meets the crowd. `from` is the mouth; `length` how far up it reaches.
+ * A long, narrow cone of flame: puffs leave the mouth over the first half of
+ * the Breath, each flying out along the cone (aimed `angle` degrees from
+ * straight up the lane, + to the right, `spread` degrees either side),
+ * growing as the cone widens and cooling from the hot core colour to the
+ * element's edge colour; a blast flares at the far end. `from` is the
+ * mouth; `length` how far the flame reaches.
  */
-export function BreathFx({ progress, from, length, width, palette }: { progress: Animated.Value; from: { x: number; y: number }; length: number; width: number; palette: FxPalette }) {
+export function BreathFx({ progress, from, length, angle, spread, palette }: { progress: Animated.Value; from: { x: number; y: number }; length: number; angle: number; spread: number; palette: FxPalette }) {
   const puffs = useMemo(
     () =>
       Array.from({ length: PUFFS }, (_, i) => {
         const t0 = 0.02 + (i / PUFFS) * 0.5;
         const life = 0.34 + rand(i, 1) * 0.14;
-        const side = (rand(i, 2) - 0.5) * width;
-        const reach = length * (0.75 + rand(i, 3) * 0.3);
-        const size = width * (0.32 + rand(i, 4) * 0.28);
+        const off = (rand(i, 2) - 0.5) * 2 * 0.85;
+        const th = ((angle + off * spread) * Math.PI) / 180;
+        const reach = length * (0.7 + rand(i, 3) * 0.32);
+        const size = 22 + rand(i, 4) * 16;
+        // As wide as the cone is where it ends up (a little under, so they overlap into one stream).
+        const grow = Math.min(5, Math.max(1.4, (2 * reach * Math.tan((spread * Math.PI) / 180) * 0.5) / size));
         // Hotter in the middle of the stream, the element's colour at its edges.
-        const middle = Math.abs(rand(i, 2) - 0.5) < 0.18;
-        const color = middle ? palette.mid : i % 2 ? palette.edge : palette.mid;
-        return { t0, life, side, reach, size, color };
+        const color = Math.abs(off) < 0.35 ? palette.mid : i % 2 ? palette.edge : palette.mid;
+        return { t0, life, dx: Math.sin(th) * reach, dy: -Math.cos(th) * reach, size, grow, color };
       }),
-    [length, width, palette]
+    [length, angle, spread, palette]
   );
-  const blast = width * 1.5;
+  const th = (angle * Math.PI) / 180;
+  const blast = Math.min(220, Math.max(70, length * Math.tan((spread * Math.PI) / 180) * 1.6));
+  const end = { x: from.x + Math.sin(th) * length, y: from.y + Math.cos(th) * length };
   const [b0, b1] = span(0.22, 0.95);
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 4 }}>
-      {/* The blast where the stream hits the crowd */}
+      {/* The blast at the far end of the flame */}
       <Animated.View
         style={{
           position: "absolute",
-          left: from.x - blast / 2,
-          bottom: from.y + length - blast * 0.4,
+          left: end.x - blast / 2,
+          bottom: end.y - blast * 0.3,
           width: blast,
           height: blast * 0.6,
           borderRadius: blast,
           backgroundColor: palette.mid,
-          opacity: progress.interpolate({ inputRange: [0, b0, (b0 + b1) / 2, b1, 1], outputRange: [0, 0.55, 0.4, 0, 0], extrapolate: "clamp" }),
-          transform: [{ scale: progress.interpolate({ inputRange: [0, b0, b1, 1], outputRange: [0.3, 0.6, 1.25, 1.25], extrapolate: "clamp" }) }]
+          opacity: progress.interpolate({ inputRange: [0, b0, (b0 + b1) / 2, b1, 1], outputRange: [0, 0.5, 0.35, 0, 0], extrapolate: "clamp" }),
+          transform: [{ scale: progress.interpolate({ inputRange: [0, b0, b1, 1], outputRange: [0.3, 0.6, 1.2, 1.2], extrapolate: "clamp" }) }]
         }}
       />
       {puffs.map((p, i) => {
@@ -99,9 +105,9 @@ export function BreathFx({ progress, from, length, width, palette }: { progress:
               justifyContent: "center",
               opacity: progress.interpolate({ inputRange: [0, a, fadeIn, b, 1], outputRange: [0, 0, 0.95, 0, 0], extrapolate: "clamp" }),
               transform: [
-                { translateX: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0, 0, p.side, p.side], extrapolate: "clamp" }) },
-                { translateY: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0, 0, -p.reach, -p.reach], extrapolate: "clamp" }) },
-                { scale: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0.35, 0.35, 1.7, 1.7], extrapolate: "clamp" }) }
+                { translateX: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0, 0, p.dx, p.dx], extrapolate: "clamp" }) },
+                { translateY: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0, 0, p.dy, p.dy], extrapolate: "clamp" }) },
+                { scale: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0.5, 0.5, p.grow, p.grow], extrapolate: "clamp" }) }
               ]
             }}
           >

@@ -71,8 +71,8 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
     case "breath": {
       const every = IDLE_CONFIG.combat.breathEvery;
       return level === 0
-        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on the whole crowd`
-        : `${formatNumber(breathDamage(state))} damage to the whole crowd · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
+        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on every enemy around the dragon and close by`
+        : `${formatNumber(breathDamage(state))} damage to every enemy around the dragon and close by · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
     }
     case "ferocity":
       return `+${Math.round(level * u.effectPerLevel * 100)}% damage · Claws, Tail Swipe, Breath and spirits all hit harder`;

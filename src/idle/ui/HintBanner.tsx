@@ -125,7 +125,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "abilityInferno":
       return {
         title: "New ability: Inferno",
-        body: "Tap Inferno and every attack becomes a Breath that hits the whole wave, at least as hard as a Claw.",
+        body: "Tap Inferno and every attack becomes a Breath that hits every enemy near the dragon, at least as hard as a Claw.",
         icon: "breath"
       };
     case "abilityGoldRush":

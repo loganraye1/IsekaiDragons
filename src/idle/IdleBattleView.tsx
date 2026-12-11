@@ -26,7 +26,7 @@ import { SIGNATURE } from "./idleElements";
 // The front enemy's status from the dragon's signature effect.
 const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
 import { gearStat } from "./idleGear";
-import { arriveTime, breathEveryOf, type AttackKind } from "./idleCombat";
+import { arriveTime, breathEveryOf, crowdSide, inBreathCone, tailWithBreath, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES } from "./idleRoster";
 import { type LaneProp, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
@@ -69,7 +69,7 @@ import { dragonSheets, enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
-import { dragonBackArt, dragonSheet, dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
+import { dragonBackArt, dragonSheet, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
 import { guardianReward, zoneKey, zoneName, zoneOf, zoneStages } from "./idleZones";
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
@@ -141,7 +141,6 @@ export default function IdleBattleView({
   const look = dragonLook(state);
   const activeAbility = IDLE_CONFIG.abilities.order.find((id) => abilityActive(state, id));
   const activeColor = activeAbility ? ABILITY_LOOK[activeAbility].color : null;
-  const breath = dragonBreathArt(state.element);
   // The dragon seen from behind (new lane art) where it exists; otherwise the side view, turned to face right.
   const backArt = dragonBackArt(state.element, state.tier);
 
@@ -190,17 +189,18 @@ export default function IdleBattleView({
     // side (blob, below) in the clump walking down the path, and the same side
     // in the heap round the dragon, so nobody crosses over or swaps.
     // blob: across the clump (about -1.4..1.4, + is right) and which row (0 = front) for member k of a crowd of size.
-    // Spread by the golden ratio, so a clump fills its width evenly without lining up in columns.
-    const blob = (key: string, k: number, size: number) => {
+    // Its side is the fight's own (crowdSide: spread by the golden ratio), so the Breath's cone hits exactly who it looks like it hits.
+    const blob = (_key: string, k: number, size: number) => {
       const wide = size >= 7 ? 4 : 3;
       const row = Math.floor(k / wide);
-      const u = (k * 0.618034 + (jitter(`${key}x`) - 0.85) * 0.5) % 1;
-      return { across: (u * 2 - 1) * 1.35, row, rows: Math.ceil(size / wide), wide };
+      return { across: crowdSide(k) * 1.35, row, rows: Math.ceil(size / wide), wide };
     };
     // Where member k of the crowd being fought stands: a tight heap pressed up
     // against the dragon (overlapping), on its own side; the front row closest,
     // the ones behind pressing in as the ones ahead fall.
     const spotOf = (k: number) => {
+      // One alone (the stage boss, a Giant, a Zone Guardian) comes straight down the middle and stands right in front of the dragon.
+      if (wave.size === 1) return { cx: laneCx, feet: ringCy + dragonSize * 0.62, behind: false };
       const key = keyAt(state.stage, wave.start + k);
       const b = blob(key, k, wave.size);
       const side = Math.max(-1, Math.min(1, b.across / 1.35));
@@ -436,7 +436,11 @@ export default function IdleBattleView({
     if (dSheet?.anims[kind]) setDragonAct((a) => ({ kind, id: a.id + 1 }));
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? breathMs : swingMs, easing: kind === "breath" ? Easing.linear : Easing.out(Easing.quad), useNativeDriver: true }).start();
-    // Breath shakes the screen.
+    // Breath shakes the screen; when a Tail Swipe was due on the same attack the dragon does both.
+    if (kind === "breath" && (s.upgrades.tail ?? 0) > 0 && tailWithBreath(loadout(s), s.waveAttacks || breathEveryOf(loadout(s)))) {
+      twist.setValue(0);
+      Animated.timing(twist, { toValue: 1, duration: swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    }
     if (kind === "breath") {
       shake.setValue(0);
       Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
@@ -446,7 +450,7 @@ export default function IdleBattleView({
     const avg = critMultiplier(s);
     const crit = Math.random() < gearStat(s, "critChance");
     const shown = (x: number) => formatNumber(crit ? (x / avg) * (1 + IDLE_CONFIG.gear.baseCritDamage + gearStat(s, "critDamage")) : x / avg);
-    if (kind === "breath") addDamageFloat(shown(abilityActive(s, "inferno") ? Math.max(breathDamage(s), clawDamage(s)) : breathDamage(s)), kind, crit);
+    if (kind === "breath") addDamageFloat(shown(Math.max(breathDamage(s), clawDamage(s))), kind, crit);
     else if (kind === "tail") addDamageFloat(`${shown(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind, crit);
     else if (shieldUp(s)) addDamageFloat("Blocked", kind);
     else addDamageFloat(shown(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind, crit);
@@ -695,16 +699,14 @@ export default function IdleBattleView({
   const tailReachN = fightL.tailTargets ?? IDLE_CONFIG.combat.tailTargets;
   const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % breathEvery;
   // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
-  const farthest = slots.reduce<Slot | null>((a, b) => (!a || b.feet > a.feet ? b : a), null);
+  // Aimed at the front enemy's side (the fight's crowdSide), as narrow as the fight's cone, reaching to the crest (or the screen's edge).
+  const breathAim = wave.size > 1 ? crowdSide(front) * 125 : 0;
+  const breathSpread = IDLE_CONFIG.combat.crowd.breathCone * 125;
+  const aimRad = (breathAim * Math.PI) / 180;
   const mouthY = groundHeight + dragonSize * (backArt ? 0.86 : 0.72);
-  const breathTop = farthest ? farthest.feet + sizeOf(farthest) * 0.75 : farFeet;
-  const breathLength = Math.max(60, breathTop - mouthY);
-  const breathThick = Math.min(130, dragonSize * 0.55);
-  const breathOpacity = breathPulse.interpolate({ inputRange: [0, 0.12, 0.6, 1], outputRange: [0, 0.55, 0.45, 0] });
+  const breathLength = Math.max(60, Math.min(Math.cos(aimRad) > 0.05 ? (farFeet - mouthY) / Math.cos(aimRad) : Infinity, (width * 0.55) / Math.max(0.05, Math.abs(Math.sin(aimRad)))));
   const breathGlow = breathPulse.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.14, 0.08, 0] });
   const fx = fxPalette(state.element);
-  const breathX = breathPulse.interpolate({ inputRange: [0, 1], outputRange: [-breathLength * 0.3, 0] });
-  const breathScaleX = breathPulse.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.3, 1, 1.04] });
   const goldY = goldFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -48] });
   const goldOpacity = goldFloat.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
   // Tail Swipe: a sweep round the ring (the ones it hits).
@@ -846,8 +848,9 @@ export default function IdleBattleView({
           crestFeet={farFeet + height * 0.03}
           toward={m.around || m.crowd ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
           inFront={(m.around === "melee" || m.crowd) && m.feet < ringCy}
-          hit={m.inWave && hit && (hit.kind === "breath" || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
-          hitKind={hit?.kind ?? "claw"}
+          hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || ((hit.kind === "tail" || (hit.kind === "breath" && (state.upgrades.tail ?? 0) > 0)) && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
+          // A Breath that came with a Tail Swipe: the ones outside the cone were only swiped.
+          hitKind={hit?.kind === "breath" && !(inBreathCone(front, m.i) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) ? "tail" : hit?.kind ?? "claw"}
           shield={shielded}
           enterAfter={flewAt.current + 650}
         />
@@ -866,22 +869,8 @@ export default function IdleBattleView({
         <FallingEnemy key={g.key} ghost={g} onDone={() => setGhosts((list) => list.filter((x) => x.key !== g.key))} />
       ))}
 
-      {/* Breath, fired up the lane through the whole wave (the art turned to point up) */}
-      {breath ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.breath,
-            { left: laneCx - breathLength / 2, width: breathLength, bottom: mouthY + breathLength / 2 - breathThick / 2, height: breathThick },
-            { opacity: breathOpacity, transform: [{ rotate: "-90deg" }, { translateX: breathX }, { scaleX: breathScaleX }] }
-          ]}
-        >
-          <Image source={breath} resizeMode="stretch" style={styles.fill} />
-        </Animated.View>
-      ) : null}
-
-      {/* Breath: a cone of flame up the lane, and the screen glowing with it */}
-      <BreathFx progress={breathPulse} from={{ x: laneCx, y: mouthY }} length={breathLength} width={breathThick * 0.85} palette={fx} />
+      {/* Breath: a long, narrow cone of flame aimed at the front enemy, and the screen glowing with it */}
+      <BreathFx progress={breathPulse} from={{ x: laneCx, y: mouthY }} length={breathLength} angle={breathAim} spread={breathSpread} palette={fx} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fx.mid, opacity: breathGlow, zIndex: 4 }]} />
 
       {/* Tail Swipe: a crescent sweeping round the dragon through the ring */}
@@ -1830,7 +1819,6 @@ const styles = StyleSheet.create({
   miniFillBoss: { backgroundColor: "#ff3d5e" },
   groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   dust: { position: "absolute", bottom: "-2%", alignSelf: "center", backgroundColor: "rgba(214,196,160,0.55)" },
-  breath: { position: "absolute", zIndex: 4 },
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
   hurtText: { fontSize: 17 },
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },

@@ -2,7 +2,8 @@
 // piles in around the dragon (the first one arriving firstArrive seconds in,
 // the rest right behind it, one every gap). Attacks have range: Claw only reaches an enemy that has arrived
 // (with nobody there it misses, though it still charges the Breath), Tail Swipe
-// also the ones about to arrive (up to tailTargets), Breath the whole path;
+// also the ones about to arrive (up to tailTargets), Breath is long range but a
+// narrow cone aimed at the front enemy (crowdSide, breathCone);
 // companions' magic reaches the front enemy anywhere. Melee enemies bite once
 // they've arrived, ranged ones from a little way up the path. A strong dragon
 // waits for enemies to walk in, unless its Breath gets them first.
@@ -157,13 +158,58 @@ export function shieldBreakAttack(l: Rotation): number {
   return breathEveryOf(l);
 }
 
+/** The end of the stretch a Breath on attack `a` reaches (long range: anyone within breathReach of arriving). */
+export function breathEnd(l: Pick<Loadout, "interval">, a: number, size: number, front: number) {
+  return arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.breathReach);
+}
+
+/**
+ * Where member i of a crowd stands across the dragon's front: -1 (far left)
+ * to 1 (far right). Spread by the golden ratio, so a crowd fills its width
+ * evenly; the battle view places everyone by it, so the Breath's cone hits
+ * exactly who it looks like it hits.
+ */
+export function crowdSide(i: number) {
+  const u = (i * 0.618034 + 0.31) % 1;
+  return u * 2 - 1;
+}
+
+/** Is member i inside a Breath aimed at the front enemy (a narrow cone)? */
+export function inBreathCone(front: number, i: number) {
+  return Math.abs(crowdSide(i) - crowdSide(front)) <= IDLE_CONFIG.combat.crowd.breathCone + EPSILON;
+}
+
+/** How many a Breath on attack `a` hits: in range and in the cone. */
+export function breathTargets(l: Pick<Loadout, "interval">, a: number, size: number, front: number) {
+  const end = breathEnd(l, a, size, front);
+  let n = 0;
+  for (let i = front; i < end; i += 1) if (inBreathCone(front, i)) n += 1;
+  return n;
+}
+
+/**
+ * Does a Breath on attack `a` come with a Tail Swipe too? When both are due
+ * on the same attack the dragon does both (so learning Breath never costs a
+ * Tail Swipe).
+ */
+export function tailWithBreath(l: Rotation, a: number) {
+  const tailEvery = l.tailEvery ?? IDLE_CONFIG.combat.tailEvery;
+  return l.tail > 0 && ((l.phase ?? 0) + a) % tailEvery === 0;
+}
+
+/** How many a Tail Swipe on attack `a` hits (mid range: around the dragon and about to arrive, up to tailTargets). */
+function tailEnd(l: Loadout, a: number, size: number, front: number) {
+  return Math.min(arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach), front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));
+}
+
 /** Damage attack `a` deals with `front` the first enemy standing (overkill included), for lifesteal. */
 export function attackDealt(l: Loadout, a: number, size: number, front: number): number {
   if (front >= size) return 0;
   const kind = attackKind(l, a);
   const blocked = l.shielded && a < shieldBreakAttack(l);
-  if (kind === "breath") return (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * (size - front) + (blocked ? 0 : l.assist);
-  if (kind === "tail") return l.tail * Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach) - front) + (blocked ? 0 : l.assist);
+  const tail = kind === "tail" || (kind === "breath" && tailWithBreath(l, a)) ? l.tail * (tailEnd(l, a, size, front) - front) : 0;
+  if (kind === "breath") return Math.max(l.breath, l.claw) * breathTargets(l, a, size, front) + tail + (blocked ? 0 : l.assist);
+  if (kind === "tail") return tail + (blocked ? 0 : l.assist);
   return blocked ? 0 : (arrived(l, a, size, front) > front ? l.claw : 0) + l.assist;
 }
 
@@ -176,12 +222,16 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
   // Cornered Fury: the dragon hits harder the more enemies are around it.
   const fury = 1 + (l.fury ?? 0) * (reach - front);
   if (kind === "breath") {
-    const breath = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * fury;
-    for (let i = front; i < size; i += 1) damage[i] += breath;
-  } else if (kind === "tail") {
-    const end = Math.min(arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach), front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));
+    // Each enemy in the cone takes at least a Claw's worth (so learning Breath never weakens the dragon).
+    const breath = Math.max(l.breath, l.claw) * fury;
+    const end = breathEnd(l, a, size, front);
+    for (let i = front; i < end; i += 1) if (inBreathCone(front, i)) damage[i] += breath;
+  }
+  if (kind === "tail" || (kind === "breath" && tailWithBreath(l, a))) {
+    const end = tailEnd(l, a, size, front);
     for (let i = front; i < end; i += 1) damage[i] += l.tail * fury;
-  } else {
+  }
+  if (kind === "claw") {
     // Only an enemy that has reached the dragon can be clawed (otherwise a miss).
     // Execute: a low enemy takes more; Rend: the next one around takes a share.
     if (front < reach) {
@@ -194,8 +244,13 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
   const around = ((l.burn ?? 0) > 0 && l.breath > 0 && breathJustFired(l, a) ? l.breath * fury * (l.burn ?? 0) : 0) + l.claw * (l.aura ?? 0);
   if (around > 0) for (let i = front; i < reach; i += 1) damage[i] += around;
   damage[front] += l.assist;
+  const dead = l.hp - EPSILON * Math.max(1, l.hp);
   let f = front;
-  while (f < size && damage[f] >= l.hp - EPSILON * Math.max(1, l.hp)) f += 1;
+  while (f < size && damage[f] >= dead) f += 1;
+  // Enemies fall front to back: one further back that the Breath's cone has
+  // finished (with the ones ahead of it still up) hangs on at a sliver of HP
+  // and falls once it's at the front.
+  if (kind === "breath") for (let i = f + 1; i < size; i += 1) if (damage[i] >= dead) damage[i] = l.hp * (1 - 1e-6);
   return f;
 }
 
@@ -265,16 +320,16 @@ export function waveHurtFloor(l: Loadout, size: number = IDLE_CONFIG.combat.wave
   if (bite <= 0) return 0;
   // Upper bounds on what one attack can do (talents at their strongest).
   const furyMax = 1 + (l.fury ?? 0) * size;
-  const breathHit = (l.inferno ? Math.max(l.breath, l.claw) : l.breath) * furyMax;
+  const breathHit = Math.max(l.breath, l.claw) * furyMax;
   const clawHit = l.claw * furyMax * (1 + (l.execute ?? 0));
   const aroundHit = l.breath * furyMax * (l.burn ?? 0) + l.claw * (l.aura ?? 0);
-  const best = Math.max(clawHit, l.tail * furyMax, breathHit) + aroundHit + l.assist;
+  const best = Math.max(clawHit, l.tail * furyMax, breathHit + l.tail * furyMax) + aroundHit + l.assist;
   if (best <= 0 || (l.shielded && !Number.isFinite(shieldBreakAttack(l)))) return Infinity;
   // Until the front enemy falls everyone who has arrived stands (nobody falls
   // before the front one, so no Bloodlust either); each attack heals at most
   // lifesteal x the most one attack can deal.
   const targets = Math.min(l.tailTargets ?? IDLE_CONFIG.combat.tailTargets, size);
-  const maxHeal = (l.lifesteal ?? 0) * (Math.max(clawHit * (1 + (l.cleave ?? 0)), l.tail * furyMax * targets, breathHit * size) + aroundHit * size + l.assist);
+  const maxHeal = (l.lifesteal ?? 0) * (Math.max(clawHit * (1 + (l.cleave ?? 0)), l.tail * furyMax * targets, breathHit * size + l.tail * furyMax * targets) + aroundHit * size + l.assist);
   const k = Math.ceil(l.hp / best - EPSILON);
   // Bites at their weakest (Scaled Wall, and Dread Roar as if always on).
   const free = TALENT_CONFIG.wallFree;

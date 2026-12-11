@@ -88,8 +88,8 @@ export const IDLE_CONFIG = {
     claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 35 },
     // Tail Swipe damage per level: every few attacks, hits everyone around the dragon (0 = not learned)
     tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.15, effectPerLevel: 90 },
-    // Breath damage per level: opens each wave and repeats, hitting every enemy (0 = not learned)
-    breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 70 },
+    // Breath damage per level: long range, a narrow cone at the front enemy, each hit at least a Claw (0 = not learned)
+    breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 120 },
     // +5% attack speed per level (additive on base speed)
     // +5% to all damage (Claws, Tail Swipe, Breath, spirits) per level, multiplying
     // the rest. Replaced Quickening (+5% attack speed), with the same costs, so
@@ -438,11 +438,14 @@ export const IDLE_CONFIG = {
     // the dragon firstArrive seconds into the crowd and the rest one after
     // another, one every gap seconds (all 20 there about 6.5 s after the first).
     // Each one's walk is a slow march: 4.5 s from the far end of the path.
-    // Attacks have range: Claw only reaches the ones that have arrived, Tail
-    // Swipe also the ones within tailReach seconds of arriving, Breath the whole
-    // path. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
+    // Attacks have range: Claw is melee (the front enemy, once it has arrived),
+    // Tail Swipe mid range (the ones around the dragon and those within
+    // tailReach seconds of arriving), Breath long range (anyone within
+    // breathReach seconds: the whole path in sight) but only a narrow cone,
+    // aimed at the front enemy: the ones whose place across the dragon's front
+    // (crowdSide, -1 left .. 1 right) is within breathCone of the front one's. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
     // seconds before they arrive; the rest bite once they're there.
-    crowd: { firstArrive: 4.5, gap: 0.35, tailReach: 0.8, shootRange: 1.0 },
+    crowd: { firstArrive: 4.5, gap: 0.35, tailReach: 0.8, breathReach: 4.5, breathCone: 0.2, shootRange: 1.0 },
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
