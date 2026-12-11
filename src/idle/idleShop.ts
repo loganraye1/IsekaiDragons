@@ -5,6 +5,8 @@
 import { IDLE_CONFIG } from "./idleConfig";
 import type { IdleState } from "./idleState";
 import { idleGoldRate } from "./idleBounties";
+import { forgeCost, forgeRarity } from "./idleGear";
+import { gearOpen } from "./idleUnlocks";
 import { addGoldBoost, createShop, earnStones, shopOf, type ProductId, type ShopAuraId, type ShopItemId, type ShopState } from "./idleShopState";
 
 export * from "./idleShopState";
@@ -34,8 +36,23 @@ export function timeWarpGold(state: IdleState) {
   return idleGoldRate(state) * CFG().items.timeWarp.seconds;
 }
 
+/** Gold that isn't fight gold (time warps, doubled offline gold): kept out of gold bounties' progress. */
+function addBonusGold(state: IdleState, gold: number): IdleState {
+  if (!(gold > 0)) return state;
+  return {
+    ...state,
+    gold: state.gold + gold,
+    goldEarnedThisRun: state.goldEarnedThisRun + gold,
+    bounties: (state.bounties ?? []).map((b) => (b.kind === "gold" ? { ...b, base: b.base + gold } : b)),
+    stats: { ...state.stats, goldEarned: state.stats.goldEarned + gold }
+  };
+}
+
 export function canBuyItem(state: IdleState, id: ShopItemId, day: string) {
   if (state.phase !== "fight") return false;
+  // Doubling offline gold needs the report's gold: doubleOfflineGold.
+  if (id === "offlineDouble") return false;
+  if (id === "freeForge" && !gearOpen(state)) return false;
   if (shopOf(state).stones < CFG().items[id].cost || leftToday(state, id, day) <= 0) return false;
   if (id === "recharge") return abilitiesCooling(state) > 0;
   if (id === "timeWarp") return timeWarpGold(state) > 0;
@@ -48,17 +65,7 @@ export function buyItem(state: IdleState, id: ShopItemId, day: string): IdleStat
   const it = CFG().items;
   const s0 = today(shopOf(state), day);
   let next: IdleState = { ...state, shop: { ...s0, stones: s0.stones - it[id].cost, bought: { ...s0.bought, [id]: (s0.bought[id] ?? 0) + 1 } } };
-  if (id === "timeWarp") {
-    const gold = timeWarpGold(state);
-    next = {
-      ...next,
-      gold: next.gold + gold,
-      goldEarnedThisRun: next.goldEarnedThisRun + gold,
-      // Bought gold isn't fight gold: keep it out of a gold bounty's progress.
-      bounties: (next.bounties ?? []).map((b) => (b.kind === "gold" ? { ...b, base: b.base + gold } : b)),
-      stats: { ...next.stats, goldEarned: next.stats.goldEarned + gold }
-    };
-  }
+  if (id === "timeWarp") next = addBonusGold(next, timeWarpGold(state));
   if (id === "recharge") {
     const now = next.stats.fightSeconds;
     next = { ...next, abilities: Object.fromEntries(Object.entries(next.abilities ?? {}).map(([k, a]) => [k, a && a.activeUntil <= now ? { ...a, readyAt: Math.min(a.readyAt, now) } : a])) };
@@ -67,7 +74,40 @@ export function buyItem(state: IdleState, id: ShopItemId, day: string): IdleStat
   if (id === "shards") next = { ...next, forge: { ...next.forge, shards: next.forge.shards + it.shards.amount } };
   if (id === "essence") next = { ...next, spiritEssence: (next.spiritEssence ?? 0) + it.essence.amount };
   if (id === "adBoost") next = addGoldBoost(next, CFG().adGoldBoostSeconds);
+  if (id === "freeForge") next = { ...next, forge: { ...next.forge, ore: next.forge.ore + forgeCost() } };
   return next;
+}
+
+export function canDoubleOffline(state: IdleState, gold: number, day: string) {
+  return gold > 0 && leftToday(state, "offlineDouble", day) > 0;
+}
+
+/** A rewarded ad on the "while you were away" report: the same gold again. */
+export function doubleOfflineGold(state: IdleState, gold: number, day: string): IdleState {
+  if (!canDoubleOffline(state, gold, day)) return state;
+  const s0 = today(shopOf(state), day);
+  return addBonusGold({ ...state, shop: { ...s0, bought: { ...s0.bought, offlineDouble: (s0.bought.offlineDouble ?? 0) + 1 } } }, gold);
+}
+
+export type ForgeOdds = { rarity: { name: string; chance: number }; slots: Array<{ name: string; chance: number }>; extraTiers: Array<{ name: string; chance: number }>; extras: number };
+
+/**
+ * What a Forge strike can make, as chances (0..1). Shown before Ore is bought
+ * (Apple requires the odds of random paid items to be shown).
+ */
+export function forgeOdds(state: IdleState): ForgeOdds {
+  const g = IDLE_CONFIG.gear;
+  const r = forgeRarity(state);
+  const slots = Object.values(g.slots);
+  const tiers = Object.entries(g.extraTiers) as Array<[string, number]>;
+  const total = tiers.reduce((a, [, w]) => a + w, 0);
+  const tierName: Record<string, string> = { common: "Common", rare: "Rare", veryRare: "Very rare" };
+  return {
+    rarity: { name: g.rarities[r].name, chance: 1 },
+    slots: slots.map((s) => ({ name: s.name, chance: 1 / slots.length })),
+    extraTiers: tiers.map(([t, w]) => ({ name: tierName[t] ?? t, chance: w / total })),
+    extras: g.rarities[r].extras
+  };
 }
 
 /** Auras on sale (the starter pack's isn't). */

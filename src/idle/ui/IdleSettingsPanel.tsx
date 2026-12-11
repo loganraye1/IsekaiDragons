@@ -25,6 +25,7 @@ import { DEV_SAVES, type DevSaveId } from "../devSaves";
 import type { IdlePrefs } from "../idlePrefs";
 import GameIcon, { type IconName } from "./GameIcon";
 import SaveBackupCard from "./SaveBackupCard";
+import { useRestore } from "./useShopActions";
 import appJson from "../../../app.json";
 
 const APP_VERSION = appJson.expo.version;
@@ -43,7 +44,8 @@ export default function IdleSettingsPanel({
   onReplayIntro,
   onImport,
   onLoadDevSave,
-  cloud
+  cloud,
+  shopAction
 }: {
   state: IdleState;
   prefs: IdlePrefs;
@@ -54,6 +56,7 @@ export default function IdleSettingsPanel({
   onImport: (s: IdleState) => void;
   onLoadDevSave: (id: DevSaveId) => void;
   cloud?: IdleLoop["cloud"];
+  shopAction?: IdleLoop["shopAction"];
 }) {
   const [confirm, setConfirm] = useState(false);
   const [tipsReplayed, setTipsReplayed] = useState(false);
@@ -65,6 +68,7 @@ export default function IdleSettingsPanel({
       <Text style={styles.heading}>Settings</Text>
 
       {cloud ? <CloudSaveCard cloud={cloud} /> : null}
+      {shopAction ? <PurchasesCard shopAction={shopAction} /> : null}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Sound & haptics</Text>
@@ -201,6 +205,20 @@ function Row({ label, value }: { label: string; value: string }) {
     <View style={styles.row}>
       <Text style={styles.muted}>{label}</Text>
       <Text style={styles.value}>{value}</Text>
+    </View>
+  );
+}
+
+/** Restore Purchases (Apple requires one): brings back the starter pack, Golden Hoard and Ad-free Rewards. */
+function PurchasesCard({ shopAction }: { shopAction: IdleLoop["shopAction"] }) {
+  const r = useRestore({ shopAction });
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Purchases</Text>
+      <Pressable onPress={() => void r.restore()} disabled={!r.available || r.busy} style={[styles.tipsButton, (!r.available || r.busy) && { opacity: 0.4 }]} accessibilityRole="button">
+        <Text style={styles.tipsText}>{r.busy ? "Restoring…" : "Restore Purchases"}</Text>
+      </Pressable>
+      <Text style={styles.hint}>{r.message ?? (r.available ? "Brings back the starter pack, Golden Hoard and Ad-free Rewards on a new phone or after a reinstall." : "Purchases work in the app from the App Store.")}</Text>
     </View>
   );
 }

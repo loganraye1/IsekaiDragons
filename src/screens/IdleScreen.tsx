@@ -50,6 +50,8 @@ import StatsTab, { type StatsView } from "../idle/ui/StatsTab";
 import AchievementToast from "../idle/ui/AchievementToast";
 import GameIcon from "../idle/ui/GameIcon";
 import GoldIcon from "../idle/ui/GoldIcon";
+import { useAdReward } from "../idle/ui/useShopActions";
+import { canDoubleOffline, doubleOfflineGold } from "../idle/idleShop";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
@@ -179,6 +181,7 @@ export default function IdleScreen() {
               onImport={idle.importSave}
               onLoadDevSave={idle.loadDevSave}
               cloud={idle.cloud}
+              shopAction={idle.shopAction}
             />
           ) : tab === "gear" ? (
             <GearTab idle={idle} />
@@ -236,7 +239,19 @@ function formatDuration(ms: number) {
 
 function OfflineReport({ idle }: { idle: IdleLoop }) {
   const r = idle.offlineReport;
+  const ad = useAdReward(idle);
+  // The report being doubled (by its elapsed time, which is unique per report).
+  const [doubled, setDoubled] = useState<number | null>(null);
+  const [adNote, setAdNote] = useState<string | null>(null);
   if (!r || r.kills <= 0) return null;
+  const isDoubled = doubled === r.elapsedMs;
+  const canDouble = !isDoubled && ad.canWatch && !ad.busy && canDoubleOffline(idle.state, r.goldGained, dayKey(Date.now()));
+  const double = async () => {
+    setAdNote(null);
+    const res = await ad.reward((s, d) => doubleOfflineGold(s, r.goldGained, d));
+    if (res === "ok") setDoubled(r.elapsedMs);
+    else if (res === "unfinished") setAdNote("The ad didn't finish, so no bonus this time.");
+  };
   return (
     <View style={styles.overlay}>
       <View style={styles.reportCard}>
@@ -252,7 +267,8 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
         </View>
         <View style={styles.reportGoldRow}>
           <GoldIcon size={26} />
-          <Text style={styles.reportGold}>+{formatNumber(r.goldGained)} gold</Text>
+          <Text style={styles.reportGold}>+{formatNumber(r.goldGained * (isDoubled ? 2 : 1))} gold</Text>
+          {isDoubled ? <Text style={styles.reportDoubled}>×2</Text> : null}
         </View>
         {IDLE_CONFIG.jewels.order.some((id) => (r.jewels[id] ?? 0) > 0) ? (
           <View style={styles.reportGoldRow}>
@@ -275,6 +291,13 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
             </Text>
           </View>
         ) : null}
+        {canDouble ? (
+          <Pressable onPress={() => void double()} style={styles.reportDouble} accessibilityRole="button" accessibilityLabel={ad.adFree ? "Double the gold" : "Watch a short video to double the gold"}>
+            <GoldIcon size={18} />
+            <Text style={styles.reportDoubleText}>{ad.adFree ? "Double it" : "Watch a video: double it"}</Text>
+          </Pressable>
+        ) : null}
+        {adNote ? <Text style={styles.muted}>{adNote}</Text> : null}
         <Pressable onPress={idle.dismissOfflineReport} style={styles.reportButton}>
           <Text style={styles.reportButtonText}>Collect</Text>
         </Pressable>
@@ -316,5 +339,8 @@ const styles = StyleSheet.create({
   reportJewel: { flexDirection: "row", alignItems: "center", gap: 3 },
   reportGold: { color: c.gold, fontSize: 26, fontWeight: "900" },
   reportButton: { marginTop: 8, backgroundColor: c.gold, borderRadius: uiTheme.radius.sm, paddingVertical: 12, paddingHorizontal: 40 },
-  reportButtonText: { color: c.goldDark, fontWeight: "900", fontSize: 16 }
+  reportButtonText: { color: c.goldDark, fontWeight: "900", fontSize: 16 },
+  reportDouble: { marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: uiTheme.radius.sm, paddingVertical: 10, paddingHorizontal: 20, borderWidth: 1.5, borderColor: c.gold },
+  reportDoubleText: { color: c.gold, fontWeight: "900", fontSize: 14 },
+  reportDoubled: { color: c.green, fontWeight: "900", fontSize: 16 }
 });

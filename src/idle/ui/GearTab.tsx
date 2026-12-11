@@ -33,6 +33,11 @@ import {
 } from "../idleGear";
 import type { IdleLoop } from "../useIdleLoop";
 import GameIcon, { type IconName } from "./GameIcon";
+import ForgeOddsLink from "./ForgeOdds";
+import { useAdReward } from "./useShopActions";
+import { buyItem, canBuyItem, leftToday } from "../idleShop";
+import { dayKey } from "../idleDaily";
+import { arenaInBuild } from "../idleUnlocks";
 
 const c = uiTheme.colors;
 const G = IDLE_CONFIG.gear;
@@ -157,6 +162,8 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
         <Text style={styles.small}>Forge one above: your dragon breathes on the ore, and letting go at the perfect heat raises its stats up to +{Math.round(G.strikes.strikeBonus * 100)}%. Forge all makes every piece you can afford at a plain heat, keeps what beats your gear and salvages the rest.</Text>
         {summary ? <Text style={styles.summary}>{summary}</Text> : null}
         <Text style={styles.small}>Ore comes from stage bosses ({G.ore.boss}), elite waves ({G.ore.elite}), bounties ({G.ore.bounty}) and the daily gift, also while you're away.</Text>
+        <FreeForgeRoll idle={idle} />
+        <ForgeOddsLink state={state} />
       </View>
 
       {/* The piece just forged */}
@@ -186,19 +193,21 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
               <Text style={[styles.loadScore, f.active === i && styles.loadTextOn]}>GS {formatNumber(loadoutGearScore(state, i))}</Text>
               <Text style={[styles.loadSub, f.active === i && styles.loadTextOn]}>
                 {f.active === i ? "fighting" : "tap to use"}
-                {f.arenaLoadout === i ? " · Arena" : ""}
+                {arenaInBuild() && f.arenaLoadout === i ? " · Arena" : ""}
               </Text>
             </Pressable>
           ))}
         </View>
-        <View style={styles.row}>
-          <Text style={styles.small}>Arena dragon uses</Text>
-          {f.loadouts.map((_, i) => (
-            <Pressable key={i} onPress={() => idle.pickArenaLoadout(i)} style={[styles.mini, f.arenaLoadout === i && styles.miniOn]} accessibilityRole="button" accessibilityLabel={`Arena uses loadout ${i + 1}`}>
-              <Text style={[styles.miniText, f.arenaLoadout === i && styles.miniTextOn]}>{i + 1}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {arenaInBuild() ? (
+          <View style={styles.row}>
+            <Text style={styles.small}>Arena dragon uses</Text>
+            {f.loadouts.map((_, i) => (
+              <Pressable key={i} onPress={() => idle.pickArenaLoadout(i)} style={[styles.mini, f.arenaLoadout === i && styles.miniOn]} accessibilityRole="button" accessibilityLabel={`Arena uses loadout ${i + 1}`}>
+                <Text style={[styles.miniText, f.arenaLoadout === i && styles.miniTextOn]}>{i + 1}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.row}>
           <Text style={styles.small}>Copy loadout {f.active + 1} to</Text>
           {f.loadouts.map((_, i) =>
@@ -209,7 +218,11 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
             )
           )}
         </View>
-        <Text style={styles.small}>Each loadout picks a piece per slot: say damage for pushing, gold for farming, crit and dodge for the Arena. Slot levels count in every loadout. Your Arena dragon defends with its loadout's pieces.</Text>
+        <Text style={styles.small}>
+          {arenaInBuild()
+            ? "Each loadout picks a piece per slot: say damage for pushing, gold for farming, crit and dodge for the Arena. Slot levels count in every loadout. Your Arena dragon defends with its loadout's pieces."
+            : "Each loadout picks a piece per slot: say damage for pushing a new stage, gold for farming one. Slot levels count in every loadout."}
+        </Text>
       </View>
 
       {/* Slots */}
@@ -416,6 +429,28 @@ function BagCard({ idle }: { idle: IdleLoop }) {
         ) : null}
       </View>
       <Text style={styles.small}>Kept pieces wait here (up to {G.bagMax} unused). Tap a slot above to swap one in.</Text>
+    </View>
+  );
+}
+
+/** One free Forge roll a day (Ore for one strike) for a rewarded ad, or free with Ad-free Rewards. */
+function FreeForgeRoll({ idle }: { idle: IdleLoop }) {
+  const ad = useAdReward(idle);
+  const [note, setNote] = useState<string | null>(null);
+  const day = dayKey(Date.now());
+  if (!ad.canWatch || leftToday(idle.state, "freeForge", day) <= 0) return null;
+  const can = !ad.busy && canBuyItem(idle.state, "freeForge", day);
+  const run = async () => {
+    setNote(null);
+    const r = await ad.reward((s, d) => buyItem(s, "freeForge", d));
+    if (r === "unfinished") setNote("The ad didn't finish, so no free roll this time.");
+  };
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.small, { flex: 1 }]}>{note ?? (ad.adFree ? "Your free Forge roll for today is ready." : "Free Forge roll: watch a short video for one strike's Ore, once a day.")}</Text>
+      <Pressable onPress={() => void run()} disabled={!can} style={({ pressed }) => [styles.button, !can && styles.buttonOff, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Free Forge roll">
+        <Text style={[styles.buttonText, !can && styles.buttonTextOff]}>{ad.verb}</Text>
+      </Pressable>
     </View>
   );
 }

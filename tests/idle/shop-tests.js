@@ -77,6 +77,26 @@ const DAY = "2027-03-01";
   let ads = drake(); for (let i = 0; i < 10; i++) ads = Sh.buyItem(ads, "adBoost", DAY);
   ok(Sh.shopOf(ads).bought.adBoost === C.items.adBoost.limit, "ad bonuses stop at 6 a day");
 
+  // Free bonuses for a rewarded ad: a Forge roll a day, doubled offline gold
+  const G = loadTs("idleGear");
+  const ff = Sh.buyItem(drake(), "freeForge", DAY);
+  ok(ff.forge.ore === drake().forge.ore + G.forgeCost() && Sh.dragonstones(ff) === 0, "the free Forge roll gives one strike's Ore");
+  ok(Sh.buyItem(ff, "freeForge", DAY) === ff, "one free Forge roll a day");
+  ok(Sh.leftToday(Sh.buyItem(ff, "freeForge", "2027-03-02"), "freeForge", "2027-03-02") === 0 && Sh.leftToday(ff, "freeForge", "2027-03-02") === 1, "the free roll comes back the next day");
+  const hatchling = drake({ tier: 0, evolvePath: [], stats: { ...S.createStats(0), evolves: 0 } });
+  ok(Sh.buyItem(hatchling, "freeForge", DAY) === hatchling, "no free Forge roll before the Forge opens");
+  const g0 = drake({ gold: 100 });
+  const od = Sh.doubleOfflineGold(g0, 5000, DAY);
+  ok(od.gold === 5100 && od.stats.goldEarned === g0.stats.goldEarned + 5000, "doubling offline gold adds the same gold again");
+  ok(Sh.buyItem(g0, "offlineDouble", DAY) === g0 && Sh.doubleOfflineGold(g0, 0, DAY) === g0, "offline doubling only through a report with gold");
+  let od3 = g0; for (let i = 0; i < 5; i++) od3 = Sh.doubleOfflineGold(od3, 10, DAY);
+  ok(od3.gold === 130, "offline gold doubles at most 3 times a day");
+  // Forge odds (shown before any Ore is bought)
+  const odds = Sh.forgeOdds(drake());
+  const sum = (xs) => xs.reduce((t, x) => t + x.chance, 0);
+  ok(odds.rarity.chance === 1 && Math.abs(sum(odds.slots) - 1) < 1e-9 && Math.abs(sum(odds.extraTiers) - 1) < 1e-9, `Forge odds add up: ${odds.rarity.name}, ${odds.slots.length} slots, ${odds.extraTiers.map((t) => t.name + " " + t.chance).join(", ")}`);
+  ok(odds.rarity.name === IDLE_CONFIG.gear.rarities[G.forgeRarity(drake())].name, "the odds name the rarity the Forge actually makes");
+
   // Kept through Rebirth; saved and cleaned
   const rb = S.rebirth({ ...st, tier: 4, evolvePath: [0, 0, 0, 0], stage: 999, goldEarnedThisRun: 1e60 }, () => 0.3);
   ok(rb.depth === 1 && Sh.dragonstones(rb) === 500 + C.earn.rebirth && Sh.ownsProduct(rb, "starter_pack"), "a Rebirth keeps purchases and pays 100");

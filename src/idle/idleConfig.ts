@@ -379,7 +379,10 @@ export const IDLE_CONFIG = {
       shards: { name: "Shard bundle", cost: 50, limit: 5, amount: 40 },
       essence: { name: "Spirit essence", cost: 80, limit: 3, amount: 5 },
       // Free: a finished rewarded ad (or Ad-free Rewards) gives double gold for adGoldBoostSeconds.
-      adBoost: { name: "Double gold", cost: 0, limit: 6 }
+      adBoost: { name: "Double gold", cost: 0, limit: 6 },
+      // Free for a rewarded ad: double the gold from one offline report, and one Forge roll's Ore a day.
+      offlineDouble: { name: "Double offline gold", cost: 0, limit: 3 },
+      freeForge: { name: "Free Forge roll", cost: 0, limit: 1 }
     },
     // Auras sold for Dragonstones (cosmetic). starterOnly: only in the starter pack.
     auras: {

@@ -4,6 +4,7 @@
 // the deepest climbers. Rules in idleEvents.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { arenaInBuild } from "../idleUnlocks";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { uiTheme } from "../../constants/theme";
 import { setReplay, useReplay } from "../arenaReplay";
@@ -193,7 +194,7 @@ export default function EventTab({ idle }: { idle: IdleLoop }) {
                   : it.id === "piece"
                     ? "top rolls; arrives at the Forge to Equip or Keep"
                     : it.id === "aura"
-                      ? "a glow around your dragon, in fights and the Arena"
+                      ? arenaInBuild() ? "a glow around your dragon, in fights and the Arena" : "a glow around your dragon in fights"
                       : "shown on your Arena card and the leaderboards"}
               </Text>
             </View>

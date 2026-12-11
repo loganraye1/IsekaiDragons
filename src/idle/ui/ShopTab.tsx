@@ -10,6 +10,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG } from "../idleConfig";
 import { dayKey } from "../idleDaily";
+import { forgeCost } from "../idleGear";
 import { setAura } from "../idleEvents";
 import { formatNumber } from "../formatNumber";
 import {
@@ -33,8 +34,10 @@ import {
 } from "../idleShop";
 import { pastFirstEvolve } from "../idleUnlocks";
 import type { IdleLoop } from "../useIdleLoop";
-import { adsAvailable, showRewarded } from "../../services/ads";
+import { gearOpen } from "../idleUnlocks";
 import { buyProduct, listProducts, purchaseHistory, purchasesAvailable } from "../../services/purchases";
+import ForgeOddsLink from "./ForgeOdds";
+import { useAdReward, useRestore } from "./useShopActions";
 import GameIcon, { type IconName } from "./GameIcon";
 import GoldIcon from "./GoldIcon";
 
@@ -76,34 +79,25 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
     else if (!r.cancelled) setNote(r.message ?? "The purchase didn't go through. You weren't charged.");
   }, [shopAction]);
 
-  const restore = useCallback(async () => {
-    setBusy("restore");
+  const restorer = useRestore(idle);
+  const ad = useAdReward(idle);
+  const [adFor, setAdFor] = useState<ShopItemId | null>(null);
+  const watchAd = useCallback(async (id: ShopItemId) => {
+    setAdFor(id);
     setNote(null);
-    const txs = await purchaseHistory(true);
-    setBusy(null);
-    const changed = shopAction((s) => catchUpPurchases(s, txs, Date.now(), true), "collect");
-    setNote(changed ? "Purchases restored." : "Nothing to restore: everything you own is already here.");
-  }, [shopAction]);
-
-  const watchAd = useCallback(async () => {
-    setBusy("adBoost");
-    setNote(null);
-    // Ad-free Rewards: the bonus without the video.
-    const earned = ownsProduct(state, "adfree_rewards") || (await showRewarded());
-    setBusy(null);
-    if (earned) shopAction((s, d) => buyItem(s, "adBoost", d), "collect");
-    else setNote("The ad didn't finish, so no bonus this time.");
-  }, [shopAction, state]);
+    const r = await ad.reward((s, d) => buyItem(s, id, d));
+    setAdFor(null);
+    if (r === "unfinished") setNote("The ad didn't finish, so no bonus this time.");
+  }, [ad]);
 
   const boost = goldBoostLeft(state);
   const showStarter = pastFirstEvolve(state) && !ownsProduct(state, "starter_pack");
-  const adFree = ownsProduct(state, "adfree_rewards");
-  const adsLeft = leftToday(state, "adBoost", day);
-  const canAd = state.phase === "fight" && adsLeft > 0 && (adFree || adsAvailable());
+  const adFree = ad.adFree;
+  const anyBusy = busy !== null || ad.busy || restorer.busy;
 
   const realButton = (id: ProductId) => {
     const price = prices[id];
-    const disabled = !store || !price || busy !== null;
+    const disabled = !store || !price || anyBusy;
     return (
       <Pressable
         onPress={() => void buyReal(id)}
@@ -126,7 +120,26 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
     </Pressable>
   );
 
-  const item = (id: ShopItemId, icon: IconName | "gold", title: string, detail: string) => {
+  const adRow = (id: ShopItemId, icon: IconName | "gold", title: string) => {
+    const left = leftToday(state, id, day);
+    const can = ad.canWatch && canBuyItem(state, id, day) && !anyBusy;
+    return (
+      <View key={id} style={styles.row}>
+        <View style={styles.iconBox}>{icon === "gold" ? <GoldIcon size={24} /> : <GameIcon name={icon} size={26} />}</View>
+        <View style={styles.rowBody}>
+          <Text style={styles.rowTitle}>{title}</Text>
+          <Text style={styles.rowDetail}>
+            {adFree ? "Ad-free Rewards: no video needed" : "Watch a short video"} · {left} left today
+          </Text>
+        </View>
+        <Pressable onPress={() => void watchAd(id)} disabled={!can} style={[styles.buy, !can && styles.dim]} accessibilityRole="button" accessibilityLabel={`${ad.verb}: ${title}`}>
+          {adFor === id ? <ActivityIndicator size="small" color={c.goldDark} /> : <Text style={styles.buyText}>{ad.verb}</Text>}
+        </Pressable>
+      </View>
+    );
+  };
+
+  const item = (id: ShopItemId, icon: IconName | "gold", title: string, detail: string, extra?: React.ReactNode) => {
     const it = SHOP.items[id];
     const left = leftToday(state, id, day);
     const can = canBuyItem(state, id, day);
@@ -139,6 +152,7 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
             {detail}
             {it.limit ? ` · ${left} left today` : ""}
           </Text>
+          {extra}
         </View>
         {stoneButton(`${it.cost}`, it.cost, can, () => shopAction((s, d) => buyItem(s, id, d)), `Buy ${it.name} for ${it.cost} Dragonstones`)}
       </View>
@@ -168,21 +182,9 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
       ) : null}
       {note ? <Text style={styles.note}>{note}</Text> : null}
 
-      <Text style={styles.section}>Free bonus</Text>
-      <View style={styles.row}>
-        <View style={styles.iconBox}>
-          <GoldIcon size={24} />
-        </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle}>Double gold for {SHOP.adGoldBoostSeconds / 60} minutes</Text>
-          <Text style={styles.rowDetail}>
-            {adFree ? "Ad-free Rewards: no video needed" : "Watch a short video"} · {adsLeft} left today
-          </Text>
-        </View>
-        <Pressable onPress={() => void watchAd()} disabled={!canAd || busy !== null} style={[styles.buy, (!canAd || busy !== null) && styles.dim]} accessibilityRole="button" accessibilityLabel="Get double gold">
-          {busy === "adBoost" ? <ActivityIndicator size="small" color={c.goldDark} /> : <Text style={styles.buyText}>{adFree ? "Claim" : "Watch"}</Text>}
-        </Pressable>
-      </View>
+      <Text style={styles.section}>Free bonuses</Text>
+      {adRow("adBoost", "gold", `Double gold for ${SHOP.adGoldBoostSeconds / 60} minutes`)}
+      {gearOpen(state) ? adRow("freeForge", "anvil", "Free Forge roll (Ore for one strike)") : null}
 
       <Text style={styles.section}>Offers</Text>
       {!store ? <Text style={styles.rowDetail}>Purchases work in the app from the App Store. Dragonstones you've earned can be spent here anywhere.</Text> : null}
@@ -242,7 +244,7 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
       <Text style={styles.section}>Spend Dragonstones</Text>
       {item("timeWarp", "hourglass", "Time warp", `${formatNumber(timeWarpGold(state))} gold now (2 hours of fighting)`)}
       {item("recharge", "quickening", "Recharge abilities", abilitiesCooling(state) > 0 ? `Ready ${abilitiesCooling(state)} cooling ${abilitiesCooling(state) === 1 ? "ability" : "abilities"} now` : "Nothing is cooling down")}
-      {item("ore", "anvil", `Ore crate · ${SHOP.items.ore.amount} Ore`, "Every forged piece is your Forge's current rarity")}
+      {item("ore", "anvil", `Ore crate · ${SHOP.items.ore.amount} Ore`, `${SHOP.items.ore.amount / forgeCost()} Forge strikes`, <ForgeOddsLink state={state} />)}
       {item("shards", "anvil", `Shard bundle · ${SHOP.items.shards.amount} Shards`, "Levels your gear slots")}
       {item("essence", "essence", `Spirit essence · ${SHOP.items.essence.amount}`, "Levels your spirits")}
 
@@ -269,9 +271,10 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
         );
       })}
 
-      <Pressable onPress={() => void restore()} disabled={!store || busy !== null} style={[styles.restore, (!store || busy !== null) && styles.dim]} accessibilityRole="button">
-        <Text style={styles.restoreText}>{busy === "restore" ? "Restoring…" : "Restore Purchases"}</Text>
+      <Pressable onPress={() => void restorer.restore()} disabled={!store || anyBusy} style={[styles.restore, (!store || anyBusy) && styles.dim]} accessibilityRole="button">
+        <Text style={styles.restoreText}>{restorer.busy ? "Restoring…" : "Restore Purchases"}</Text>
       </Pressable>
+      {restorer.message ? <Text style={styles.note}>{restorer.message}</Text> : null}
       <Text style={styles.fine}>Dragonstones earned in play: daily gift, bounties, achievements, Evolve and Rebirth.</Text>
     </ScrollView>
   );
