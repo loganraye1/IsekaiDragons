@@ -40,6 +40,12 @@
       "expo-asset"
     ],
     "icon": "./assets/app/icon.png",
-    "backgroundColor": "#160c2f"
+    "backgroundColor": "#160c2f",
+    "extra": {
+      "eas": {
+        "projectId": "61e01fab-abe1-46c7-b2fe-2aee60dbb618"
+      }
+    },
+    "owner": "loganraye1"
   }
 }
