@@ -192,7 +192,8 @@ export function parseSave(raw: unknown): IdleState | null {
       const old = (parsed as { enemyDamageTaken?: unknown }).enemyDamageTaken;
       if (typeof old === "number" && Number.isFinite(old) && old > 0) loaded.waveDamage[loaded.killsInStage % W] = old;
     }
-    loaded.waveAttacks = Number.isInteger(parsed.waveAttacks) && (parsed.waveAttacks as number) >= 0 ? (parsed.waveAttacks as number) : 0;
+    // A wave that no longer fits (a save from before the stage changed shape) starts over.
+    loaded.waveAttacks = okWave && Number.isInteger(parsed.waveAttacks) && (parsed.waveAttacks as number) >= 0 ? (parsed.waveAttacks as number) : 0;
     loaded.wavePhase = Number.isInteger(parsed.wavePhase) && (parsed.wavePhase as number) >= 0 ? (parsed.wavePhase as number) % rotationLength() : 0;
     delete (loaded as { enemyDamageTaken?: unknown }).enemyDamageTaken;
     // Enemies hit back (saves from before it start healthy, not retreated).

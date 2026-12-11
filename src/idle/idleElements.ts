@@ -20,7 +20,7 @@ export const SIGNATURE: Record<IdleElement, SignatureInfo> = {
   water: { name: "Freeze", color: "#7fd8ff", short: "Freezes enemies part of the time: they bite less and take more damage." },
   earth: { name: "Armor Break", color: "#b8d46a", short: "Hits crack armor for extra damage, Tail Swipe most. Armored elites lose some armor." },
   light: { name: "Radiance", color: "#ffe28a", short: "Extra crit chance and healing; Breath and Tail Swipe shine brighter." },
-  dark: { name: "Poison", color: "#b884ff", short: "Poison builds up for extra damage, three times as much on the stage's last wave." }
+  dark: { name: "Poison", color: "#b884ff", short: "Poison builds up for extra damage, three times as much on the stage boss." }
 };
 
 /** The signature effect's strength (0 before an egg is chosen). */
@@ -91,6 +91,6 @@ export function signatureText(element: IdleElement, s: number) {
     case "light":
       return `+${pct(s * cfg.radianceCrit)} crit chance, +${pct(s * cfg.radianceHeal)} lifesteal; Breath and Tail Swipe +${pct(s)}`;
     case "dark":
-      return `Hits +${pct(s)} poison damage, +${pct(3 * s)} on the stage's last wave`;
+      return `Hits +${pct(s)} poison damage, +${pct(3 * s)} on the stage boss`;
   }
 }

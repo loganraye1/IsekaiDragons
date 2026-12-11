@@ -1702,8 +1702,11 @@ function KillRow({ state }: { state: IdleState }) {
   const sizes = stageWaves(state.stage, state.depth, state.tier);
   const total = sizes.reduce((a, b) => a + b, 0);
   const starts = sizes.map((_, w) => sizes.slice(0, w).reduce((a, b) => a + b, 0));
-  const eliteStart = currentWave({ ...state, killsInStage: total - 1 }).trait ? starts[starts.length - 1] : Infinity;
-  const eliteColor = eliteStart < Infinity ? ELITE_LOOK[currentWave({ ...state, killsInStage: total - 1 }).trait as EliteTrait].color : undefined;
+  // The elite wave (the crowd, or a Giant in the boss's place) is coloured from its first slot to its last.
+  const eliteW = starts.map((st) => currentWave({ ...state, killsInStage: st })).find((w) => w.trait);
+  const eliteStart = eliteW ? eliteW.start : Infinity;
+  const eliteEnd = eliteW ? eliteW.start + eliteW.size : Infinity;
+  const eliteColor = eliteW ? ELITE_LOOK[eliteW.trait as EliteTrait].color : undefined;
   return (
     <View style={styles.killRow}>
       {Array.from({ length: total }, (_, i) => {
@@ -1720,7 +1723,7 @@ function KillRow({ state }: { state: IdleState }) {
               isLast && styles.killDotBoss,
               isLast && current && styles.killDotBossCurrent,
               // Elite wave: outlined in its trait's color.
-              i >= eliteStart && !isLast && { borderColor: eliteColor },
+              i >= eliteStart && i < eliteEnd && !isLast && { borderColor: eliteColor },
               // A small gap between the waves.
               i > 0 && starts.includes(i) && styles.killDotWaveGap,
               total > 10 && styles.killDotSmall

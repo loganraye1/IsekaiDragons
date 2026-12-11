@@ -64,7 +64,7 @@ export function relicEffectText(id: RelicId, level: number) {
     case "discount":
       return `Upgrades cost ${pct(Math.min(0.9, amount))} less`;
     case "bossGold":
-      return `Stage-end kills pay +${pct(amount)} gold`;
+      return `Stage bosses pay +${pct(amount)} of a kill's gold`;
     case "soulfireGold":
       return `+${pct(amount)} gold per soulfire`;
     case "depthGold":
@@ -88,7 +88,7 @@ export function relicEffectText(id: RelicId, level: number) {
     case "dodge":
       return `+${pct(amount)} dodge`;
     case "bossDamage":
-      return `+${pct(amount)} damage to the stage's last wave`;
+      return `+${pct(amount)} damage to the stage boss`;
     case "element":
       return `+${pct(amount)} signature power (Burn, Freeze, Armor Break, Radiance or Poison)`;
   }

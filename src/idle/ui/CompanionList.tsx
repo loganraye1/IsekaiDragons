@@ -48,7 +48,7 @@ export function perkText(stat: RelicStat | FormStat, amount: number) {
     case "gold":
       return `+${pct(amount)} gold per kill`;
     case "bossGold":
-      return `Stage-end kills pay +${pct(amount)} gold`;
+      return `Stage bosses pay +${pct(amount)} of a kill's gold`;
     case "discount":
       return `Upgrades & companions ${pct(amount)} cheaper`;
     case "offline":

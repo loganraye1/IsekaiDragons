@@ -342,8 +342,10 @@ export function loadout(state: IdleState): Loadout {
   const vs = 1 + adv.damage;
   // One big enemy: a Giant has the whole wave's HP and bite; a Zone Guardian its own multiples.
   const { waveSize } = IDLE_CONFIG.combat;
-  const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : 1;
-  const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : 1;
+  // The stage boss, alone after the crowd, has bossHp x an enemy's HP and bossBite x its bite.
+  const lone = isBossWave(state.stage, state.depth, wave, state.tier);
+  const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : lone ? IDLE_CONFIG.enemy.bossHp : 1;
+  const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : lone ? IDLE_CONFIG.enemy.bossBite : 1;
   return {
     claw: clawDamage(state) * (trait === "armored" ? sig.armoredClaw : 1) * boss * sig.claw * vs,
     tail: tailDamage(state) * boss * sig.tail * vs,
@@ -410,24 +412,32 @@ export function eliteTrait(stage: number, depth = 0): EliteTrait | null {
 }
 
 /**
- * Wave sizes of a stage: two waves of waveSize. A Swarm elite's last wave is
- * bigger; a Giant elite's and a Zone Guardian's last wave is one enemy.
+ * Wave sizes of a stage: one big crowd, then the stage boss on its own (one
+ * enemy). A Swarm elite's crowd is bigger; on a Giant elite or Zone Guardian
+ * stage the Giant or Guardian takes the boss's place.
  */
 export function stageWaves(stage: number, depth = 0, tier?: number): number[] {
-  const waveSize = ordinaryWaveSize(tier);
-  const perStage = Math.round(IDLE_CONFIG.enemy.killsPerStage / waveSize);
-  const sizes = new Array<number>(perStage).fill(waveSize);
+  const crowd = ordinaryWaveSize(tier);
   const trait = eliteTrait(stage, depth);
-  if (trait === "swarm") sizes[perStage - 1] = Math.max(waveSize + 1, Math.round((IDLE_CONFIG.elites.swarmSize * waveSize) / IDLE_CONFIG.combat.waveSize));
-  if (trait === "giant" || isGuardianStage(stage)) sizes[perStage - 1] = 1;
-  return sizes;
+  const swarm = Math.max(crowd + 1, Math.round((IDLE_CONFIG.elites.swarmSize * crowd) / IDLE_CONFIG.combat.waveSize));
+  return [trait === "swarm" ? swarm : crowd, 1];
 }
 
-/** Enemies in an ordinary wave (a crowd) for a form (tier): small crowds as a Hatchling, bigger later. Full size if no tier given. */
+/** Which wave of a stage carries its elite trait: the crowd, or for a Giant the last (the Giant itself). */
+function traitWave(trait: EliteTrait | null, waves: number) {
+  return trait === "giant" ? waves - 1 : 0;
+}
+
+/** True for an ordinary stage boss's wave: the last, one enemy, not a Giant or Zone Guardian. */
+export function isBossWave(stage: number, depth: number, wave: WaveInfo, tier?: number) {
+  return !wave.guardian && wave.trait !== "giant" && wave.index === stageWaves(stage, depth, tier).length - 1;
+}
+
+/** Enemies in a stage's crowd for a form (tier); the latest form's if no tier given. */
 export function ordinaryWaveSize(tier?: number) {
-  const { waveSizes, waveSize } = IDLE_CONFIG.combat;
-  if (tier === undefined) return waveSize;
-  return waveSizes[Math.min(Math.max(0, tier), waveSizes.length - 1)];
+  const { waveSizes } = IDLE_CONFIG.combat;
+  const last = waveSizes.length - 1;
+  return waveSizes[Math.min(Math.max(0, tier ?? last), last)];
 }
 
 /** Enemies in a stage (the last one is the stage-end boss). */
@@ -437,14 +447,15 @@ export function stageKills(stage: number, depth = 0, tier?: number) {
 
 export type WaveInfo = { index: number; start: number; size: number; trait: EliteTrait | null; guardian: boolean };
 
-/** The wave holding kill slot `killsInStage` of a stage: its index, first slot, size and trait (last wave only). */
+/** The wave holding kill slot `killsInStage` of a stage: its index, first slot, size and elite trait (on the wave that has it). */
 export function waveAt(stage: number, depth: number, killsInStage: number, tier?: number): WaveInfo {
   const sizes = stageWaves(stage, depth, tier);
   let start = 0;
   for (let i = 0; i < sizes.length; i += 1) {
     if (killsInStage < start + sizes[i] || i === sizes.length - 1) {
       const last = i === sizes.length - 1;
-      return { index: i, start, size: sizes[i], trait: last ? eliteTrait(stage, depth) : null, guardian: last && isGuardianStage(stage) };
+      const trait = eliteTrait(stage, depth);
+      return { index: i, start, size: sizes[i], trait: i === traitWave(trait, sizes.length) ? trait : null, guardian: last && isGuardianStage(stage) };
     }
     start += sizes[i];
   }
@@ -650,7 +661,9 @@ function applyKills(state: IdleState, n: number): IdleState {
     ? IDLE_CONFIG.zones.guardianGold
     : wave.trait !== null
       ? IDLE_CONFIG.elites.goldMultiplier * (wave.trait === "giant" ? IDLE_CONFIG.combat.waveSize : 1)
-      : 1;
+      : isBossWave(state.stage, state.depth, wave, state.tier)
+        ? IDLE_CONFIG.enemy.bossGold
+        : 1;
   const reward = killReward(state) * (n * elite + (stageEnd ? statBonus(state, "bossGold") : 0));
   let stage = state.stage;
   let killsInStage = state.killsInStage + n;

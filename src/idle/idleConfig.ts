@@ -432,8 +432,8 @@ export const IDLE_CONFIG = {
   combat: {
     // A full wave (and a Giant's size in HP and gold).
     waveSize: 10,
-    // Enemies per ordinary wave (a crowd) by form: clumps of 5 as a Hatchling, 10 from Drake on.
-    waveSizes: [5, 10, 10, 10, 10],
+    // Enemies in a stage's crowd by form (the boss follows on its own).
+    waveSizes: [20, 20, 20, 20, 20],
     // How a crowd comes in: it walks down the path as one clump, the first one
     // reaching the dragon firstArrive seconds into the crowd and the rest right
     // behind it, one every gap seconds (a crowd of 10 all there within 0.75 s).
@@ -459,10 +459,14 @@ export const IDLE_CONFIG = {
     // max HP to the dragon per second. The dragon heals fully between waves; if
     // a wave brings it down it drops back a stage and farms there until it
     // would survive the next one.
-    biteShare: 0.05,
+    biteShare: 0.025,
     baseGoldPerKill: 1.25,
     goldGrowthPerStage: 1.08,
-    killsPerStage: 20
+    // A crowd of 20, then the boss alone (bossHp x an enemy's HP, bossBite x its bite, paying bossGold x).
+    killsPerStage: 21,
+    bossHp: 5,
+    bossBite: 3,
+    bossGold: 5
   },
 
   evolve: {
@@ -544,7 +548,7 @@ export const IDLE_CONFIG = {
       // Upgrades cost 12% less per level (60% at level 5)
       coralLedger: { name: "Coral Ledger", floor: "water", stat: "discount", effectPerLevel: 0.12 },
       // The stage-end kill pays +100% gold per level (one kill in ten, so ~+10% gold)
-      graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 2 },
+      graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 3 },
       // +5% gold per soulfire point per level
       emberCrown: { name: "Ember Crown", floor: "fire", stat: "soulfireGold", effectPerLevel: 0.05 },
       // Dark relics first drop on Rebirth (the Ancient run is fought on the Dark floor).

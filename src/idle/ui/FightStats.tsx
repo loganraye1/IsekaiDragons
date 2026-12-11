@@ -18,7 +18,7 @@ const ROWS: Array<{ stat: CombatStat; label: string; hint: string }> = [
   { stat: "doubleStrike", label: "Combo", hint: "Chance to strike again at once." },
   { stat: "lifesteal", label: "Lifesteal", hint: "Heals this share of the damage each attack deals." },
   { stat: "dodge", label: "Dodge", hint: "Enemies bite this much less." },
-  { stat: "bossDamage", label: "Last-wave damage", hint: "More damage to each stage's last wave (boss, elite, guardian)." },
+  { stat: "bossDamage", label: "Boss damage", hint: "More damage to each stage's boss (or its Giant or Zone Guardian)." },
   { stat: "element", label: "Signature power", hint: "Makes the signature effect stronger." }
 ];
 
