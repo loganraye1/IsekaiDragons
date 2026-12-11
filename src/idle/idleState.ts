@@ -308,9 +308,16 @@ export function tailDamage(state: IdleState) {
   return (state.upgrades.tail ?? 0) * IDLE_CONFIG.upgrades.tail.effectPerLevel * milestoneMultiplier(state.upgrades.tail ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "tail")) * talentMods(state.talents).tail;
 }
 
-/** Breath damage to every enemy in the wave (0 until learned). */
+/** How many raw Claws a Breath hit is worth at this Breath level (0 until learned). */
+export function breathPower(level: number) {
+  return level > 0 ? IDLE_CONFIG.combat.breathBasePower + (level - 1) * IDLE_CONFIG.upgrades.breath.effectPerLevel : 0;
+}
+
+/** Breath damage to each enemy in its cone (0 until learned): a multiple of the raw Claw (no Claw-only bonuses), with Breath's own. */
 export function breathDamage(state: IdleState) {
-  return (state.upgrades.breath ?? 0) * IDLE_CONFIG.upgrades.breath.effectPerLevel * milestoneMultiplier(state.upgrades.breath ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "breath")) * talentMods(state.talents).breath;
+  const { dragon, upgrades } = IDLE_CONFIG;
+  const rawClaw = (dragon.baseDamagePerHit + state.upgrades.claws * upgrades.claws.effectPerLevel) * milestoneMultiplier(state.upgrades.claws);
+  return rawClaw * breathPower(state.upgrades.breath ?? 0) * damageMultiplier(state) * (1 + attackBonus(state, "breath")) * talentMods(state.talents).breath;
 }
 
 /** Companions' assist: added to the front enemy on every attack. */

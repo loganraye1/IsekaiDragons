@@ -46,6 +46,7 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   ok(d5.filter((x) => x === 3).length === IDLE_CONFIG.combat.tailTargets, "tail hits at most the ring");
   ok(C.tailTargetsOf(0) === 4 && C.tailTargetsOf(1) === 5 && C.tailTargetsOf(4) === 8, "Tail Swipe reaches 4 as a Hatchling, one more per Evolve (8 for an Ancient)");
   ok(S.enemyBite(1) === S.enemyHp(1) * IDLE_CONFIG.enemy.biteShare * IDLE_CONFIG.enemy.biteRampFrom && S.enemyBite(10) === S.enemyHp(10) * IDLE_CONFIG.enemy.biteShare && S.enemyBite(5, 1) === S.enemyHp(5, 1) * IDLE_CONFIG.enemy.biteShare, "bites ease in over the first stages (full from stage 10, and on later floors)");
+  { const base = { ...fight({ stage: 50 }), upgrades: { claws: 200, breath: 0 } }; const b1 = S.breathDamage({ ...base, upgrades: { claws: 200, breath: 1 } }), b21 = S.breathDamage({ ...base, upgrades: { claws: 200, breath: 21 } }), c400 = S.breathDamage({ ...base, upgrades: { claws: 400, breath: 1 } }); ok(S.breathDamage(base) === 0 && S.breathPower(1) === 2 && near(b21 / b1, (2 + 20 * 0.05) / 2) && c400 > b1 * 1.5, "Breath = raw Claw x (2 + 5% a level after the first): every level counts, and it grows with Claws"); }
   const d6 = new Array(10).fill(0);
   C.strike({ ...L, tail: 0, breath: 4, interval: 0.5 }, 8, d6, 0); // 4 s in: nobody has arrived, all 10 within breathReach
   ok(d6.every((x, i) => x === (C.inBreathCone(0, i) ? 4 : 0)), "breath is long range: its cone reaches up the path, before anyone arrives");

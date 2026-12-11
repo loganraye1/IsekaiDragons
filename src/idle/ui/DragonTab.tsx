@@ -23,6 +23,7 @@ import {
   clawDamage,
   tailDamage,
   breathDamage,
+  breathPower,
   nextMilestone,
   nextStarscaleStage,
   rebirthMinStage,
@@ -72,8 +73,8 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
     case "breath": {
       const every = IDLE_CONFIG.combat.breathEvery;
       return level === 0
-        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack on every enemy around the dragon and close by`
-        : `${formatNumber(breathDamage(state))} damage to every enemy around the dragon and close by · ultimate, charged by ${every} attacks (carries between waves)${milestoneNote(level)}`;
+        ? `Learn it: an ultimate your attacks charge, unleashed every ${every}th attack: a long, narrow cone of flame at the front enemy, ${IDLE_CONFIG.combat.breathBasePower}x your Claws`
+        : `${formatNumber(breathDamage(state))} damage (${breathPower(level).toFixed(2)}x your Claws, +${Math.round(u.effectPerLevel * 100)}% a level) to each enemy in its cone · every ${every}th attack, widening as the dragon evolves`;
     }
     case "ferocity":
       return `+${Math.round(level * u.effectPerLevel * 100)}% damage · Claws, Tail Swipe, Breath and spirits all hit harder`;

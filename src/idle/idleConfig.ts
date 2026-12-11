@@ -88,8 +88,12 @@ export const IDLE_CONFIG = {
     claws: { name: "Claws", baseCost: 10, costGrowth: 1.15, effectPerLevel: 35 },
     // Tail Swipe damage per level: every few attacks, hits everyone around the dragon (0 = not learned)
     tail: { name: "Tail Swipe", baseCost: 60, costGrowth: 1.15, effectPerLevel: 90 },
-    // Breath damage per level: long range, a narrow cone at the front enemy, each hit at least a Claw (0 = not learned)
-    breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 120 },
+    // Breath: long range, a narrow cone at the front enemy. Each hit is a multiple of
+    // the dragon's raw Claw damage (combat.breathBasePower once learned, + this much
+    // per level after the first), so every level counts however far Claws have
+    // climbed. It was a flat 120 a level floored at a Claw, which made levels
+    // worthless once Claws pulled ahead: the sim stopped at Breath 1. (0 = not learned)
+    breath: { name: "Breath", baseCost: 150, costGrowth: 1.15, effectPerLevel: 0.05 },
     // +5% attack speed per level (additive on base speed)
     // +5% to all damage (Claws, Tail Swipe, Breath, spirits) per level, multiplying
     // the rest. Replaced Quickening (+5% attack speed), with the same costs, so
@@ -453,6 +457,8 @@ export const IDLE_CONFIG = {
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
+    // A learned Breath hits for this many raw Claws (upgrades.breath adds per level).
+    breathBasePower: 2,
     tailEvery: 4,
     // Tail Swipe hits everyone around the dragon, up to this many as a Hatchling,
     // tailTargetsPerForm more with each Evolve (4, 5, 6, 7, 8); Wide Sweep adds on top.
