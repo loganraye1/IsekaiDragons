@@ -26,7 +26,7 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { arrivedBy, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrivedBy, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
@@ -173,7 +173,7 @@ export type IdleState = {
   // Attacks into the Breath/Tail rotation when the current wave began; carries across waves.
   wavePhase?: number;
   attackTimer: number; // seconds since the last attack landed
-  // Damage the dragon has taken in this wave (it heals fully between waves).
+  // Damage the dragon has taken in this stage (it heals fully when a stage ends, or when knocked back).
   dragonDamage: number;
   // Fell and dropped back a stage: it repeats the stage it's on until it would
   // survive the next one (checked at each stage end).
@@ -475,36 +475,53 @@ export function enemyBite(stage: number, depth = 0) {
   return enemyHp(stage, depth) * IDLE_CONFIG.enemy.biteShare;
 }
 
-/** Damage the hardest fresh wave of `stage` would deal before it's cleared (Infinity if it can't be). */
+/** The most damage the dragon has taken at once over `stage`, from full HP, the waves adding up (Infinity if it can't be cleared). */
 export function waveHurtAt(state: IdleState, stage = state.stage) {
+  // The damage carries from wave to wave (it heals only when the stage ends):
+  // what it has taken by the end of the stage's last wave.
+  let carried = 0;
   let worst = 0;
   let start = 0;
   for (const size of stageWaves(stage, state.depth, state.tier)) {
-    worst = Math.max(worst, waveHurt(loadout({ ...state, stage, killsInStage: start }), size));
+    const l = loadout({ ...state, stage, killsInStage: start });
+    worst = Math.max(worst, carried + waveHurt(l, size));
+    carried += waveHurtEnd(l, size);
     start += size;
   }
   return worst;
 }
 
 /**
- * Would the dragon live through every wave of `stage` (each from full HP)?
+ * Would the dragon live through every wave of `stage` (from full HP, the damage adding up)?
  * Checked at every point of the attack rotation a wave can start on: against
  * a crowd, when the Breath lands matters, and the rotation can't be foreseen.
  */
 export function survivesStage(state: IdleState, stage = state.stage) {
   const maxHp = dragonMaxHp(state);
   const len = rotationLength();
-  let start = 0;
-  for (const size of stageWaves(stage, state.depth, state.tier)) {
-    const l = loadout({ ...state, stage, killsInStage: start });
-    for (let p = 0; p < len; p += 1) if (!waveSafe({ ...l, phase: p }, maxHp, size)) return false;
-    start += size;
+  const waves = stageWaves(stage, state.depth, state.tier);
+  // From full HP at the start of the stage, whatever point of the rotation it
+  // starts on: the damage carries from wave to wave (it heals only when the
+  // stage ends). With lifesteal, carrying damage in only lets it heal more, so
+  // adding up each wave's fresh run is on the safe side.
+  for (let p = 0; p < len; p += 1) {
+    let hurt = 0;
+    let phase = p;
+    let start = 0;
+    for (const size of waves) {
+      const l = { ...loadout({ ...state, stage, killsInStage: start }), phase };
+      if (!waveSafe(l, maxHp - hurt, size)) return false;
+      hurt += waveHurtEnd(l, size);
+      phase = (phase + waveAttacks(l, size)) % len;
+      start += size;
+    }
   }
   return true;
 }
 
-/** True when the dragon (at full HP, attack timer 0) outlasts a fresh wave with this loadout. */
+/** True when the dragon (with hp left, attack timer 0) outlasts a fresh wave with this loadout. */
 function waveSafe(l: Loadout, maxHp: number, size: number) {
+  if (maxHp <= 0) return false;
   const limit = maxHp * (1 - 1e-9);
   return waveHurtFloor(l, size) < limit && waveHurt(l, size) < limit;
 }
@@ -764,15 +781,21 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     const front0 = s.killsInStage - wave.start;
 
     // 1. At the start of a wave: the whole wave at once when it fits in the
-    // time left. Only waves the dragon lives through (from full HP, timer 0).
-    if (front0 === 0 && s.waveAttacks === 0 && waveSafe(l, dragonMaxHp(s), W)) {
+    // time left. Only waves the dragon lives through (from the HP it has left,
+    // timer 0). With lifesteal, only from full HP (its healing stops at full,
+    // so a run from part-way down isn't simply the fresh run added on).
+    const h0 = s.dragonDamage ?? 0;
+    const healing = !!(l.lifesteal || l.killHeal);
+    if (front0 === 0 && s.waveAttacks === 0 && (h0 <= 0 || !healing) && waveSafe(l, dragonMaxHp(s) - h0, W)) {
       const perWave = waveSeconds(l, W);
       // attackTimer can exceed a new, shorter interval right after a Quickening buy.
       const first = Math.max(0, perWave - s.attackTimer);
       if (Number.isFinite(perWave) && t + EPSILON >= first) {
         const perWaveAttacks = waveAttacks(l, W);
         s = applyKills(s, W);
-        s = { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + perWaveAttacks) % rotationLength(), attackTimer: 0, dragonDamage: 0 };
+        // Healed only when the stage is over (its count back to 0); otherwise the damage carries into the next wave.
+        const after = s.killsInStage === 0 ? 0 : h0 + waveHurtEnd(l, W);
+        s = { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + perWaveAttacks) % rotationLength(), attackTimer: 0, dragonDamage: after };
         kills += W;
         attacks += perWaveAttacks;
         lastAttack = attackKind(l, perWaveAttacks);
@@ -842,7 +865,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
     }
     s =
       front >= W
-        ? { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + a) % rotationLength(), attackTimer: 0, dragonDamage: 0 }
+        ? { ...s, waveDamage: freshWave(currentWave(s).size), waveAttacks: 0, wavePhase: ((s.wavePhase ?? 0) + a) % rotationLength(), attackTimer: 0, dragonDamage: s.killsInStage === 0 ? 0 : hurt }
         : { ...s, waveDamage: damage, waveAttacks: a, attackTimer: timer, dragonDamage: hurt };
   }
 

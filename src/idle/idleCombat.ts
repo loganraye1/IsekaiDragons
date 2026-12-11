@@ -207,7 +207,7 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
 // With lifesteal the dragon heals as it attacks, so its worst moment (peak)
 // is no longer the end of the wave: then the run also tracks the peak damage,
 // which needs the bite and interval in the key.
-const waveCache = new Map<string, { attacks: number; standing: number; peak: number }>();
+const waveCache = new Map<string, { attacks: number; standing: number; peak: number; end: number }>();
 
 function freshWaveRun(l: Loadout, size: number) {
   const steal = l.lifesteal ?? 0;
@@ -237,7 +237,7 @@ function freshWaveRun(l: Loadout, size: number) {
       front = next;
     } else front = strike(l, a, damage, front);
   }
-  const result = front < size ? { attacks: Infinity, standing: Infinity, peak: Infinity } : { attacks: a, standing, peak };
+  const result = front < size ? { attacks: Infinity, standing: Infinity, peak: Infinity, end: Infinity } : { attacks: a, standing, peak, end: hurt };
   if (waveCache.size > 4000) waveCache.clear();
   waveCache.set(key, result);
   return result;
@@ -294,6 +294,18 @@ export function waveHurt(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize)
   // Without healing damage only grows, so the peak is the total.
   if (!(l.lifesteal ?? 0) && !(l.killHeal ?? 0)) return freshWaveRun(l, size).standing * l.interval * bite;
   return freshWaveRun(l, size).peak;
+}
+
+/**
+ * Damage the dragon is left with after clearing a fresh wave from full HP (no
+ * healing: everything it took; with lifesteal, what's left once it's healed).
+ * Carried into the next wave of the stage: it heals only when the stage ends.
+ */
+export function waveHurtEnd(l: Loadout, size: number = IDLE_CONFIG.combat.waveSize): number {
+  const bite = l.bite ?? 0;
+  if (bite <= 0) return 0;
+  if (!(l.lifesteal ?? 0) && !(l.killHeal ?? 0)) return freshWaveRun(l, size).standing * l.interval * bite;
+  return freshWaveRun(l, size).end;
 }
 
 /** Seconds to clear a fresh wave. */
