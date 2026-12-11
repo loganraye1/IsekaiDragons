@@ -159,6 +159,8 @@ Three native services, each behind a small wrapper in `src/services/` (`*.native
 | Google AdMob | `react-native-google-mobile-ads` | App IDs in `app.json` (Google's sample IDs for now); `EXPO_PUBLIC_ADMOB_REWARDED_IOS` (and `_ANDROID`) | Opt-in rewarded ads only, non-personalized (no tracking prompt). Dev builds always show test ads |
 | Sentry | `@sentry/react-native` | `EXPO_PUBLIC_SENTRY_DSN` | Crash reports from release builds (off in dev); no personal data |
 
+RevenueCat has two keys. Development builds use the **Test Store** key (`test_…`) from `.env`, so the shop can be tried with no App Store products; release builds never start with a test key (RevenueCat refuses to run that way). TestFlight and store builds use the App Store key (`appl_…`) from `eas.json` (`preview` and `production`).
+
 Native packages only take effect after a new development build (`npx eas-cli build --platform ios --profile development`). Builds skip Sentry's source-map upload (`SENTRY_DISABLE_AUTO_UPLOAD` in `eas.json`) until a Sentry auth token is set up.
 
 ## Releasing to TestFlight

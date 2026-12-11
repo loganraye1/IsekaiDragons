@@ -17,6 +17,9 @@ export function purchasesAvailable() {
 
 export async function initPurchases(appUserId?: string) {
   if (ready || !inOwnBuild || !KEY) return;
+  // A Test Store key (test_...) is for development builds only: RevenueCat
+  // refuses to run a release build with one, so the store just stays off there.
+  if (KEY.startsWith("test_") && !__DEV__) return;
   try {
     Purchases.configure({ apiKey: KEY, appUserID: appUserId });
     ready = true;
