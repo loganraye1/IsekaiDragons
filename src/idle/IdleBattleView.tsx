@@ -28,7 +28,7 @@ const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light:
 import { gearStat } from "./idleGear";
 import { arriveTime, breathEveryOf, crowdSide, inBreathCone, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES } from "./idleRoster";
-import { type LaneProp, laneGroundArt } from "../constants/laneArt";
+import { type LaneProp, laneDragonArt, laneEnemyArt, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
 import {
   waveAt,
@@ -336,6 +336,14 @@ export default function IdleBattleView({
   // so it reaches to about the crest of the path (farFeet), repeated up it.
   const ground = laneGroundArt[floor];
   useEffect(preloadGround, []);
+  // This stage's and the next one's enemies, fetched ahead (all of them at once is too much for a phone).
+  useEffect(() => {
+    for (const st of [state.stage, state.stage + 1]) {
+      const n = stageKills(st, state.depth, state.tier);
+      for (let i = 0; i < n; i += 1) prefetchArt(enemyFor(floor, st, i, state.tier, i === n - 1).image);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floor, state.stage, state.tier, state.depth]);
   // Tilted well back, so the far end of the path is about an eighth as wide as
   // the near end (about how small enemies are when they come over the crest).
   const GROUND_TILT = 60;
@@ -355,6 +363,11 @@ export default function IdleBattleView({
   const [coinBursts, setCoinBursts] = useState<CoinBurstInfo[]>([]);
   // Where each enemy is on screen right now (they walk on their own clock), so one that falls mid-walk falls where it is.
   const walkers = useRef(new Map<string, () => Walk>()).current;
+  // Where an enemy's feet are on screen right now (its walk so far), or its spot if it hasn't set off.
+  const feetNow = (m: Place & { key: string }) => {
+    const w = walkers.get(m.key)?.();
+    return w ? -w.y - ((w.s - 1) * m.box) / 2 : m.feet;
+  };
   const [goldText, setGoldText] = useState("");
   // Jewels that just dropped: each pops out of the fallen enemy and floats up.
   const [jewelPops, setJewelPops] = useState<Array<{ id: number; jewel: JewelId; n: number; x: number }>>([]);
@@ -429,8 +442,10 @@ export default function IdleBattleView({
     setDamageFloats((list) => [...list.slice(-(MAX_DAMAGE_FLOATS - 1)), f]);
   }
 
-  function playAttack(kind: AttackKind) {
+  function playAttack(kind: AttackKind, landed = true) {
     const s = latest.current;
+    // A Claw with nobody in reach yet (melee: the front enemy hasn't reached the dragon) is no swing at all.
+    if (kind === "claw" && !landed) return;
     cue(kind);
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     if (dSheet?.anims[kind]) setDragonAct((a) => ({ kind, id: a.id + 1 }));
@@ -537,7 +552,8 @@ export default function IdleBattleView({
           }
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
-          playAttack(lastKills.lastAttack);
+          // A Claw only lands on an enemy that has reached the dragon (or the one it just felled).
+          playAttack(lastKills.lastAttack, lastKills.lastAttack !== "claw" || crowdAround(state) > 0 || lastKills.kills > 0);
           setHit({ id: killId, kind: lastKills.lastAttack });
         }
         if (lastKills.kills > 0) {
@@ -659,7 +675,11 @@ export default function IdleBattleView({
   // ---- Motion curves ----
   // Claw: a lunge up the lane. Breath: a kick back down.
   // It leaps up the path to meet the front enemy (looming a little bigger), then settles back.
-  const lungeY = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, -height * 0.11, -height * 0.1, 0] });
+  // Toward the front enemy, wherever it stands round the dragon (a short leap, never past it).
+  const clawDx = frontSlot?.around ? Math.max(-width * 0.18, Math.min(width * 0.18, (frontSlot.cx - laneCx) * 0.45)) : 0;
+  const clawDy = frontSlot?.around ? Math.max(-height * 0.11, Math.min(height * 0.05, -(frontSlot.feet - ringCy) * 0.5)) : -height * 0.06;
+  const lungeY = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, clawDy, clawDy * 0.9, 0] });
+  const lungeX = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, clawDx, clawDx * 0.9, 0] });
   const lungeScale = lunge.interpolate({ inputRange: [0, 0.3, 1], outputRange: [1, 1.07, 1] });
   // Tail Swipe steps into the crowd as it turns.
   const stepY = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -height * 0.03, 0] });
@@ -725,7 +745,7 @@ export default function IdleBattleView({
         <>
           {/* The far end of the path, over the zone's painting; the ground's far edge fades into it. */}
           {ground.horizon ? (
-            <Image source={ground.horizon} resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: groundTop - height * 0.1 }} />
+            <Horizon key={`hz${floor}`} image={ground.horizon} bottom={groundTop - height * 0.1} />
           ) : null}
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
@@ -832,7 +852,11 @@ export default function IdleBattleView({
         colors={["rgba(10,8,20,0)", "rgba(10,8,20,0.45)", "rgba(10,8,20,0)"]}
         style={{ position: "absolute", left: 0, right: 0, bottom: farFeet - height * 0.06, height: height * 0.16, zIndex: 1 }}
       />
-      {[...marchers].sort((a, b) => b.feet - a.feet).map((m) => (
+      {/* Drawn far to near by where each one is now (not where it's headed: one still walking in stays behind the ones it's coming up on). */}
+      {marchers
+        .map((m) => ({ m, now: feetNow(m) }))
+        .sort((a, b) => b.now - a.now)
+        .map(({ m, now }) => (
         <LaneEnemy
           key={m.key}
           slot={m}
@@ -843,13 +867,13 @@ export default function IdleBattleView({
           laneCx={laneCx}
           crestFeet={farFeet + height * 0.03}
           toward={m.around || m.crowd ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
-          inFront={(m.around === "melee" || m.crowd) && m.feet < ringCy}
+          inFront={now < ringCy}
           hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i, fightL.cone) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
           shield={shielded}
           enterAfter={flewAt.current + 650}
         />
-      ))}
+        ))}
       {/* The ones hanging back shoot at the dragon */}
       {rush
         ? null
@@ -887,7 +911,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateY: lungeY }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }, { scale: glideScale }]
+            transform: [{ translateY: lungeY }, { translateX: lungeX }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }, { scale: glideScale }]
           }
         ]}
       >
@@ -1496,18 +1520,45 @@ function Landmarks({ props, width, height, laneCx, stripW, tileH, planeH, perspe
   );
 }
 
+/** Art that has been drawn once (so drawing it again needn't wait for it). */
+const loadedArt = new Set<ImageSourcePropType>();
+
+/** The far end of the path: shown once loaded (faded in the first time), never half drawn. */
+function Horizon({ image, bottom }: { image: ImageSourcePropType; bottom: number }) {
+  const known = loadedArt.has(image);
+  const shown = useRef(new Animated.Value(known ? 1 : 0)).current;
+  const onLoad = () => {
+    loadedArt.add(image);
+    Animated.timing(shown, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  };
+  return (
+    <Animated.Image source={image} onLoad={known ? undefined : onLoad} resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom, opacity: shown }} />
+  );
+}
+
 /** Every floor's ground and horizon, fetched once ahead of need, so a new floor's path is ready when the dragon gets there. */
 let groundPreloaded = false;
 function preloadGround() {
   if (groundPreloaded) return;
   groundPreloaded = true;
-  // Every floor's ground and horizon, and every sprite sheet (so a sheet's first frames don't show blank).
+  // Every floor's ground and horizon, every enemy's and dragon's art, and every
+  // sprite sheet (so nothing's first frames show blank).
   const sources = [
     ...Object.values(laneGroundArt).flatMap((g) => [g?.image, g?.horizon]),
+    ...Object.values(laneEnemyArt),
+    ...Object.values(laneDragonArt),
     ...Object.values(enemySheets).map((sh) => sh?.image),
     ...Object.values(dragonSheets).map((sh) => sh?.image)
   ];
-  sources.forEach((src) => {
+  sources.forEach(prefetchArt);
+}
+
+/** Start fetching one picture (once), so it's there when it's first drawn. */
+const prefetched = new Set<ImageSourcePropType>();
+function prefetchArt(src: ImageSourcePropType | undefined) {
+  if (!src || prefetched.has(src)) return;
+  prefetched.add(src);
+  {
     // resolveAssetSource is native only (the web gets a uri or a number straight from require).
     try {
       const resolve = (Image as { resolveAssetSource?: (s: ImageSourcePropType) => { uri?: string } | undefined }).resolveAssetSource;
@@ -1516,7 +1567,7 @@ function preloadGround() {
     } catch {
       // Only a head start: the image still loads when it's drawn.
     }
-  });
+  }
 }
 
 function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
@@ -1544,17 +1595,21 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
   // The strip's left and right edges fade out in steps, outermost faintest.
   const SIDE = [0.2, 0.45, 0.72];
   const EDGE_PART = 0.3; // of the strip's half-width
-  // Hidden until the strip has loaded, then faded in whole (not slice by slice as each one gets it).
-  const shown = useRef(new Animated.Value(0)).current;
-  const showing = useRef(false);
+  // Hidden until the strip has loaded, then faded in whole (not slice by slice as
+  // each one gets it). A strip that has loaded before shows straight away.
+  const known = loadedArt.has(image);
+  const shown = useRef(new Animated.Value(known ? 1 : 0)).current;
+  const showing = useRef(known);
   const show = () => {
+    loadedArt.add(image);
     if (showing.current) return;
     showing.current = true;
-    Animated.timing(shown, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(shown, { toValue: 1, duration: 200, useNativeDriver: true }).start();
   };
   useEffect(() => {
-    const t = setTimeout(show, 1500);
+    const t = setTimeout(show, 700);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width, height: top, opacity: shown }}>
@@ -1851,3 +1906,6 @@ const styles = StyleSheet.create({
   tier: { position: "absolute", bottom: 6, left: 10, color: c.text, fontSize: 11, fontWeight: "800", opacity: 0.85, zIndex: 5, ...shadow },
   tierLevel: { color: "#d7c2ff", fontSize: 11, fontWeight: "900" },
 });
+
+// A head start: fetch the art while the app is still opening.
+preloadGround();
