@@ -7,10 +7,23 @@
 // All game math lives in src/idle/; screens only read state and call actions.
 
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState, type ComponentProps } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
+
+/**
+ * The fight, kept mounted (path, enemies and dragon stay loaded) while a tab's
+ * scene covers it: hidden, it stops re-rendering, and catches up when shown again.
+ */
+const KeptBattle = memo(
+  (props: ComponentProps<typeof IdleBattleView> & { hidden: boolean }) => (
+    <View pointerEvents={props.hidden ? "none" : "auto"} style={[StyleSheet.absoluteFill, props.hidden && { opacity: 0 }]}>
+      <IdleBattleView state={props.state} lastKills={props.lastKills} width={props.width} height={props.height} />
+    </View>
+  ),
+  (a, b) => a.hidden && b.hidden && a.width === b.width && a.height === b.height
+);
 import ForgeScene from "../idle/scenes/ForgeScene";
 import DenScene from "../idle/scenes/DenScene";
 import VaultScene from "../idle/scenes/VaultScene";
@@ -147,8 +160,9 @@ export default function IdleScreen() {
       <StatusBar style="light" />
       <View style={[styles.column, { width: stageWidth }]}>
         <View style={{ width: stageWidth, height: stageHeight }}>
-          {/* The fight keeps running under a tab's scene; only its drawing stops (smoother scenes). */}
-          {scene ?? <IdleBattleView state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />}
+          {/* The fight keeps running under a tab's scene, still mounted (nothing to reload coming back); hidden, it doesn't redraw. */}
+          <KeptBattle hidden={!!scene} state={idle.state} lastKills={idle.lastKills} width={stageWidth} height={stageHeight} />
+          {scene ? <View style={StyleSheet.absoluteFill}>{scene}</View> : null}
         </View>
         {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). Battle only. */}
         {scene ? null : <AbilityBar idle={idle} top={58} />}
