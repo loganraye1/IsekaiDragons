@@ -434,15 +434,15 @@ export const IDLE_CONFIG = {
     waveSize: 10,
     // Enemies in a stage's crowd by form (the boss follows on its own).
     waveSizes: [20, 20, 20, 20, 20],
-    // How a crowd comes in: it walks down the path as one clump, the first one
-    // reaching the dragon firstArrive seconds into the crowd and the rest right
-    // behind it, one every gap seconds (a crowd of 10 all there within 0.75 s).
-    // It's a slow march: 4.5 s from the far end of the path.
+    // How a crowd comes in: it trickles down the path, the first one reaching
+    // the dragon firstArrive seconds into the crowd and the rest one after
+    // another, one every gap seconds (all 20 there about 6.5 s after the first).
+    // Each one's walk is a slow march: 4.5 s from the far end of the path.
     // Attacks have range: Claw only reaches the ones that have arrived, Tail
     // Swipe also the ones within tailReach seconds of arriving, Breath the whole
     // path. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
     // seconds before they arrive; the rest bite once they're there.
-    crowd: { firstArrive: 4.5, gap: 0.08, tailReach: 0.8, shootRange: 1.0 },
+    crowd: { firstArrive: 4.5, gap: 0.35, tailReach: 0.8, shootRange: 1.0 },
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,

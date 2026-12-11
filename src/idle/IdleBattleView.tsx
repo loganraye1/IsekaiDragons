@@ -236,7 +236,8 @@ export default function IdleBattleView({
         pushHold(k);
         continue;
       }
-      if (eta > WALK_SECONDS) break;
+      // Not over the crest yet: they trickle in, each coming into sight when it sets off.
+      if (eta > WALK_SECONDS) continue;
       const { cx, feet } = spotOf(k);
       spots.push({ i: wave.start + k, cx, feet, around: null, d: 0.15, eta: Math.max(0, eta) * 1000, stage: state.stage });
     }
@@ -247,7 +248,7 @@ export default function IdleBattleView({
     // enemy on its own side. The next stage's enemies only appear once the
     // dragon has cleared this one and flown on.
     const coming: Array<{ i: number; stage: number }> = [];
-    for (let j = wave.start + k; j < stageKills(state.stage, state.depth, state.tier); j += 1) {
+    for (let j = wave.start + wave.size; j < stageKills(state.stage, state.depth, state.tier); j += 1) {
       // The boss: held back (above) in its own crowd, unseen before it.
       if (j === bossI && !waveAt(state.stage, state.depth, j, state.tier).guardian) {
         if (bossK < wave.size && !spots.some((p) => p.i === j && p.stage === state.stage)) pushHold(bossK);
@@ -1088,21 +1089,21 @@ function LaneEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Round the dragon it bounces at it like mad: hop after hop, each one a lunge in (each on its own beat).
+  // Round the dragon it holds its spot and hops in to attack every so often, each on its own beat.
   const melee = (slot.around === "melee" || slot.crowd) && !rush;
   useEffect(() => {
     if (!melee) return;
     const j = jitter(slot.key);
-    const up = 95 + (j - 0.85) * 120;
+    const up = 130 + (j - 0.85) * 120;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(lunge, { toValue: 1, duration: up, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(lunge, { toValue: 0, duration: up * 1.25, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.delay(40 + (1.15 - j) * 260)
+        Animated.delay(550 + (1.15 - j) * 1500)
       ])
     );
     lunge.setValue(0);
-    const start = setTimeout(() => loop.start(), (j - 0.85) * 900);
+    const start = setTimeout(() => loop.start(), (j - 0.85) * 3000);
     return () => {
       clearTimeout(start);
       loop.stop();
@@ -1110,28 +1111,7 @@ function LaneEnemy({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [melee]);
-  // Pressed round the dragon it never stands still: it shuffles to and fro around it, jostling for a way in.
-  const mill = useRef(new Animated.Value(0.5)).current;
-  useEffect(() => {
-    if (!melee) return;
-    const j = jitter(`${slot.key}m`);
-    const half = 700 + (j - 0.85) * 3000;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(mill, { toValue: 1, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(mill, { toValue: 0, duration: half * 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(mill, { toValue: 0.5, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [melee]);
   const dist = toward ? Math.max(1, Math.hypot(toward.x, toward.y)) : 1;
-  // Round the dragon (across the line to it), a bit either way, and a little in and out.
-  const millReach = slot.box * 0.45;
-  const millX = mill.interpolate({ inputRange: [0, 1], outputRange: toward ? [(toward.y / dist) * millReach, (-toward.y / dist) * millReach] : [0, 0] });
-  const millY = mill.interpolate({ inputRange: [0, 0.5, 1], outputRange: toward ? [(-toward.x / dist) * millReach * 0.5, (toward.y / dist) * millReach * 0.15, (toward.x / dist) * millReach * 0.5] : [0, 0, 0] });
   const reach = Math.min(slot.box * 0.4, dist * 0.3);
   const lungeX = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.x / dist) * reach : 0] });
   const lungeY = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.y / dist) * reach : 0] });
@@ -1229,7 +1209,7 @@ function LaneEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: 0, width: size, height: size, zIndex: inFront ? 4 : 2, opacity },
-        { transform: [{ translateX: x }, { translateY: y }, { translateX: millX }, { translateY: millY }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
+        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
       ]}
     >
       {/* A soft shadow on the ground under it (it stays down while the body moves) */}
