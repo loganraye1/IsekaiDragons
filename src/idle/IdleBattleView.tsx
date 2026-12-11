@@ -114,8 +114,8 @@ function jitter(key: string) {
 const STRIDE_MS = 900;
 // Below this many seconds per kill, waves fall faster than anyone could walk in: they rush in instead.
 const RUSH_KILL_SECONDS = 0.45;
-// The ones arriving within this many seconds are already walking down to the dragon (the rest wait in the pack).
-const WALK_SECONDS = 2.6;
+// The ones arriving within this many seconds are already walking down to the dragon (the rest are further out).
+const WALK_SECONDS = 5;
 // The landmarks beside the path repeat every this many ground strips.
 const LANDMARK_LOOP = 6;
 
@@ -598,6 +598,32 @@ export default function IdleBattleView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frontKey, bossFront]);
 
+  // Hits taken: a red "-N" springs off the dragon and it flashes red (a few a second at most, the HP lost since the last one).
+  const hpNow = dragonHp(state);
+  const hpSeen = useRef(hpNow);
+  const hpLost = useRef(0);
+  const hpShownAt = useRef(0);
+  const [hurtFloats, setHurtFloats] = useState<Array<{ id: number; text: string; x: number }>>([]);
+  const hurtFlash = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const lost = hpSeen.current - hpNow;
+    hpSeen.current = hpNow;
+    if (lost <= 0) return;
+    hpLost.current += lost;
+    const now = Date.now();
+    if (now - hpShownAt.current < 380) return;
+    hpShownAt.current = now;
+    const amount = hpLost.current;
+    hpLost.current = 0;
+    setHurtFloats((list) => [...list.slice(-5), { id: now, text: `-${formatNumber(Math.max(1, Math.round(amount)))}`, x: (Math.random() - 0.5) * dragonSize * 0.6 }]);
+    hurtFlash.setValue(0);
+    Animated.timing(hurtFlash, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    hurt.setValue(0);
+    Animated.timing(hurt, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hpNow]);
+  const hurtFlashOpacity = hurtFlash.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.75, 0] });
+
   // ---- Idle bob; paused while the app is backgrounded ----
   useEffect(() => {
     const loop = Animated.loop(
@@ -876,12 +902,26 @@ export default function IdleBattleView({
           ))
         ) : null}
         {backArt ? (
-          <Image source={backArt} resizeMode="contain" style={{ width: dragonSize, height: dragonSize }} />
+          <View>
+            <Image source={backArt} resizeMode="contain" style={{ width: dragonSize, height: dragonSize }} />
+            {/* Hit: the dragon flashes red */}
+            <Animated.Image source={backArt} resizeMode="contain" style={{ position: "absolute", left: 0, top: 0, width: dragonSize, height: dragonSize, tintColor: "#ff2236", opacity: hurtFlashOpacity }} />
+          </View>
         ) : (
           <DragonImage element={dragonElement(state.element)} stage={art.stage} dragonClass={look.dragonClass} path={look.path} size={dragonSize} style={styles.faceRight} />
         )}
       </Animated.View>
 
+      {/* Damage the dragon takes, springing off it in red */}
+      {hurtFloats.map((f) => (
+        <FloatingNumber
+          key={`hurt${f.id}`}
+          text={f.text}
+          color="#ff4d5e"
+          style={[{ left: laneCx + f.x - 22, bottom: groundHeight + dragonSize * 0.7 }, styles.hurtText]}
+          onDone={() => setHurtFloats((list) => list.filter((g) => g.id !== f.id))}
+        />
+      ))}
       {/* Damage numbers over the front of the wave */}
       {damageFloats.map((f) => (
         <FloatingNumber
@@ -1756,6 +1796,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 999
   },
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
+  hurtText: { fontSize: 17 },
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   gold: { color: c.gold, fontWeight: "900", fontSize: 20, ...shadow },
   jewelPop: { position: "absolute", width: 80, alignItems: "center", zIndex: 6 },

@@ -132,7 +132,7 @@ export const IDLE_CONFIG = {
     fromZone: { giant: 2 } as Partial<Record<EliteTrait, number>>,
     goldMultiplier: 5,
     // Swarm: the elite wave has this many enemies instead of waveSize
-    swarmSize: 7,
+    swarmSize: 14,
     // Armored: Claw damage x this (Tail Swipe and Breath do full damage)
     armoredClaw: 0.5,
     // Swift: enemies bite x this
@@ -431,17 +431,18 @@ export const IDLE_CONFIG = {
   cloudBackupMs: 120_000,
   combat: {
     // A full wave (and a Giant's size in HP and gold).
-    waveSize: 5,
-    // Enemies per ordinary wave (a crowd) by form: small crowds as a Hatchling, bigger ones later.
-    waveSizes: [3, 4, 5, 10, 10],
+    waveSize: 10,
+    // Enemies per ordinary wave (a crowd) by form: clumps of 5 as a Hatchling, 10 from Drake on.
+    waveSizes: [5, 10, 10, 10, 10],
     // How a crowd comes in: it walks down the path as one clump, the first one
     // reaching the dragon firstArrive seconds into the crowd and the rest right
     // behind it, one every gap seconds (a crowd of 10 all there within 0.75 s).
+    // It's a slow march: 4.5 s from the far end of the path.
     // Attacks have range: Claw only reaches the ones that have arrived, Tail
     // Swipe also the ones within tailReach seconds of arriving, Breath the whole
     // path. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
     // seconds before they arrive; the rest bite once they're there.
-    crowd: { firstArrive: 1.6, gap: 0.08, tailReach: 0.8, shootRange: 1.0 },
+    crowd: { firstArrive: 4.5, gap: 0.08, tailReach: 0.8, shootRange: 1.0 },
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
@@ -451,16 +452,17 @@ export const IDLE_CONFIG = {
   },
 
   enemy: {
-    baseHp: 5,
+    // 20 per stage, each half the HP and gold they had at 10 a stage (the same stage in all).
+    baseHp: 2.5,
     hpGrowthPerStage: 1.1,
     // Enemies hit back: every enemy still standing deals this share of its own
     // max HP to the dragon per second. The dragon heals fully between waves; if
     // a wave brings it down it drops back a stage and farms there until it
     // would survive the next one.
     biteShare: 0.05,
-    baseGoldPerKill: 2.5,
+    baseGoldPerKill: 1.25,
     goldGrowthPerStage: 1.08,
-    killsPerStage: 10
+    killsPerStage: 20
   },
 
   evolve: {
@@ -542,7 +544,7 @@ export const IDLE_CONFIG = {
       // Upgrades cost 12% less per level (60% at level 5)
       coralLedger: { name: "Coral Ledger", floor: "water", stat: "discount", effectPerLevel: 0.12 },
       // The stage-end kill pays +100% gold per level (one kill in ten, so ~+10% gold)
-      graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 1 },
+      graniteHeart: { name: "Granite Heart", floor: "earth", stat: "bossGold", effectPerLevel: 2 },
       // +5% gold per soulfire point per level
       emberCrown: { name: "Ember Crown", floor: "fire", stat: "soulfireGold", effectPerLevel: 0.05 },
       // Dark relics first drop on Rebirth (the Ancient run is fought on the Dark floor).
