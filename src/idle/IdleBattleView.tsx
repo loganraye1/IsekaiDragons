@@ -63,6 +63,7 @@ import { formatNumber } from "./formatNumber";
 import type { KillBatch } from "./useIdleLoop";
 import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
+import { BreathFx, ClawFx, TailFx, fxPalette } from "./ui/AttackFx";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
@@ -414,6 +415,8 @@ export default function IdleBattleView({
   // Animation lengths follow the real fight speed, never longer than one attack.
   const attackIntervalMs = 1000 / attacksPerSecond(state);
   const swingMs = clampMs(attackIntervalMs * 0.8, 160, 420);
+  // Breath gets a little longer to roar (still within one attack).
+  const breathMs = clampMs(attackIntervalMs * 0.95, 240, 700);
 
   function addDamageFloat(text: string, kind: AttackKind, crit = false) {
     floatId.current += 1;
@@ -426,7 +429,12 @@ export default function IdleBattleView({
     cue(kind);
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     anim.setValue(0);
-    Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? swingMs * 1.2 : swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? breathMs : swingMs, easing: kind === "breath" ? Easing.linear : Easing.out(Easing.quad), useNativeDriver: true }).start();
+    // Breath shakes the screen.
+    if (kind === "breath") {
+      shake.setValue(0);
+      Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
+    }
     // Crits are shown, not simulated: the fight uses the average (critMultiplier),
     // so a shown hit is the average / that, or a crit's share of it.
     const avg = critMultiplier(s);
@@ -686,11 +694,11 @@ export default function IdleBattleView({
   const breathTop = farthest ? farthest.feet + sizeOf(farthest) * 0.75 : farFeet;
   const breathLength = Math.max(60, breathTop - mouthY);
   const breathThick = Math.min(130, dragonSize * 0.55);
-  const breathOpacity = breathPulse.interpolate({ inputRange: [0, 0.12, 0.75, 1], outputRange: [0, 1, 0.9, 0] });
+  const breathOpacity = breathPulse.interpolate({ inputRange: [0, 0.12, 0.6, 1], outputRange: [0, 0.55, 0.45, 0] });
+  const breathGlow = breathPulse.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.14, 0.08, 0] });
+  const fx = fxPalette(state.element);
   const breathX = breathPulse.interpolate({ inputRange: [0, 1], outputRange: [-breathLength * 0.3, 0] });
   const breathScaleX = breathPulse.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.3, 1, 1.04] });
-  const swooshOpacity = twist.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 0.95, 0.6, 0] });
-  const swooshScale = twist.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.4, 1, 1.08] });
   const goldY = goldFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -48] });
   const goldOpacity = goldFloat.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
   // Tail Swipe: a sweep round the ring (the ones it hits).
@@ -866,15 +874,21 @@ export default function IdleBattleView({
         </Animated.View>
       ) : null}
 
-      {/* Tail Swipe: a white sweep round the ring of enemies around the dragon */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.swoosh,
-          { left: swooshLeft, width: swooshRight - swooshLeft, bottom: ringCy - ringRy * 0.4, height: ringRy * 1.6 + frontSize * 0.4, borderRadius: 999 },
-          { opacity: swooshOpacity, transform: [{ scaleX: swooshScale }] }
-        ]}
+      {/* Breath: a cone of flame up the lane, and the screen glowing with it */}
+      <BreathFx progress={breathPulse} from={{ x: laneCx, y: mouthY }} length={breathLength} width={breathThick * 0.85} palette={fx} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fx.mid, opacity: breathGlow, zIndex: 4 }]} />
+
+      {/* Tail Swipe: a crescent sweeping round the dragon through the ring */}
+      <TailFx
+        progress={twist}
+        center={{ x: (swooshLeft + swooshRight) / 2, y: ringCy + dragonSize * 0.15 }}
+        rx={Math.max(dragonSize * 0.65, (swooshRight - swooshLeft) / 2)}
+        ry={Math.max(ringRy * 1.2, dragonSize * 0.35)}
+        palette={fx}
       />
+
+      {/* Claw: streaks raking across the front enemy (once it has reached the dragon) */}
+      {frontSlot?.around ? <ClawFx progress={lunge} at={{ x: frontSlot.cx, y: frontFeetY + frontSize * 0.5 }} size={frontSize} palette={fx} /> : null}
 
 
       {/* Dragon, at the foot of the lane (its art faces right, like BattleScreen) */}
@@ -1794,16 +1808,6 @@ const styles = StyleSheet.create({
   groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   dust: { position: "absolute", bottom: "-2%", alignSelf: "center", backgroundColor: "rgba(214,196,160,0.55)" },
   breath: { position: "absolute", zIndex: 4 },
-  swoosh: {
-    position: "absolute",
-    zIndex: 4,
-    borderTopWidth: 6,
-    borderLeftWidth: 2,
-    borderRightWidth: 2,
-    borderColor: "rgba(240,232,255,0.95)",
-    borderTopLeftRadius: 999,
-    borderTopRightRadius: 999
-  },
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
   hurtText: { fontSize: 17 },
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
