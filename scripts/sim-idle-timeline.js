@@ -4,6 +4,7 @@
 //   node scripts/sim-idle-timeline.js              (until the first Rebirth or --days)
 //   node scripts/sim-idle-timeline.js --days 30    (stop after 30 days)
 //   SIM_SEEDS=3 node scripts/sim-idle-timeline.js  (average over seeds; default 1)
+//   node scripts/sim-idle-timeline.js --trace --stop 1   (the first session, minute by minute)
 //
 // The routine:
 //   - First session: plays 1 hour straight from hatching (buys as gold comes in).
@@ -62,6 +63,8 @@ const MAX_DAYS = arg("--days", 200);
 const STOP_AFTER = arg("--stop", Infinity); // stop after this many milestones
 const SEEDS = Number(process.env.SIM_SEEDS ?? 1);
 const QUIET = process.argv.includes("--quiet");
+// --trace: the first session minute by minute (stage, gold earned, upgrades).
+const TRACE = process.argv.includes("--trace");
 const DAY = 86400;
 const CHECKINS = [8 * 3600, 12.5 * 3600, 18 * 3600, 22 * 3600];
 const CHECKIN_SECONDS = 8 * 60;
@@ -239,6 +242,10 @@ function run(seed) {
     for (let t = 0; t < seconds; t += every) {
       state = settle(S.advance(buyAll(state), every).state);
       clock += every;
+      if (TRACE && seconds === FIRST_SESSION && (t + every) % 60 === 0) {
+        const u = state.upgrades;
+        console.log(`min ${String((t + every) / 60).padStart(2)}  stage ${String(state.stage).padStart(3)}  earned ${state.goldEarnedThisRun.toExponential(2)}  rate ${goldRate(state).toExponential(2)}/s  claws ${u.claws} tail ${u.tail} breath ${u.breath} scales ${u.scales ?? 0} ${state.retreated ? "FARMING" : ""}`);
+      }
       // An Evolve that comes up while playing is taken right away.
       if (S.canEvolve(state) && doCheckIn()) return true;
     }

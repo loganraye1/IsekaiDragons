@@ -543,7 +543,7 @@ export const IDLE_CONFIG = {
     // (The first two came down when Quickening became Ferocity: the Hatchling
     // and Drake fight one enemy at a time and one-shot it, so damage can't
     // speed those kills up the way attack speed did.)
-    thresholds: [1.5e7, 6e11, 2e15, 7.5e20],
+    thresholds: [6e4, 6e11, 2e15, 7.5e20],
     // Companion prices scale with this (x per tier from baseThreshold), so a
     // companion costs about the same share of a run's gold at every tier.
     baseThreshold: 9000,
