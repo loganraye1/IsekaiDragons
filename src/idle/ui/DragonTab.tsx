@@ -30,7 +30,8 @@ import {
   starscaleGain,
   starscaleMultiplier,
   tierName,
-  type IdleState
+  type IdleState,
+  loadout
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
@@ -63,7 +64,7 @@ function upgradeEffect(id: UpgradeId, level: number, state: IdleState) {
       return `${formatNumber(clawDamage(state))} Claw damage · hits the front enemy${milestoneNote(level)}`;
     case "tail": {
       const every = IDLE_CONFIG.combat.tailEvery;
-      const targets = IDLE_CONFIG.combat.tailTargets;
+      const targets = loadout(state).tailTargets ?? IDLE_CONFIG.combat.tailTargets;
       return level === 0
         ? `Learn it: every ${every}th attack sweeps everyone around the dragon (up to ${targets})`
         : `${formatNumber(tailDamage(state))} damage to everyone around the dragon (up to ${targets}) · every ${every}th attack${milestoneNote(level)}`;

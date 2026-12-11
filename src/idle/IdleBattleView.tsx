@@ -121,6 +121,10 @@ const STRIDE_MS = 900;
 const RUSH_KILL_SECONDS = 0.45;
 // The ones arriving within this many seconds are already walking down to the dragon (the rest are further out).
 const WALK_SECONDS = 5;
+// The swarm round the dragon: a crowd member's side (crowdSide, -1..1) is this
+// many degrees round from straight up the path, so the crowd wraps the dragon's
+// sides and down past it. The Breath aims by the same measure.
+const SWARM_ARC = 150;
 // The landmarks beside the path repeat every this many ground strips.
 const LANDMARK_LOOP = 6;
 
@@ -197,21 +201,19 @@ export default function IdleBattleView({
       const row = Math.floor(k / wide);
       return { across: crowdSide(k) * 1.35, row, rows: Math.ceil(size / wide), wide };
     };
-    // Where member k of the crowd being fought stands: a tight heap pressed up
-    // against the dragon (overlapping), on its own side; the front row closest,
-    // the ones behind pressing in as the ones ahead fall.
+    // Where member k of the crowd being fought stands: a swarm pressed up against
+    // the dragon all the way round, on its own side. The first eight in stand
+    // closest, the rest press into the gaps just behind them (never queued back
+    // up the path), stepping in as the ones ahead fall.
     const spotOf = (k: number) => {
       // One alone (the stage boss, a Giant, a Zone Guardian) comes straight down the middle and stands right in front of the dragon.
       if (wave.size === 1) return { cx: laneCx, feet: ringCy + dragonSize * 0.62, behind: false };
       const key = keyAt(state.stage, wave.start + k);
-      const b = blob(key, k, wave.size);
-      const side = Math.max(-1, Math.min(1, b.across / 1.35));
-      const ang = ((90 - side * 125 + (jitter(`${key}a`) - 1) * 60) * Math.PI) / 180;
-      // Rows still standing ahead of it.
-      const ahead = Math.max(0, b.row - Math.floor(front / b.wide));
-      const r = 0.5 + ahead * 0.26 + (jitter(`${key}r`) - 1) * 0.9;
-      // A deep heap, not a flat ring: in front of the dragon up the path, round both sides, and down past it.
-      return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 1.9 * r * Math.sin(ang) + ahead * height * 0.045 + (jitter(`${key}y`) - 1) * dragonSize * 0.6, behind: ahead >= 2 };
+      const ang = ((90 - crowdSide(k) * SWARM_ARC + (jitter(`${key}a`) - 1) * 30) * Math.PI) / 180;
+      const rank = Math.max(0, k - front);
+      const ringNo = rank < 8 ? 0 : rank < 16 ? 1 : 2;
+      const r = 0.55 + ringNo * 0.2 + (jitter(`${key}r`) - 1) * 0.4;
+      return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 1.9 * r * Math.sin(ang) + (jitter(`${key}y`) - 1) * dragonSize * 0.2, behind: false };
     };
     // The stage's last enemy (its boss, or a Zone Guardian or Giant in its place)
     // comes in last and on its own: it isn't seen till its turn, then comes
@@ -464,7 +466,7 @@ export default function IdleBattleView({
     const crit = Math.random() < gearStat(s, "critChance");
     const shown = (x: number) => formatNumber(crit ? (x / avg) * (1 + IDLE_CONFIG.gear.baseCritDamage + gearStat(s, "critDamage")) : x / avg);
     if (kind === "breath") addDamageFloat(shown(Math.max(breathDamage(s), clawDamage(s))), kind, crit);
-    else if (kind === "tail") addDamageFloat(`${shown(tailDamage(s))} ×${IDLE_CONFIG.combat.tailTargets}`, kind, crit);
+    else if (kind === "tail") addDamageFloat(`${shown(tailDamage(s))} ×${loadout(s).tailTargets ?? IDLE_CONFIG.combat.tailTargets}`, kind, crit);
     else if (shieldUp(s)) addDamageFloat("Blocked", kind);
     else addDamageFloat(shown(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind, crit);
   }
@@ -734,8 +736,8 @@ export default function IdleBattleView({
   const breathChargeShown = ((state.wavePhase ?? 0) + state.waveAttacks) % breathEvery;
   // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
   // Aimed at the front enemy's side (the fight's crowdSide), as narrow as the fight's cone, reaching to the crest (or the screen's edge).
-  const breathAim = wave.size > 1 ? crowdSide(front) * 125 : 0;
-  const breathSpread = (fightL.cone ?? 0.1) * 125;
+  const breathAim = wave.size > 1 ? crowdSide(front) * SWARM_ARC : 0;
+  const breathSpread = (fightL.cone ?? 0.1) * SWARM_ARC;
   const aimRad = (breathAim * Math.PI) / 180;
   const mouthY = groundHeight + dragonSize * (backArt ? 0.86 : 0.72);
   const breathLength = Math.max(60, Math.min(Math.cos(aimRad) > 0.05 ? (farFeet - mouthY) / Math.cos(aimRad) : Infinity, (width * 0.55) / Math.max(0.05, Math.abs(Math.sin(aimRad)))));
@@ -1150,16 +1152,16 @@ function LaneEnemy({
   useEffect(() => {
     if (!melee) return;
     const j = jitter(slot.key);
-    const up = 130 + (j - 0.85) * 120;
+    const up = 105 + (j - 0.85) * 100;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(lunge, { toValue: 1, duration: up, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(lunge, { toValue: 0, duration: up * 1.25, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.delay(550 + (1.15 - j) * 1500)
+        Animated.delay(260 + (1.15 - j) * 900)
       ])
     );
     lunge.setValue(0);
-    const start = setTimeout(() => loop.start(), (j - 0.85) * 3000);
+    const start = setTimeout(() => loop.start(), (j - 0.85) * 1800);
     return () => {
       clearTimeout(start);
       loop.stop();
@@ -1168,7 +1170,7 @@ function LaneEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [melee]);
   const dist = toward ? Math.max(1, Math.hypot(toward.x, toward.y)) : 1;
-  const reach = Math.min(slot.box * 0.4, dist * 0.3);
+  const reach = Math.min(slot.box * 0.55, dist * 0.45);
   const lungeX = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.x / dist) * reach : 0] });
   const lungeY = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.y / dist) * reach : 0] });
 

@@ -26,7 +26,7 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { arrivedBy, biters, breathConeOf, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrivedBy, biters, breathConeOf, tailTargetsOf, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
@@ -355,6 +355,7 @@ export function loadout(state: IdleState): Loadout {
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
     cone: breathConeOf(state.tier),
+    tailTargets: tailTargetsOf(state.tier),
     bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     phase: state.wavePhase ?? 0,
@@ -383,7 +384,7 @@ function talentLoadout(state: IdleState): Partial<Loadout> {
   if (m.cleave) out.cleave = m.cleave;
   if (m.execute) out.execute = m.execute;
   if (m.killHeal) out.killHeal = m.killHeal * dragonMaxHp(state);
-  if (m.tailExtra) out.tailTargets = IDLE_CONFIG.combat.tailTargets + m.tailExtra;
+  if (m.tailExtra) out.tailTargets = tailTargetsOf(state.tier) + m.tailExtra;
   if (m.wall) out.wall = m.wall;
   if (m.tailEvery) out.tailEvery = m.tailEvery;
   if (m.breathEvery) out.breathEvery = m.breathEvery;
@@ -484,7 +485,9 @@ export function dragonMaxHp(state: IdleState) {
 
 /** Damage per second one standing enemy deals to the dragon at a stage. */
 export function enemyBite(stage: number, depth = 0) {
-  return enemyHp(stage, depth) * IDLE_CONFIG.enemy.biteShare;
+  const { biteShare, biteRampFrom, biteRampStages } = IDLE_CONFIG.enemy;
+  const ramp = depth > 0 ? 1 : Math.min(1, biteRampFrom + ((1 - biteRampFrom) * (stage - 1)) / Math.max(1, biteRampStages - 1));
+  return enemyHp(stage, depth) * biteShare * ramp;
 }
 
 /** The most damage the dragon has taken at once over `stage`, from full HP, the waves adding up (Infinity if it can't be cleared). */

@@ -195,6 +195,11 @@ export function breathTargets(l: Pick<Loadout, "interval" | "cone">, a: number, 
   return n;
 }
 
+/** How many a Tail Swipe reaches for a form (tier), before talents: 4 as a Hatchling, one more per Evolve. */
+export function tailTargetsOf(tier: number) {
+  return IDLE_CONFIG.combat.tailTargets + Math.max(0, tier) * IDLE_CONFIG.combat.tailTargetsPerForm;
+}
+
 /** How many a Tail Swipe on attack `a` hits (mid range: around the dragon and about to arrive, up to tailTargets). */
 function tailEnd(l: Loadout, a: number, size: number, front: number) {
   return Math.min(arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.tailReach), front + (l.tailTargets ?? IDLE_CONFIG.combat.tailTargets));

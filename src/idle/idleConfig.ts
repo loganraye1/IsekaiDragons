@@ -454,8 +454,10 @@ export const IDLE_CONFIG = {
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,
     tailEvery: 4,
-    // Tail Swipe hits everyone around the dragon: the ring holds this many.
-    tailTargets: 8
+    // Tail Swipe hits everyone around the dragon, up to this many as a Hatchling,
+    // tailTargetsPerForm more with each Evolve (4, 5, 6, 7, 8); Wide Sweep adds on top.
+    tailTargets: 4,
+    tailTargetsPerForm: 1
   },
 
   enemy: {
@@ -463,10 +465,15 @@ export const IDLE_CONFIG = {
     baseHp: 2.5,
     hpGrowthPerStage: 1.1,
     // Enemies hit back: every enemy still standing deals this share of its own
-    // max HP to the dragon per second. The dragon heals fully between waves; if
-    // a wave brings it down it drops back a stage and farms there until it
-    // would survive the next one.
-    biteShare: 0.025,
+    // max HP to the dragon per second (doubled from 0.025 when the crowd became a
+    // swarm, so the dragon's HP visibly drains and a weak one gets knocked back).
+    // The first stages ease in: biteRampFrom of that at stage 1, full by
+    // biteRampStages, so a fresh Hatchling with nothing bought still gets going.
+    // The dragon heals when a stage ends; if a stage brings it down it drops back
+    // a stage and farms there until it would survive the next one.
+    biteShare: 0.05,
+    biteRampFrom: 0.5,
+    biteRampStages: 10,
     baseGoldPerKill: 1.25,
     goldGrowthPerStage: 1.08,
     // A crowd of 20, then the boss alone (bossHp x an enemy's HP, bossBite x its bite, paying bossGold x).
