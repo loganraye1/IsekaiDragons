@@ -171,3 +171,34 @@ gems. Painted art replaces each piece as it arrives. **Folder:**
   `jewel-sapphire.png`, `jewel-amethyst.png`, `jewel-diamond.png`: 256 x 256 px,
   transparent, one faceted gem each. They're shown small (14 to 30 px) on the
   pile and in the lists, so a bold shape and a bright highlight matter most.
+
+## 8. Sprite sheets: frame-by-frame animation (optional, any time)
+
+Any lane enemy or the dragon from behind can get real frame animation. Without
+one it keeps its still image, moved by the game's hops and sways, so add them
+one creature at a time. Best first: the Floor 1 slimes (the Hatchling sees them
+most) and the dragon.
+
+**What a set is:** a few pictures of the same creature in the same spot, same
+camera, same size, same lighting, plain white (or black) background, only the
+pose changing. The game cuts them out, lines them up and packs them
+(`scripts/pack-sheet.js`), so don't crop or move them yourself.
+
+| Who | Animation | Frames | What the frames show |
+| --- | --- | --- | --- |
+| Enemy | `walk` (coming down the path, toward the camera) | 4 | step left, passing, step right, passing (slimes: squash, stretch up, airborne, land) |
+| Enemy | `attack` (hopping at the dragon, plays over and over) | 3 to 4 | wind-up (crouch back), lunge (stretched forward), bite/hit, recover |
+| Dragon (from behind) | `idle` (loops) | 4 | breathing: chest and wings rise, hold, fall, hold |
+| Dragon | `claw` (plays once per Claw) | 4 | arm raised, swipe across, follow-through, back to idle |
+| Dragon | `tail` (once per Tail Swipe) | 4 | tail cocked to one side, sweeping, past the other side, back |
+| Dragon | `breath` (once per Breath; the flames are drawn by the game) | 4 | head back, chest swells, head thrust forward mouth open, back |
+
+**Size:** frames at least 768 px square from Midjourney (the packer shrinks
+them: 384 px frames for enemies, 512 px for the dragon). **Names:** put them in
+the Art Inbox as `<key>-<animation>-<n>.png`, e.g. `cute-light-critter-walk-1.png`
+… `-walk-4.png`, or `fire-hatchling-claw-1.png`. One picture with the frames in a
+row or grid works too (say how many across and down).
+
+Plugging in (I do this): `node scripts/pack-sheet.js assets/enemies/sheets/<key>.png <frames...> --size 384`
+(dragons: `assets/dragons/sheets/<element>-<stage>.png`, `--size 512`), then one line in
+`src/constants/spriteSheets.ts` naming each animation's frames and speed.

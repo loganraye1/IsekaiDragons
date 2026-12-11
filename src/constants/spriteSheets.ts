@@ -1,0 +1,24 @@
+// Frame-by-frame animation for the battle lane (docs/ART_NEEDED.md, "Sprite
+// sheets"). A sheet is one PNG holding square frames in a grid, left to right
+// then top to bottom (made with scripts/pack-sheet.js, which prints the line to
+// add here). Each animation is a run of frames in it. Anything without a
+// sheet keeps its still image (moved by the game's hops and sways).
+import type { ImageSourcePropType } from "react-native";
+
+/** A run of frames: `from` (0 = top-left), `count` frames, played at `fps`. */
+export type SheetAnim = { from: number; count: number; fps: number };
+
+export type SpriteSheetSpec = {
+  image: ImageSourcePropType;
+  cols: number;
+  rows: number;
+  // Enemies: walk (on the path), attack (hopping at the dragon; plays over and over).
+  // The dragon: idle (looping), claw, tail, breath (each played once per attack).
+  anims: Partial<Record<"idle" | "walk" | "attack" | "claw" | "tail" | "breath", SheetAnim>>;
+};
+
+/** Enemies, by roster key (as in laneEnemyArt). */
+export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {};
+
+/** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
+export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {};

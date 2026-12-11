@@ -751,3 +751,43 @@ driftwood arch, tall seashell spire), Earth (huge mushroom, moss-covered stump,
 crystal cluster), Fire (cracked basalt spire with lava seams, charred dead tree,
 smouldering obsidian rock), Dark (twisted dead tree, cracked gravestone, glowing
 violet crystal).
+
+## 8. Sprite sheet frames (frame animation)
+
+What's needed and how they're used is in `ART_NEEDED.md` section 8. The hard
+part is keeping the creature **identical** from frame to frame. Midjourney
+redraws everything each time, so use one of these, best first:
+
+1. **Vary (Region) on one picture (most consistent).** Start from the creature's
+   lane sprite (or the dragon-from-behind picture). For each frame, open it in the
+   editor, paint over only the parts that move (legs, the slime's body outline,
+   an arm, the tail) and prompt the pose, e.g. `left leg stepping forward`,
+   `body squashed flat, about to jump`, `right arm raised high, claws spread`.
+   Everything you don't paint stays exactly the same, so the frames line up.
+2. **Omni Reference for each pose.** Prompt the pose with the sprite as
+   `--oref <URL> --ow 250` and the same `--sref`, e.g.
+   `full body game sprite of [creature], [pose], walking toward the camera, plain white background, centered, soft painted style --oref <URL> --ow 250 --sref <URL> --v 7 --style raw`.
+   Re-roll until the face, colours and markings match; reject any that drift.
+3. **A whole strip at once (quick, hit and miss).** `sprite sheet of [creature],
+   4 frames in a row, walk cycle toward the camera, same character in every
+   frame, evenly spaced, plain white background, game animation frames --ar 4:1
+   --oref <URL> --ow 200 --sref <URL> --v 7 --style raw`. Keep it only if all four
+   frames are the same creature at the same size; I split it with `--grid 4x1`.
+
+Poses to ask for, per frame:
+
+- **Enemy walk (4):** `stepping forward with its left foot`, `feet together, mid-stride`,
+  `stepping forward with its right foot`, `feet together, mid-stride` (frames 2 and 4 can be
+  the same picture). **Slimes:** `squashed wide and flat`, `stretched tall, springing up`,
+  `in the air, round`, `landing, slightly squashed`.
+- **Enemy attack (3 to 4):** `crouched back, winding up to pounce`, `lunging forward, stretched
+  out`, `biting / striking, mouth open`, `recovering, back on its feet`.
+- **Dragon from behind, idle (4):** `seen from behind, chest and wings slightly raised, breathing in`,
+  `... wings at their highest`, `... breathing out, wings lowering`, `... wings at rest`.
+- **Dragon claw (4):** `seen from behind, right arm raised high, claws spread`, `... swiping
+  down and across`, `... arm across its body, follow-through`, `... settling back`.
+- **Dragon tail (4):** `seen from behind, tail swung far to the left`, `... tail sweeping
+  behind`, `... tail swung far to the right`, `... tail coming back`.
+- **Dragon breath (4):** `seen from behind, head pulled back, chest swelling`, `... chest
+  full, head rising`, `... head thrust forward, mouth wide open (no fire)`, `... head lowering`.
+  The game draws the flames, so ask for **no fire** in these.

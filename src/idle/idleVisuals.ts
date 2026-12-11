@@ -5,6 +5,7 @@ import type { ImageSourcePropType } from "react-native";
 import { enemyImages, sceneImages, type EnemyImageKey } from "../constants/assets";
 import { getBreathArt } from "../constants/breathArt";
 import { laneDragonArt, laneEnemyArt } from "../constants/laneArt";
+import { dragonSheets, type SpriteSheetSpec } from "../constants/spriteSheets";
 import type { DragonElement, DragonStage } from "../constants/dragonArt";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 import { formLook, shownPath } from "./idleForms";
@@ -20,6 +21,11 @@ export function dragonLook(s: { element: IdleElement | null; tier: number; evolv
 /** The dragon seen from behind for the lane, if that art exists for this element and growth stage. */
 export function dragonBackArt(element: IdleElement | null, tier: number): ImageSourcePropType | undefined {
   return laneDragonArt[`${dragonElement(element)}-${tierArt(tier).stage}`];
+}
+
+/** The dragon-from-behind sprite sheet, if one has been made (src/constants/spriteSheets.ts). */
+export function dragonSheet(element: IdleElement | null, tier: number): SpriteSheetSpec | undefined {
+  return dragonSheets[`${dragonElement(element)}-${tierArt(tier).stage}`];
 }
 
 export function dragonElement(element: IdleElement | null): DragonElement {

@@ -64,10 +64,12 @@ import type { KillBatch } from "./useIdleLoop";
 import { cue } from "./feedback";
 import GameIcon from "./ui/GameIcon";
 import { BreathFx, ClawFx, TailFx, fxPalette } from "./ui/AttackFx";
+import SpriteSheet from "./ui/SpriteSheet";
+import { dragonSheets, enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
-import { dragonBackArt, dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
+import { dragonBackArt, dragonSheet, dragonBreathArt, dragonLook, dragonElement, enemyFor, tierArt, zoneBackground, type IdleEnemyLook } from "./idleVisuals";
 import { guardianReward, zoneKey, zoneName, zoneOf, zoneStages } from "./idleZones";
 
 const clampMs = (ms: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, ms));
@@ -376,6 +378,9 @@ export default function IdleBattleView({
   }, [state.treasure]);
   const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
   const [hit, setHit] = useState<{ id: number; kind: AttackKind } | null>(null);
+  // The dragon's sprite sheet, if it has one: idle loops, each attack plays its run once.
+  const dSheet = dragonSheet(state.element, state.tier);
+  const [dragonAct, setDragonAct] = useState<{ kind: AttackKind | null; id: number }>({ kind: null, id: 0 });
   const floatId = useRef(0);
 
   const lunge = useRef(new Animated.Value(0)).current; // Claw
@@ -428,6 +433,7 @@ export default function IdleBattleView({
     const s = latest.current;
     cue(kind);
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
+    if (dSheet?.anims[kind]) setDragonAct((a) => ({ kind, id: a.id + 1 }));
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? breathMs : swingMs, easing: kind === "breath" ? Easing.linear : Easing.out(Easing.quad), useNativeDriver: true }).start();
     // Breath shakes the screen.
@@ -917,7 +923,17 @@ export default function IdleBattleView({
             />
           ))
         ) : null}
-        {backArt ? (
+        {dSheet && (dSheet.anims.idle || dragonAct.kind) ? (
+          (() => {
+            const act = dragonAct.kind ? dSheet.anims[dragonAct.kind] : undefined;
+            const idle = dSheet.anims.idle;
+            return act ? (
+              <SpriteSheet sheet={dSheet} anim={act} loop={false} play={dragonAct.id} after={idle} size={dragonSize} />
+            ) : idle ? (
+              <SpriteSheet sheet={dSheet} anim={idle} size={dragonSize} />
+            ) : null;
+          })()
+        ) : backArt ? (
           <View>
             <Image source={backArt} resizeMode="contain" style={{ width: dragonSize, height: dragonSize }} />
             {/* Hit: the dragon flashes red */}
@@ -1209,6 +1225,9 @@ function LaneEnemy({
         sy: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [0.86, 1.1, 1.04, 1] })
       }
     : gaitCurves(clock, gait, amp);
+  // Frame-by-frame art, if it has a sheet: walking on the path, attacking round the dragon.
+  const sheet = enemySheets[slot.look.key];
+  const sheetAnim = sheet ? (melee ? sheet.anims.attack ?? sheet.anims.walk : sheet.anims.walk ?? sheet.anims.attack) : undefined;
   // The stage boss: a dark red glow pulsing round it, on its own slow beat.
   const menace = slot.boss && !slot.look.cute;
   const auraOpacity = clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.75, 0.35] });
@@ -1239,7 +1258,7 @@ function LaneEnemy({
       {slot.elite && slot.inWave ? (
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
-      <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />
+      {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
       </Animated.View>
       {slot.elite === "shielded" && shield && slot.inWave ? (
         <View style={[styles.shield, { width: size * 0.9, height: size * 0.9, borderRadius: size * 0.45 }]} />
@@ -1498,17 +1517,21 @@ let groundPreloaded = false;
 function preloadGround() {
   if (groundPreloaded) return;
   groundPreloaded = true;
-  Object.values(laneGroundArt).forEach((g) => {
-    [g?.image, g?.horizon].forEach((src) => {
-      // resolveAssetSource is native only (the web gets a uri or a number straight from require).
-      try {
-        const resolve = (Image as { resolveAssetSource?: (s: ImageSourcePropType) => { uri?: string } | undefined }).resolveAssetSource;
-        const uri = !src ? undefined : resolve ? resolve(src)?.uri : typeof src === "string" ? src : (src as { uri?: string }).uri;
-        if (uri) Image.prefetch(uri).catch(() => undefined);
-      } catch {
-        // Only a head start: the image still loads when it's drawn.
-      }
-    });
+  // Every floor's ground and horizon, and every sprite sheet (so a sheet's first frames don't show blank).
+  const sources = [
+    ...Object.values(laneGroundArt).flatMap((g) => [g?.image, g?.horizon]),
+    ...Object.values(enemySheets).map((sh) => sh?.image),
+    ...Object.values(dragonSheets).map((sh) => sh?.image)
+  ];
+  sources.forEach((src) => {
+    // resolveAssetSource is native only (the web gets a uri or a number straight from require).
+    try {
+      const resolve = (Image as { resolveAssetSource?: (s: ImageSourcePropType) => { uri?: string } | undefined }).resolveAssetSource;
+      const uri = !src ? undefined : resolve ? resolve(src)?.uri : typeof src === "string" ? src : (src as { uri?: string }).uri;
+      if (uri) Image.prefetch(uri).catch(() => undefined);
+    } catch {
+      // Only a head start: the image still loads when it's drawn.
+    }
   });
 }
 
