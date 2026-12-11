@@ -32,15 +32,23 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   C.strike({ ...L, tail: 3, interval: 2 }, 6, d2, 1);
   ok(d2.join() === "0,3,3,3,3", "tail hits everyone around the dragon (all 4 arrived by attack 6, 12 s in)");
   // Crowds walk in: the first arrives firstArrive s in, then one every gap; attacks have range
-  const { firstArrive, gap, tailReach, shootRange } = IDLE_CONFIG.combat.crowd;
+  const { firstArrive, gap, tailReach, breathReach, spiritReach, shootRange } = IDLE_CONFIG.combat.crowd;
   ok(C.arrivedBy(firstArrive - 0.01, 10) === 0 && C.arrivedBy(firstArrive, 10) === 1 && C.arrivedBy(firstArrive + 3 * gap, 10) === 4, "arrivals: first at firstArrive, then one every gap");
   ok(C.arrivedBy(1e6, 10) === 10, "never more than the crowd");
   const early = new Array(10).fill(0);
   C.strike({ ...L, claw: 5, interval: firstArrive / 2 }, 1, early, 0);
   ok(early.every((x) => x === 0), "Claw misses with nobody in reach (no step-up)");
   const tl = new Array(10).fill(0);
-  C.strike({ ...L, tail: 3, interval: (firstArrive - tailReach + 0.1) / 6 }, 6, tl, 0);
-  ok(C.arrivedBy(firstArrive - tailReach + 0.1, 10) === 0 && tl[0] === 3 && tl.filter((x) => x === 3).length === C.arrivedBy(firstArrive + 0.1, 10), "Tail Swipe reaches the ones about to arrive too");
+  C.strike({ ...L, tail: 3, interval: (firstArrive - 0.1) / 6 }, 6, tl, 0);
+  ok(tailReach === 0 && tl.every((x) => x === 0), "Tail Swipe only hits enemies at the dragon (none just before the first arrives)");
+  const tl2 = new Array(10).fill(0);
+  C.strike({ ...L, tail: 3, interval: (firstArrive + 2 * gap + 0.01) / 6 }, 6, tl2, 0);
+  ok(tl2.filter((x) => x === 3).length === 3, "Tail Swipe hits the ones that have arrived");
+  const sp = new Array(10).fill(0);
+  C.strike({ ...L, claw: 0, assist: 2, interval: (firstArrive - spiritReach - 0.2) / 2 }, 2, sp, 0);
+  const sp2 = new Array(10).fill(0);
+  C.strike({ ...L, claw: 0, assist: 2, interval: (firstArrive - spiritReach + 0.2) / 2 }, 2, sp2, 0);
+  ok(sp.every((x) => x === 0) && sp2[0] === 2, "spirits shoot the front enemy only on the last stretch (spiritReach)");
   const d5 = new Array(10).fill(0);
   C.strike({ ...L, tail: 3, interval: 100 }, 6, d5, 0);
   ok(d5.filter((x) => x === 3).length === IDLE_CONFIG.combat.tailTargets, "tail hits at most the ring");
@@ -48,11 +56,15 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   ok(S.enemyBite(1) === S.enemyHp(1) * IDLE_CONFIG.enemy.biteShare * IDLE_CONFIG.enemy.biteRampFrom && S.enemyBite(10) === S.enemyHp(10) * IDLE_CONFIG.enemy.biteShare && S.enemyBite(5, 1) === S.enemyHp(5, 1) * IDLE_CONFIG.enemy.biteShare, "bites ease in over the first stages (full from stage 10, and on later floors)");
   { const base = { ...fight({ stage: 50 }), upgrades: { claws: 200, breath: 0 } }; const b1 = S.breathDamage({ ...base, upgrades: { claws: 200, breath: 1 } }), b21 = S.breathDamage({ ...base, upgrades: { claws: 200, breath: 21 } }), c400 = S.breathDamage({ ...base, upgrades: { claws: 400, breath: 1 } }); ok(S.breathDamage(base) === 0 && S.breathPower(1) === 2 && near(b21 / b1, (2 + 20 * 0.05) / 2) && c400 > b1 * 1.5, "Breath = raw Claw x (2 + 5% a level after the first): every level counts, and it grows with Claws"); }
   const d6 = new Array(10).fill(0);
-  C.strike({ ...L, tail: 0, breath: 4, interval: 0.5 }, 8, d6, 0); // 4 s in: nobody has arrived, all 10 within breathReach
-  ok(d6.every((x, i) => x === (C.inBreathCone(0, i) ? 4 : 0)), "breath is long range: its cone reaches up the path, before anyone arrives");
-  { const d7 = new Array(10).fill(0); C.strike({ ...L, breath: 0.5, claw: 2, interval: 0.01 }, 8, d7, 0); ok(d7[0] === 2, "a weak Breath still hits at least as hard as a Claw"); }
+  const tB = firstArrive - breathReach + 0.1; // just inside Breath's reach: nobody has arrived yet
+  C.strike({ ...L, tail: 0, breath: 4, interval: tB / 8 }, 8, d6, 0);
+  ok(C.arrivedBy(tB, 10) === 0 && d6[0] === 4 && d6.every((x, i) => x === (i < C.arrivedBy(tB + breathReach, 10) && C.inBreathCone(0, i) ? 4 : 0)), "Breath reaches the last stretch of the path, in its cone");
+  const d6b = new Array(10).fill(0);
+  C.strike({ ...L, tail: 0, breath: 4, interval: (firstArrive - breathReach - 0.2) / 8 }, 8, d6b, 0);
+  ok(d6b.every((x) => x === 0), "nothing near the top of the path is breathed on");
+  { const d7 = new Array(10).fill(0); C.strike({ ...L, breath: 0.5, claw: 2, interval: firstArrive / 8 }, 8, d7, 0); ok(d7[0] === 2, "a weak Breath still hits at least as hard as a Claw"); }
   { const d8 = new Array(10).fill(0); C.strike({ ...L, breath: 1, tail: 3, interval: 100, cone: 2 }, 8, d8, 0); ok(d8.every((x) => x === 1), "a cone of 2 is everyone (an Ancient's is still far narrower)"); }
-  { const d9 = new Array(10).fill(0); const f9 = C.strike({ ...L, tail: 0, breath: 100, interval: 0.01 }, 8, d9, 0); ok(f9 === 1 && d9.slice(1).every((x) => x < L.hp), "the cone can't finish one further back before the front falls (it hangs on at a sliver)"); }
+  { const d9 = new Array(10).fill(0); const f9 = C.strike({ ...L, tail: 0, breath: 100, interval: (firstArrive - breathReach + 0.01) / 8 }, 8, d9, 0); ok(f9 === 1 && d9.slice(1).every((x) => x < L.hp), "the cone can't finish one further back before the front falls (it hangs on at a sliver)"); }
   const quick = { claw: 1e9, tail: 0, breath: 0, assist: 0, hp: 1, interval: 0.01 };
   ok(Math.abs(C.waveSeconds(quick, 10) - C.arriveTime(9)) < 0.02, "a dragon that one-shots waits for the crowd to walk in");
   const mel = { claw: 1, tail: 0, breath: 0, assist: 0, hp: 1e9, bite: 1, interval: 0.1 };

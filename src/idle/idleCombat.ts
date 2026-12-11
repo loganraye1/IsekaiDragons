@@ -195,6 +195,11 @@ export function breathTargets(l: Pick<Loadout, "interval" | "cone">, a: number, 
   return n;
 }
 
+/** The spirits' shot on attack `a`: the front enemy, once it's within spiritReach of the dragon. */
+function spiritAssist(l: Pick<Loadout, "interval" | "assist">, a: number, size: number, front: number) {
+  return l.assist > 0 && arrived(l, a, size, front, IDLE_CONFIG.combat.crowd.spiritReach) > front ? l.assist : 0;
+}
+
 /** How many a Tail Swipe reaches for a form (tier), before talents: 4 as a Hatchling, one more per Evolve. */
 export function tailTargetsOf(tier: number) {
   return IDLE_CONFIG.combat.tailTargets + Math.max(0, tier) * IDLE_CONFIG.combat.tailTargetsPerForm;
@@ -211,9 +216,10 @@ export function attackDealt(l: Loadout, a: number, size: number, front: number):
   const kind = attackKind(l, a);
   const blocked = l.shielded && a < shieldBreakAttack(l);
   const tail = kind === "tail" ? l.tail * (tailEnd(l, a, size, front) - front) : 0;
-  if (kind === "breath") return Math.max(l.breath, l.claw) * breathTargets(l, a, size, front) + tail + (blocked ? 0 : l.assist);
-  if (kind === "tail") return tail + (blocked ? 0 : l.assist);
-  return blocked ? 0 : (arrived(l, a, size, front) > front ? l.claw : 0) + l.assist;
+  const assist = blocked ? 0 : spiritAssist(l, a, size, front);
+  if (kind === "breath") return Math.max(l.breath, l.claw) * breathTargets(l, a, size, front) + tail + assist;
+  if (kind === "tail") return tail + assist;
+  return blocked ? 0 : (arrived(l, a, size, front) > front ? l.claw : 0) + assist;
 }
 
 export function strike(l: Loadout, a: number, damage: number[], front: number): number {
@@ -246,7 +252,7 @@ export function strike(l: Loadout, a: number, damage: number[], front: number): 
   // Burning Ground (just after a Breath) and Ember Aura (always) hit everyone around.
   const around = ((l.burn ?? 0) > 0 && l.breath > 0 && breathJustFired(l, a) ? l.breath * fury * (l.burn ?? 0) : 0) + l.claw * (l.aura ?? 0);
   if (around > 0) for (let i = front; i < reach; i += 1) damage[i] += around;
-  damage[front] += l.assist;
+  damage[front] += spiritAssist(l, a, size, front);
   const dead = l.hp - EPSILON * Math.max(1, l.hp);
   let f = front;
   while (f < size && damage[f] >= dead) f += 1;
