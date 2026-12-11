@@ -443,9 +443,13 @@ export const IDLE_CONFIG = {
     // tailReach seconds of arriving), Breath long range (anyone within
     // breathReach seconds: the whole path in sight) but only a narrow cone,
     // aimed at the front enemy: the ones whose place across the dragon's front
-    // (crowdSide, -1 left .. 1 right) is within breathCone of the front one's. Ranged enemies (idleRoster RANGED_ENEMIES) start shooting shootRange
-    // seconds before they arrive; the rest bite once they're there.
-    crowd: { firstArrive: 4.5, gap: 0.35, tailReach: 0.8, breathReach: 4.5, breathCone: 0.2, shootRange: 1.0 },
+    // (crowdSide, -1 left .. 1 right) is within the form's breathCones entry of
+    // the front one's: narrow as a Hatchling, wider with each Evolve. Ranged
+    // enemies (idleRoster RANGED_ENEMIES) start shooting shootRange seconds
+    // before they arrive; the rest bite once they're there.
+    crowd: { firstArrive: 4.5, gap: 0.35, tailReach: 0.8, breathReach: 4.5, shootRange: 1.0 },
+    // Breath's cone by form (Hatchling, Drake, Young Dragon, Dragon, Ancient): half its width across the dragon's front (2 = everyone).
+    breathCones: [0.1, 0.18, 0.22, 0.27, 0.33],
     // Breath is an ultimate: every attack charges it and it fires on the
     // breathEvery-th; the charge carries from wave to wave (lost when knocked back).
     breathEvery: 8,

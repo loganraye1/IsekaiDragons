@@ -26,7 +26,7 @@ import { SIGNATURE } from "./idleElements";
 // The front enemy's status from the dragon's signature effect.
 const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
 import { gearStat } from "./idleGear";
-import { arriveTime, breathEveryOf, crowdSide, inBreathCone, tailWithBreath, type AttackKind } from "./idleCombat";
+import { arriveTime, breathEveryOf, crowdSide, inBreathCone, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES } from "./idleRoster";
 import { type LaneProp, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
@@ -436,11 +436,7 @@ export default function IdleBattleView({
     if (dSheet?.anims[kind]) setDragonAct((a) => ({ kind, id: a.id + 1 }));
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: kind === "breath" ? breathMs : swingMs, easing: kind === "breath" ? Easing.linear : Easing.out(Easing.quad), useNativeDriver: true }).start();
-    // Breath shakes the screen; when a Tail Swipe was due on the same attack the dragon does both.
-    if (kind === "breath" && (s.upgrades.tail ?? 0) > 0 && tailWithBreath(loadout(s), s.waveAttacks || breathEveryOf(loadout(s)))) {
-      twist.setValue(0);
-      Animated.timing(twist, { toValue: 1, duration: swingMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    }
+    // Breath shakes the screen.
     if (kind === "breath") {
       shake.setValue(0);
       Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
@@ -701,7 +697,7 @@ export default function IdleBattleView({
   // Breath: from the dragon's mouth up the lane, past the farthest enemy of the wave.
   // Aimed at the front enemy's side (the fight's crowdSide), as narrow as the fight's cone, reaching to the crest (or the screen's edge).
   const breathAim = wave.size > 1 ? crowdSide(front) * 125 : 0;
-  const breathSpread = IDLE_CONFIG.combat.crowd.breathCone * 125;
+  const breathSpread = (fightL.cone ?? 0.1) * 125;
   const aimRad = (breathAim * Math.PI) / 180;
   const mouthY = groundHeight + dragonSize * (backArt ? 0.86 : 0.72);
   const breathLength = Math.max(60, Math.min(Math.cos(aimRad) > 0.05 ? (farFeet - mouthY) / Math.cos(aimRad) : Infinity, (width * 0.55) / Math.max(0.05, Math.abs(Math.sin(aimRad)))));
@@ -848,9 +844,8 @@ export default function IdleBattleView({
           crestFeet={farFeet + height * 0.03}
           toward={m.around || m.crowd ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
           inFront={(m.around === "melee" || m.crowd) && m.feet < ringCy}
-          hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || ((hit.kind === "tail" || (hit.kind === "breath" && (state.upgrades.tail ?? 0) > 0)) && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
-          // A Breath that came with a Tail Swipe: the ones outside the cone were only swiped.
-          hitKind={hit?.kind === "breath" && !(inBreathCone(front, m.i) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) ? "tail" : hit?.kind ?? "claw"}
+          hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i, fightL.cone) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
+          hitKind={hit?.kind ?? "claw"}
           shield={shielded}
           enterAfter={flewAt.current + 650}
         />

@@ -26,7 +26,7 @@ import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
-import { arrivedBy, biters, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
+import { arrivedBy, biters, breathConeOf, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
@@ -354,6 +354,7 @@ export function loadout(state: IdleState): Loadout {
     hp: enemyHp(state.stage, state.depth) * big,
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
+    cone: breathConeOf(state.tier),
     bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     phase: state.wavePhase ?? 0,
