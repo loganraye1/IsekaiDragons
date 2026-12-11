@@ -15,6 +15,7 @@
 import { IDLE_CONFIG, type GearSlot, type GearStat } from "./idleConfig";
 import type { IdleState } from "./idleState";
 import { CHAPTERS, chapterReached, type ChapterId } from "./idleChapters";
+import { gearOpen } from "./idleUnlocks";
 
 export type GearRoll = { stat: GearStat; value: number };
 export type GearPiece = {
@@ -266,7 +267,7 @@ export function forgeCost() {
 }
 
 export function canForge(state: IdleState) {
-  return !state.forge?.offer && (state.forge?.ore ?? 0) >= forgeCost();
+  return gearOpen(state) && !state.forge?.offer && (state.forge?.ore ?? 0) >= forgeCost();
 }
 
 /** Strike quality (0..1) from the minigame's strikes ("perfect" | "good" | "miss"). */

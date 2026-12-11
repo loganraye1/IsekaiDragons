@@ -5,6 +5,7 @@
 import { IDLE_CONFIG } from "./idleConfig";
 import { idleGoldRate } from "./idleBounties";
 import type { IdleState } from "./idleState";
+import { dailiesOpen } from "./idleUnlocks";
 
 export type DailyState = { claimed: number; lastDay: string | null };
 export type DailyGift = (typeof IDLE_CONFIG.daily.calendar)[number];
@@ -22,7 +23,7 @@ export function dailyIndex(state: IdleState) {
 
 /** Can today's gift be claimed? (Once a day, while fighting.) */
 export function dailyReady(state: IdleState, today: string) {
-  return state.phase === "fight" && state.daily?.lastDay !== today;
+  return state.phase === "fight" && dailiesOpen(state) && state.daily?.lastDay !== today;
 }
 
 /** Abilities that can be recharged right now (unlocked, cooling down, not running). */

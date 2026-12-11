@@ -12,7 +12,8 @@ function loadTs(n) { if (cache[n]) return cache[n].exports; const f = path.join(
 const S = loadTs("idleState"), C = loadTs("idleCombat"), T = loadTs("idleTalents"), store = loadTs("idleStorage"), { IDLE_CONFIG } = loadTs("idleConfig");
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
-const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", ...over });
+// Talents open at Drake (idleUnlocks): these dragons have evolved once.
+const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", tier: 1, ...over });
 const up = (o) => ({ ...S.createIdleState(0).upgrades, ...o });
 const xpFor = (lvl) => { let x = 0; for (let l = 1; l < lvl; l++) x += T.xpToNext(l); return x; };
 const withRanks = (ranks, level = 40) => ({ xp: xpFor(level), ranks });
@@ -84,7 +85,7 @@ const withRanks = (ranks, level = 40) => ({ xp: xpFor(level), ranks });
     const a = S.advance(s0, 200).state; let b = s0; for (let i = 0; i < 400; i++) b = S.advance(b, 0.5).state;
     ok(a.stage === b.stage && a.killsInStage === b.killsInStage && near(a.gold, b.gold) && a.stats.defeats === b.stats.defeats, `stepped == jump through defeats with Bloodlust (defeats ${a.stats.defeats})`);
   }
-  const ev = S.evolve({ ...fight({ talents: withRanks({ sharpClaws: 2 }), goldEarnedThisRun: 1e40, stage: 200, stats: { ...S.createStats(0), fightSeconds: 1e9 } }) }, () => 0.5);
+  const ev = S.evolve({ ...fight({ talents: withRanks({ sharpClaws: 2 }), tier: 0, goldEarnedThisRun: 1e40, stage: 200, stats: { ...S.createStats(0), fightSeconds: 1e9 } }) }, () => 0.5);
   ok(ev.tier === 1 && ev.talents.xp === 0 && Object.keys(ev.talents.ranks).length === 0, "Evolve resets level and talents");
   ok(JSON.stringify(T.cleanTalents({ xp: xpFor(3), ranks: { sharpClaws: 2, bogus: 4 } })) === JSON.stringify({ xp: xpFor(3), ranks: { sharpClaws: 2 }, respecs: 0 }), "save cleaning keeps valid ranks");
   ok(Object.keys(T.cleanTalents({ xp: 0, ranks: { sharpClaws: 5 } }).ranks).length === 0, "more points than the level allows: tree starts over");

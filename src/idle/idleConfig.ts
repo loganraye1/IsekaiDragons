@@ -385,6 +385,10 @@ export const IDLE_CONFIG = {
   },
 
   arena: {
+    // Off for v1.0 (the Arena needs a crowd of players to feel alive, and its
+    // server and name moderation would need review): the tab is hidden. The
+    // rules stay tested so v1.1 can switch it back on.
+    enabled: false,
     unlockTier: 1, // opens with the first Evolve
     hpMultiplier: 2.5, // PvP HP x the dragon's max HP, so fights last 20-30 seconds
     // Turn-based: the dragons take turns, one attack each (a combo adds a second

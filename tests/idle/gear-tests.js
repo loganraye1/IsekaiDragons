@@ -30,9 +30,9 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   const nx = Gr.nextForgeRarity(at({ tier: 1 }));
   ok(nx.rarity === 3 && nx.chapter.id === "rises" && nx.number === 5 && Gr.nextForgeRarity(at({ depth: 1 })) === null, "next unlock names its chapter");
   ok(Gr.rarityUnlockedBy("gate") === 1 && Gr.rarityUnlockedBy("memory") === 4 && Gr.rarityUnlockedBy("shell") === null && Gr.rarityUnlockedBy("offers") === null, "which chapters unlock a rarity");
-  let fresh = Gr.forgeGear(at({ tier: 0, forge: { ...Gr.createForge(), ore: 50 } }), rng);
-  ok(fresh.forge.offer.rarity === 0, "forging at the start makes Common");
-  fresh = Gr.forgeGear(at({ tier: 3, forge: { ...Gr.createForge(), ore: 50 } }), rng);
+  const early = at({ tier: 0, forge: { ...Gr.createForge(), ore: 50 } });
+  ok(!Gr.canForge(early) && Gr.forgeGear(early, rng) === early && Gr.canForge(at({ tier: 1, forge: { ...Gr.createForge(), ore: 50 } })), "the Forge opens with the first Evolve: a Hatchling's Ore waits");
+  let fresh = Gr.forgeGear(at({ tier: 3, forge: { ...Gr.createForge(), ore: 50 } }), rng);
   ok(fresh.forge.offer.rarity === 3, "a Dragon forges Legendary");
   // Forge level: a small boost to every roll
   const seqv = () => { let i = 0; return () => [0.1, 0.5, 0.3, 0.7, 0.2, 0.9, 0.4, 0.6, 0.8][i++ % 9]; };

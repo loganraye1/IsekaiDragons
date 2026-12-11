@@ -12,6 +12,7 @@ import { CompanionArt, perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
 import { elementTheme } from "../../content";
 import Kindle, { type KindleMood } from "./Kindle";
+import { arenaInBuild } from "../idleUnlocks";
 
 // Kindle's face for each tip.
 const MOOD: Partial<Record<HintId, KindleMood>> = {
@@ -46,7 +47,9 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "evolved":
       return {
         title: "You evolved! Look at you!",
-        body: "Bigger, stronger, and the world's noticed: the Arena is open, so you can test your dragon against other players' dragons. Tap to take a look. This month's event realm opened too (see the banner below).",
+        body: arenaInBuild()
+          ? "Bigger, stronger, and the world's noticed: the Arena is open, so you can test your dragon against other players' dragons. Tap to take a look. This month's event realm opened too (see the banner below)."
+          : "Bigger, stronger, and there's more to do: the Forge is lit (turn Ore into gear), Talents open on the Dragon tab, and bounties and a daily gift wait in Stats. This month's event realm opened too (see the banner below).",
         icon: "evolve"
       };
     case "reborn":

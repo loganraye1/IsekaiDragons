@@ -6,6 +6,7 @@
 // the words live in ui/BountyList.
 
 import { IDLE_CONFIG } from "./idleConfig";
+import { dailiesOpen } from "./idleUnlocks";
 import { abilityUnlocked, hoardLevel, killReward, killTime, type IdleState } from "./idleState";
 
 export type BountyKind = keyof typeof IDLE_CONFIG.bounties.kinds;
@@ -90,7 +91,7 @@ export function bountyDone(state: IdleState, slot: BountySlot | undefined) {
 
 /** Number of bounties ready to claim. */
 export function claimableBounties(state: IdleState) {
-  return (state.bounties ?? []).filter((s) => bountyDone(state, s)).length;
+  return dailiesOpen(state) ? (state.bounties ?? []).filter((s) => bountyDone(state, s)).length : 0;
 }
 
 /** Gold a bounty pays if claimed now. */
@@ -108,7 +109,7 @@ export function bountyWait(state: IdleState, slot: BountySlot) {
 /** Claim bounty `index`: pay its gold (it counts toward the Evolve target) and start the refill wait. */
 export function claimBounty(state: IdleState, index: number): IdleState {
   const slot = state.bounties?.[index];
-  if (!slot || !bountyDone(state, slot)) return state;
+  if (!slot || !dailiesOpen(state) || !bountyDone(state, slot)) return state;
   const reward = bountyReward(state, slot);
   // The reward isn't fight gold: keep it out of a gold bounty's progress.
   const bounties: BountySlot[] = state.bounties.map((s, i) =>

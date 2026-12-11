@@ -31,6 +31,7 @@ import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms
 import { addJewels, createTreasure, jewelBonus, jewelDrops, type Treasure } from "./idleTreasure";
 import { RANGED_ENEMIES, rosterEnemyFor } from "./idleRoster";
 import { addXp, canLearn, clearTalents, createTalents, learn, talentMods, TALENT_CONFIG, type TalentId, type Talents } from "./idleTalents";
+import { talentsOpen } from "./idleUnlocks";
 
 export type IdlePhase = "egg" | "fight";
 
@@ -1647,7 +1648,7 @@ export function hatch(state: IdleState): IdleState {
 /** Spend a talent point (no-op if it can't be learned). */
 export function learnTalent(state: IdleState, id: TalentId): IdleState {
   const t = state.talents ?? createTalents();
-  if (state.phase !== "fight" || !canLearn(t, id)) return state;
+  if (state.phase !== "fight" || !talentsOpen(state) || !canLearn(t, id)) return state;
   return { ...state, talents: learn(t, id) };
 }
 

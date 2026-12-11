@@ -8,6 +8,7 @@ import { claimableBounties } from "./idleBounties";
 import { IDLE_CONFIG as CFG } from "./idleConfig";
 import { isGuardianStage } from "./idleZones";
 import { totalJewels } from "./idleTreasure";
+import { arenaInBuild, gearOpen } from "./idleUnlocks";
 import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eliteTrait, type IdleState } from "./idleState";
 
 export type HintId =
@@ -53,7 +54,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "companion3", tab: "companions", when: companionJoined(3) },
   { id: "evolveReady", tab: "dragon", when: (s) => canEvolve(s) || s.stats.evolves > 0 },
   // Kindle reacting to big moments.
-  { id: "evolved", tab: "arena", when: (s) => s.phase === "fight" && s.stats.evolves > 0 },
+  { id: "evolved", tab: arenaInBuild() ? "arena" : "gear", when: (s) => s.phase === "fight" && s.stats.evolves > 0 },
   { id: "reborn", tab: "dragon", when: (s) => s.phase === "fight" && s.stats.rebirths > 0 },
   { id: "firstRelic", tab: "relics", when: (s) => s.stats.relicsFound > 0 },
   // Abilities: the buttons are on the battle scene, so there's no tab to open.
@@ -61,7 +62,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
   { id: "firstGuardian", tab: null, when: (s) => s.phase === "fight" && isGuardianStage(s.stage) },
-  { id: "firstForge", tab: "gear", when: (s) => s.phase === "fight" && (s.forge?.ore ?? 0) >= CFG.gear.forge.oreCost && (s.stats.gearForged ?? 0) === 0 },
+  { id: "firstForge", tab: "gear", when: (s) => s.phase === "fight" && gearOpen(s) && (s.forge?.ore ?? 0) >= CFG.gear.forge.oreCost && (s.stats.gearForged ?? 0) === 0 },
   { id: "firstElite", tab: null, when: (s) => s.phase === "fight" && eliteTrait(s.stage, s.depth) !== null },
   { id: "firstDefeat", tab: "dragon", when: (s) => (s.stats.defeats ?? 0) > 0 },
   { id: "firstJewel", tab: "relics", when: (s) => totalJewels(s.treasure) > 0 },

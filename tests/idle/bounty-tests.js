@@ -13,7 +13,8 @@ const S = loadTs("idleState"), B = loadTs("idleBounties"), store = loadTs("idleS
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 const up = { ...S.createIdleState(0).upgrades, claws: 30, tail: 10, breath: 6, ferocity: 5 };
-const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", upgrades: up, stage: 10, ...over });
+// Bounties open with the first Evolve (idleUnlocks): these dragons have evolved once.
+const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", upgrades: up, stage: 10, tier: 1, ...over });
 (async () => {
   ok(B.refreshBounties(S.createIdleState(0)).bounties.length === 0, "no bounties before hatching");
   let st = B.refreshBounties(fight());

@@ -1,5 +1,6 @@
-// Bottom tab bar (Dragon, Spirits, Gear, Relics, Arena, Stats, Settings). Spirits stays locked until the first spirit joins, Arena until the first Evolve
-// (its unlock stage); the other tabs are always open. The Dragon tab's icon is the
+// Bottom tab bar (Dragon, Spirits, Gear, Relics, Arena, Stats, Settings). Spirits stays locked until the first spirit joins,
+// Gear and the Arena until the first Evolve, Relics until the first jewel or relic
+// (idleUnlocks); the Arena is left out of builds without it (arena.enabled). The Dragon tab's icon is the
 // player's own dragon sprite (existing art); the rest come from the game icon set.
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,6 +8,7 @@ import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
 import { arenaUnlocked } from "../idlePvp";
+import { arenaInBuild, gearOpen, relicsTabOpen } from "../idleUnlocks";
 import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
@@ -37,13 +39,18 @@ export default function IdleTabBar({
 }) {
   return (
     <View style={styles.bar}>
-      {TABS.map((tabDef) => {
-        const t =
+      {TABS.filter((tabDef) => tabDef.key !== "arena" || arenaInBuild()).map((tabDef) => {
+        const locked =
           tabDef.key === "companions"
-            ? { ...tabDef, locked: !companionUnlocked(state, clutchMates(state.element)[0]) }
+            ? !companionUnlocked(state, clutchMates(state.element)[0])
             : tabDef.key === "arena"
-              ? { ...tabDef, locked: !arenaUnlocked(state) }
-              : tabDef;
+              ? !arenaUnlocked(state)
+              : tabDef.key === "gear"
+                ? !gearOpen(state)
+                : tabDef.key === "relics"
+                  ? !relicsTabOpen(state)
+                  : false;
+        const t = { ...tabDef, locked };
         const active = t.key === tab;
         return (
           <Pressable

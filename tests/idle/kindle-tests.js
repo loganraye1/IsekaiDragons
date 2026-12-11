@@ -25,7 +25,7 @@ const H = loadTs("idleHints");
   let s = { ...fresh, seenHints: H.HINTS.map((h) => h.id).filter((id) => id !== "evolved" && id !== "reborn") };
   ok(H.dueHint(s) === null, "nothing due before the moments");
   s = { ...s, stats: { ...s.stats, evolves: 1 }, tier: 1 };
-  ok(H.dueHint(s)?.id === "evolved" && H.dueHint(s).tab === "arena", "first Evolve: Kindle cheers and points at the Arena");
+  ok(H.dueHint(s)?.id === "evolved" && H.dueHint(s).tab === "gear", "first Evolve: Kindle cheers and points at the newly lit Forge (no Arena in v1.0)");
   s = H.dismissHint(s, "evolved");
   ok(H.dueHint(s) === null, "and only once");
   s = { ...s, stats: { ...s.stats, rebirths: 1 }, depth: 1 };

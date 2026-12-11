@@ -17,6 +17,7 @@ import CodexList from "./CodexList";
 import JournalList from "./JournalList";
 import type { ChapterId } from "../idleStory";
 import DailyCard from "./DailyCard";
+import { dailiesOpen } from "../idleUnlocks";
 
 export type StatsView = "bounties" | "stats" | "achievements" | "codex" | "journal";
 
@@ -61,10 +62,21 @@ export default function StatsTab({
         ))}
       </View>
       {view === "journal" ? <JournalList state={state} onRead={onRead} /> : view === "codex" ? <CodexList state={state} /> : view === "achievements" ? <AchievementList state={state} /> : view === "bounties" ? (
-        <View style={styles.root}>
-          <DailyCard state={state} onClaim={onClaimDaily} />
-          <BountyList state={state} onClaim={onClaim} />
-        </View>
+        dailiesOpen(state) ? (
+          <View style={styles.root}>
+            <DailyCard state={state} onClaim={onClaimDaily} />
+            <BountyList state={state} onClaim={onClaim} />
+          </View>
+        ) : (
+          <View style={styles.content}>
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <GameIcon name="lock" size={16} />
+                <Text style={styles.label}>Bounties and the daily gift open when your dragon first evolves.</Text>
+              </View>
+            </View>
+          </View>
+        )
       ) : <StatsView state={state} />}
     </View>
   );

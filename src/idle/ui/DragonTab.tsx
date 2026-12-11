@@ -45,6 +45,7 @@ export { rowStyles };
 import GameIcon, { type IconName } from "./GameIcon";
 import FightStats from "./FightStats";
 import { TalentCard, TalentTreeModal } from "./TalentTree";
+import { talentsOpen as talentsUnlocked } from "../idleUnlocks";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
 
@@ -155,7 +156,7 @@ export default function DragonTab({
           <>
             {evolveReady ? <EvolveChoice state={state} onEvolve={idle.evolve} /> : null}
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
-            <TalentCard state={state} onOpen={() => setTalentsOpen(true)} />
+            {talentsUnlocked(state) ? <TalentCard state={state} onOpen={() => setTalentsOpen(true)} /> : null}
             {IDLE_CONFIG.upgradeOrder.map((id) => (
               <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
             ))}
