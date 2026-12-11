@@ -1,0 +1,35 @@
+process.chdir(process.argv[2]);
+const fs = require("fs"), path = require("path"), Module = require("module");
+const ts = require(require.resolve("typescript", { paths: [process.cwd()] }));
+const dir = path.join(process.cwd(), "src", "idle"); const cache = {};
+let stored = null;
+const asyncStub = { __esModule: true, default: { getItem: async () => stored, setItem: async (k, v) => { stored = v; }, removeItem: async () => { stored = null; } } };
+function loadTs(n) { if (cache[n]) return cache[n].exports; const f = path.join(dir, n + ".ts");
+  const { outputText } = ts.transpileModule(fs.readFileSync(f, "utf8"), { compilerOptions: { module: 1, target: 7, esModuleInterop: true } });
+  const m = new Module(f); cache[n] = m;
+  m.require = (r) => (r.startsWith("./") ? loadTs(r.slice(2)) : r === "../content" ? loadTs("../content") : r === "@react-native-async-storage/async-storage" ? asyncStub : require(r));
+  m._compile(outputText, f); return m.exports; }
+const S = loadTs("idleState"), Gr = loadTs("idleGear"), { IDLE_CONFIG } = loadTs("idleConfig");
+let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
+const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
+const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
+ok(Gr.strikeQuality(["perfect", "perfect", "perfect"]) === 1 && Gr.strikeQuality(["miss", "miss", "miss"]) === 0 && near(Gr.strikeQuality(["perfect", "good", "miss"]), 0.5), "strike quality: 3 Perfect = 1, 3 Miss = 0, mixed = 0.5");
+const vals = [0.37, 0.81, 0.12, 0.55, 0.9, 0.33, 0.6, 0.27, 0.44, 0.71, 0.18, 0.95];
+const p0 = Gr.rollPiece(10, 1, seq(vals), 0), p1 = Gr.rollPiece(10, 1, seq(vals), 1), ph = Gr.rollPiece(10, 1, seq(vals), 0.5);
+const bonus = IDLE_CONFIG.gear.strikes.strikeBonus;
+ok(p0.rarity === p1.rarity && p0.slot === p1.slot && JSON.stringify(p0.extras.map((r) => r.stat)) === JSON.stringify(p1.extras.map((r) => r.stat)), "quality never changes rarity, slot or which stats roll");
+ok(p0.extras.every((r, i) => Math.abs(p1.extras[i].value - r.value * (1 + bonus)) < 2e-4) && p0.extras.every((r, i) => Math.abs(ph.extras[i].value - r.value * (1 + bonus / 2)) < 2e-4), `perfect strikes: every roll +${bonus * 100}%; half quality: half that`);
+ok(Math.abs(p1.main.value - p0.main.value * (1 + bonus)) < 2e-4, "the main stat too");
+// forgeAll
+const st = { ...S.createIdleState(0), phase: "fight", element: "fire", tier: 1 };
+const rich = { ...st, forge: { ...st.forge, ore: 53 } };
+const { state: a, result } = Gr.forgeAll(rich, seq(vals));
+ok(result.forged === 10 && a.forge.ore === 3 && !a.forge.offer, `forges all the Ore pays for (${result.forged}), no offer left waiting`);
+const slotsFilled = Object.keys(a.gear).length;
+ok(slotsFilled > 0 && result.equipped.length === slotsFilled, `keeps the best per slot (${slotsFilled} slots)`);
+ok(Object.values(a.gear).every((p) => Gr.gearPotential(p) >= 0) && near(a.forge.shards, result.shards) && result.shards > 0, `salvages the rest for ${result.shards} Shards`);
+ok(a.forge.xp === rich.forge.xp + 50, "Forge XP for every piece");
+const withOffer = Gr.forgeGear({ ...st, forge: { ...st.forge, ore: 20 } }, seq(vals));
+ok(Gr.forgeAll(withOffer).result.forged === 0, "waits while a piece is waiting to be decided");
+ok(Gr.forgeAll(st).result.forged === 0, "nothing without Ore");
+console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

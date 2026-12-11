@@ -1,0 +1,28 @@
+# Typechecks and runs the idle-game test suites (tests/idle, `npm test`) on
+# every push and pull request, so a change that breaks the rules shows up red
+# on GitHub before it reaches the web build or a phone.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test suites
+        run: npm test

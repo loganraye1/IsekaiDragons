@@ -11,7 +11,13 @@ npm install
 npm start          # Expo dev server
 npm run web        # in a browser
 npm run typecheck
+npm test           # every idle test suite (tests/idle)
+npm test -- combat # only the suites with "combat" in the name
 ```
+
+## Tests
+
+`tests/idle/` holds 34 suites (about 720 checks) for the rules: combat, pacing, the timeline, saves, gear, talents, the Arena and the rest. Each is a plain node script that loads the game code from `src/idle` straight from TypeScript (no build) and prints PASS / FAIL lines; `tests/run.js` runs them all and exits non-zero on a failure. GitHub runs the typecheck and every suite on each push (`.github/workflows/tests.yml`). A rule change that moves the pacing or a number should change the matching check in the same commit.
 
 ## Test on a phone (Expo Go)
 

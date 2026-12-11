@@ -1,0 +1,49 @@
+process.chdir(process.argv[2]);
+const fs = require("fs"), path = require("path"), Module = require("module");
+const ts = require(require.resolve("typescript", { paths: [process.cwd()] }));
+const dir = path.join(process.cwd(), "src", "idle"); const cache = {};
+let stored = null;
+const asyncStub = { __esModule: true, default: { getItem: async () => stored, setItem: async (k, v) => { stored = v; }, removeItem: async () => { stored = null; } } };
+function loadTs(n) { if (cache[n]) return cache[n].exports; const f = path.join(dir, n + ".ts");
+  const { outputText } = ts.transpileModule(fs.readFileSync(f, "utf8"), { compilerOptions: { module: 1, target: 7, esModuleInterop: true } });
+  const m = new Module(f); cache[n] = m;
+  m.require = (r) => (r.startsWith("./") ? loadTs(r.slice(2)) : r === "../content" ? loadTs("../content") : r === "@react-native-async-storage/async-storage" ? asyncStub : require(r));
+  m._compile(outputText, f); return m.exports; }
+const S = loadTs("idleState"), R = loadTs("idleRoster"), St = loadTs("idleStorage"), { IDLE_CONFIG } = loadTs("idleConfig"), Z = loadTs("idleZones");
+let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
+const fight = (o = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", temperament: "striker", ...o });
+// Roster
+ok(R.rosterEnemyFor("earth", 12, 20, 1).key === "granite-brute" && R.rosterEnemyFor("earth", 12, 20, 1).stageEnd, "earth stage boss is the Granite Brute");
+ok(R.rosterEnemyFor("water", 3, 2, 0).key === "cute-water-critter" && R.rosterEnemyFor("water", 3, 20, 0).key === "cute-water-boss", "Floor 1 critters and their boss");
+const gStage = Z.zoneStages(0).guardian;
+const g = R.rosterEnemyFor("fire", gStage, 20, 2);
+ok(g.guardian && g.name.startsWith("Guardian ") && g.key === "rift-chimera", `zone 1 fire guardian: ${g.name}`);
+let allNamed = true; for (const f of IDLE_CONFIG.floors) for (const cute of [true, false]) for (const e of R.floorRosterKeys(f, cute)) if (!e.name || e.name === e.key || !R.introLine(e)) allNamed = false;
+ok(allNamed, "every enemy has a name and an intro line");
+let pick = true; for (let st = 1; st < 200; st++) for (let k = 0; k < 10; k++) { const e = R.rosterEnemyFor("dark", st, k, 3); if (!R.floorRosterKeys("dark", false).some((x) => x.key === e.key) && !e.guardian) pick = false; }
+ok(pick, "every enemy picked is on its floor's roster (or a guardian)");
+// Due intros
+const s0 = fight({ tier: 2, stage: 112 });
+const front = R.rosterEnemyFor("fire", 112, 0, 2, false);
+const d0 = R.dueIntro(s0, front, null);
+ok(d0 && d0.id === front.key && d0.kind === "enemy", "a new enemy is due its intro");
+const s1 = R.meetEnemy(s0, d0.id);
+ok(R.dueIntro(s1, front, null) === null && R.meetEnemy(s1, d0.id) === s1, "met once, then never again");
+ok(R.dueIntro(s0, { ...front, stageEnd: true }, null).kind === "boss", "a stage boss gets the big card");
+const el = R.dueIntro(s1, front, "armored");
+ok(el && el.kind === "elite" && el.id === "elite:armored" && el.trait === "armored", "a new elite trait comes first");
+ok(R.dueIntro(R.meetEnemy(s1, "elite:armored"), front, "armored") === null, "...then the enemy (already met) needs none");
+const gi = R.dueIntro(s1, { ...front, guardian: true, stageEnd: true }, null);
+ok(gi && gi.kind === "guardian" && gi.id === "guardian:" + front.key, "a Zone Guardian gets its own intro even if the enemy is met");
+ok(R.dueIntro({ ...s0, phase: "egg" }, front, null) === null, "no intros in the egg");
+// Saves
+const old = JSON.parse(JSON.stringify(fight({ tier: 1, stage: 50, stats: { ...S.createStats(0), floorsSeen: ["cute-fire", "earth"], elitesSeen: ["swarm"], guardiansBeaten: ["earth:0"] } })));
+delete old.stats.enemiesMet;
+const loaded = St.parseSave(old);
+const met = loaded.stats.enemiesMet;
+ok(met.includes("granite-brute") && met.includes("cute-fire-critter") && met.includes("cute-fire-boss") && met.includes("elite:swarm") && met.includes("guardian:briar-boar"), "old save: everything it has fought counts as met");
+ok(!met.includes("magma-colossus") && !met.includes("elite:armored"), "old save: new floors and traits still get intros");
+ok(St.parseSave(JSON.parse(JSON.stringify(fight()))).stats.enemiesMet.length === 0, "new game: nothing met");
+const kept = St.parseSave(JSON.parse(JSON.stringify(fight({ stats: { ...S.createStats(0), floorsSeen: ["earth"], enemiesMet: ["quartz-stag", 5] } }))));
+ok(kept.stats.enemiesMet.length === 1 && kept.stats.enemiesMet[0] === "quartz-stag", "a save with intros keeps its list (junk dropped), no re-seeding");
+console.log(fails ? `${fails} FAILED` : "ALL PASS");

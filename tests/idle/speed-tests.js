@@ -1,0 +1,40 @@
+process.chdir(process.argv[2]);
+const fs = require("fs"), path = require("path"), Module = require("module");
+const ts = require(require.resolve("typescript", { paths: [process.cwd()] }));
+const dir = path.join(process.cwd(), "src", "idle"); const cache = {};
+let stored = null;
+const asyncStub = { __esModule: true, default: { getItem: async () => stored, setItem: async (k, v) => { stored = v; }, removeItem: async () => { stored = null; } } };
+function loadTs(n) { if (cache[n]) return cache[n].exports; const f = path.join(dir, n + ".ts");
+  const { outputText } = ts.transpileModule(fs.readFileSync(f, "utf8"), { compilerOptions: { module: 1, target: 7, esModuleInterop: true } });
+  const m = new Module(f); cache[n] = m;
+  m.require = (r) => (r.startsWith("./") ? loadTs(r.slice(2)) : r === "../content" ? loadTs("../content") : r === "@react-native-async-storage/async-storage" ? asyncStub : require(r));
+  m._compile(outputText, f); return m.exports; }
+const S = loadTs("idleState"), St = loadTs("idleStorage"), { IDLE_CONFIG } = loadTs("idleConfig");
+let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
+const near = (a, b) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b));
+const base = { ...S.createIdleState(0), phase: "fight", element: "fire", tier: 2, stage: 80 };
+const up = (o) => ({ ...base, upgrades: { ...base.upgrades, ...o } });
+ok(!("quickening" in IDLE_CONFIG.upgrades) && IDLE_CONFIG.upgrades.ferocity.name === "Ferocity" && IDLE_CONFIG.upgradeOrder.includes("ferocity") && !IDLE_CONFIG.upgradeOrder.includes("quickening"), "Quickening is gone, Ferocity is in the shop");
+ok(IDLE_CONFIG.upgrades.ferocity.baseCost === 100 && IDLE_CONFIG.upgrades.ferocity.costGrowth === 1.2, "Ferocity keeps Quickening's prices");
+ok(near(S.ferocityMultiplier(up({ ferocity: 10 })), 1.5) && S.ferocityMultiplier(base) === 1, "Ferocity: +5% damage per level");
+ok(near(S.clawDamage(up({ claws: 20, ferocity: 10 })), 1.5 * S.clawDamage(up({ claws: 20 }))), "Claws hit 50% harder at Ferocity 10");
+const withSpirit = (o) => ({ ...up(o), companions: { water: 10 } });
+if (S.assistDamage(withSpirit({})) > 0) ok(near(S.assistDamage(withSpirit({ ferocity: 10 })), 1.5 * S.assistDamage(withSpirit({}))), "spirits hit harder too");
+ok(S.attacksPerSecond(up({ ferocity: 50 })) === S.attacksPerSecond(base), "Ferocity doesn't change attack speed");
+// Soft cap
+ok(S.softCapSpeed(1) === 1 && S.softCapSpeed(1.6) === 1.6 && S.softCapSpeed(2) === 2, "speed up to 2x keeps full value");
+ok(S.softCapSpeed(2.5) > 2.2 && S.softCapSpeed(2.5) < 2.5, `past 2x: diminishing (2.5x -> ${S.softCapSpeed(2.5).toFixed(2)}x)`);
+ok(S.softCapSpeed(3) < S.softCapSpeed(4) && S.softCapSpeed(4) < S.softCapSpeed(10), "still rising");
+ok(S.softCapSpeed(1000) < 3.5 && S.softCapSpeed(1000) > 3.45, `levels off below 3.5x (${S.softCapSpeed(1000).toFixed(3)})`);
+let prev = 1, smooth = true; for (let x = 1.01; x < 8; x += 0.01) { const y = S.softCapSpeed(x); if (y < prev || y - prev > 0.0101) smooth = false; prev = y; } ok(smooth, "no jumps or dips in the curve");
+// Saves
+const old = JSON.parse(JSON.stringify({ ...base, upgrades: { claws: 12, tail: 3, breath: 1, quickening: 17, plunder: 4, scales: 2 } }));
+const p = St.parseSave(old);
+ok(p && p.upgrades.ferocity === 17 && !("quickening" in p.upgrades) && p.upgrades.claws === 12, "old save: Quickening levels become Ferocity levels");
+const both = St.parseSave(JSON.parse(JSON.stringify({ ...base, upgrades: { ...base.upgrades, ferocity: 5, quickening: 9 } })));
+ok(both && both.upgrades.ferocity === 5 && !("quickening" in both.upgrades), "a save that already has Ferocity keeps it");
+const fresh = St.parseSave(JSON.parse(JSON.stringify(base)));
+ok(fresh && fresh.upgrades.ferocity === 0, "new save: Ferocity 0");
+const odd = St.parseSave(JSON.parse(JSON.stringify({ ...base, upgrades: { claws: 2, bogus: 3 } })));
+ok(odd && !("bogus" in odd.upgrades) && odd.upgrades.ferocity === 0, "unknown upgrade keys are dropped");
+console.log(fails ? `${fails} FAILED` : "ALL PASS");
