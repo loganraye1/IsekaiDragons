@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, PixelRatio, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 import DragonImage from "../components/DragonImage";
 import { auraColor } from "./idleEvents";
 import { uiTheme } from "../constants/theme";
@@ -87,7 +88,13 @@ export const ELITE_LOOK: Record<EliteTrait, { name: string; note: string; color:
 
 const FLOOR_LABEL: Record<VaultFloor, string> = { light: "Light", water: "Water", earth: "Earth", fire: "Fire", dark: "Dark" };
 
-type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit?: boolean };
+// value: the number shown (null for a word like "Blocked"); quick hits of one kind
+// merge into the float still rising (bump counts merges, at: when it last grew).
+type DamageFloat = { id: number; text: string; x: number; kind: AttackKind; crit?: boolean; value: number | null; suffix: string; bump: number; at: number };
+// Hits of the same kind this close together add up into one number.
+const MERGE_MS = 380;
+// The dragon's HP below this share: the edges of the fight pulse red.
+const LOW_HP = 0.3;
 // Where an enemy stands in the lane: its center x, its feet (from the stage
 // bottom), its drawn size at full scale (box) and its distance scale.
 type Place = { cx: number; feet: number; box: number; s: number };
@@ -408,6 +415,7 @@ export default function IdleBattleView({
   const dragonPop = useRef(new Animated.Value(1)).current;
   const idleBob = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
+  const impact = useRef(new Animated.Value(0)).current; // a boss falling: white flash + punch-in
   const quake = useRef(new Animated.Value(1)).current; // the stage boss landing
   // When the dragon last set off for the next fight: the new stage's enemies come into sight a moment into the flight.
   const flewAt = useRef(0);
@@ -440,10 +448,19 @@ export default function IdleBattleView({
   // Breath gets a little longer to roar (still within one attack).
   const breathMs = clampMs(attackIntervalMs * 0.95, 240, 700);
 
-  function addDamageFloat(text: string, kind: AttackKind, crit = false) {
-    floatId.current += 1;
-    const f = { id: floatId.current, text: crit ? `${text}!` : text, kind, crit, x: (Math.random() - 0.5) * 40 };
-    setDamageFloats((list) => [...list.slice(-(MAX_DAMAGE_FLOATS - 1)), f]);
+  function addDamageFloat(value: number | null, kind: AttackKind, crit = false, suffix = "", word = "") {
+    const now = Date.now();
+    setDamageFloats((list) => {
+      const last = list[list.length - 1];
+      // Quick hits of the same kind tick one number up instead of stacking (crits always stand alone).
+      if (last && !crit && !last.crit && last.kind === kind && last.value !== null && value !== null && last.suffix === suffix && now - last.at < MERGE_MS) {
+        const sum = last.value + value;
+        return [...list.slice(0, -1), { ...last, value: sum, text: `${formatNumber(sum)}${suffix}`, bump: last.bump + 1, at: now }];
+      }
+      floatId.current += 1;
+      const text = value === null ? word : `${formatNumber(value)}${suffix}`;
+      return [...list.slice(-(MAX_DAMAGE_FLOATS - 1)), { id: floatId.current, text, kind, crit, value, suffix, bump: 0, at: now, x: (Math.random() - 0.5) * 40 }];
+    });
   }
 
   function playAttack(kind: AttackKind, landed = true) {
@@ -464,11 +481,16 @@ export default function IdleBattleView({
     // so a shown hit is the average / that, or a crit's share of it.
     const avg = critMultiplier(s);
     const crit = Math.random() < gearStat(s, "critChance");
-    const shown = (x: number) => formatNumber(crit ? (x / avg) * (1 + IDLE_CONFIG.gear.baseCritDamage + gearStat(s, "critDamage")) : x / avg);
+    const shown = (x: number) => (crit ? (x / avg) * (1 + IDLE_CONFIG.gear.baseCritDamage + gearStat(s, "critDamage")) : x / avg);
     if (kind === "breath") addDamageFloat(shown(Math.max(breathDamage(s), clawDamage(s))), kind, crit);
-    else if (kind === "tail") addDamageFloat(`${shown(tailDamage(s))} ×${loadout(s).tailTargets ?? IDLE_CONFIG.combat.tailTargets}`, kind, crit);
-    else if (shieldUp(s)) addDamageFloat("Blocked", kind);
+    else if (kind === "tail") addDamageFloat(shown(tailDamage(s)), kind, crit, ` ×${loadout(s).tailTargets ?? IDLE_CONFIG.combat.tailTargets}`);
+    else if (shieldUp(s)) addDamageFloat(null, kind, false, "", "Blocked");
     else addDamageFloat(shown(currentWave(s).trait === "armored" ? clawDamage(s) * IDLE_CONFIG.elites.armoredClaw + assistDamage(s) : damagePerHit(s)), kind, crit);
+    // A crit punches the picture a little.
+    if (crit && kind !== "breath") {
+      shake.setValue(0.55);
+      Animated.timing(shake, { toValue: 1, duration: 160, easing: Easing.linear, useNativeDriver: true }).start();
+    }
   }
 
   // ---- React to attacks, kills and Evolve ----
@@ -588,8 +610,11 @@ export default function IdleBattleView({
           const bossFell = state.stage !== p.stage;
           cue(bossFell ? "stageClear" : "kill");
           if (bossFell) {
-            shake.setValue(0);
-            Animated.timing(shake, { toValue: 1, duration: 360, easing: Easing.linear, useNativeDriver: true }).start();
+            // The boss falls: a freeze-frame beat (white flash, the picture punches in and holds), then a heavy quake.
+            impact.setValue(0);
+            Animated.timing(impact, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: true }).start();
+            quake.setValue(0.25);
+            Animated.sequence([Animated.delay(140), Animated.timing(quake, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: true })]).start();
           }
           setGoldText(`+${formatNumber(lastKills.gold)}${lastKills.kills > 1 ? `  ×${lastKills.kills}` : ""}`);
           goldFloat.setValue(0);
@@ -720,6 +745,9 @@ export default function IdleBattleView({
   const quakeY = quake.interpolate({ inputRange: [0, 0.06, 0.16, 0.3, 0.5, 1], outputRange: [0, 10, -6, 4, -2, 0] });
   const bossWarnOpacity = bossWarn.interpolate({ inputRange: [0, 0.08, 0.75, 1], outputRange: [0, 1, 1, 0] });
   const bossWarnScale = bossWarn.interpolate({ inputRange: [0, 0.08, 0.16, 1], outputRange: [1.6, 0.95, 1, 1.03] });
+  // Boss down: punch in fast, hold (the freeze-frame), ease back.
+  const impactScale = impact.interpolate({ inputRange: [0, 0.06, 0.3, 1], outputRange: [1, 1.07, 1.065, 1] });
+  const impactFlash = impact.interpolate({ inputRange: [0, 0.03, 0.12, 0.35], outputRange: [0, 0.85, 0.35, 0], extrapolate: "clamp" });
   const bossVignette = bossWarn.interpolate({ inputRange: [0, 0.1, 0.25, 0.4, 0.55, 0.7, 1], outputRange: [0, 0.8, 0.3, 0.8, 0.3, 0.6, 0] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
   const BG_REST = 1.08;
@@ -761,7 +789,7 @@ export default function IdleBattleView({
   const frontFeetY = frontSlot?.feet ?? frontFeet;
 
   return (
-    <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }, { translateX: quakeX }, { translateY: quakeY }] }]}>
+    <Animated.View style={[styles.scene, { width, height }, { transform: [{ translateX: shakeX }, { translateY: shakeY }, { translateX: quakeX }, { translateY: quakeY }, { scale: impactScale }] }]}>
       {/* The path. A cleared stage walks the dragon on to the next fight: the
           path zooms toward the camera (a copy on top zooming on and fading out
           over the one underneath, which zooms in behind it), then it holds again. */}
@@ -995,6 +1023,8 @@ export default function IdleBattleView({
           key={f.id}
           text={f.text}
           color={f.crit ? "#ffe14d" : f.kind === "breath" ? "#ffc46b" : f.kind === "tail" ? "#d9c8ff" : "#fff"}
+          crit={f.crit}
+          bump={f.bump}
           style={[{ left: frontX + frontSize * 0.2 + f.x, bottom: frontFeetY + frontSize * 0.85 }, f.crit && styles.critText]}
           onDone={() => setDamageFloats((list) => list.filter((g) => g.id !== f.id))}
         />
@@ -1048,8 +1078,11 @@ export default function IdleBattleView({
         <Text style={styles.knockText}>{banner.text}</Text>
       </Animated.View>
 
-      {/* Evolve flash */}
+      {/* Low HP: the fight's edges pulse red */}
+      <LowHpGlow on={hpRatio < LOW_HP && crowdAround(state) > 0} width={width} height={height} />
+      {/* Evolve flash, and the boss-down impact flash */}
       <Animated.View pointerEvents="none" style={[styles.flash, { opacity: evolveFlash }]} />
+      <Animated.View pointerEvents="none" style={[styles.flash, { opacity: impactFlash }]} />
       {/* Dragon HP for this wave (it heals fully between waves) */}
       <View style={styles.dragonHp} pointerEvents="none" accessibilityLabel={`Dragon HP ${Math.round(hpRatio * 100)}%`}>
         <GameIcon name="heart" size={12} />
@@ -1721,19 +1754,89 @@ function CoinBurst({ burst, to, onDone }: { burst: CoinBurstInfo; to: { x: numbe
   );
 }
 
-function FloatingNumber({ text, color, style, onDone }: { text: string; color: string; style: object | Array<object | false>; onDone: () => void }) {
+function FloatingNumber({ text, color, style, onDone, crit = false, bump = 0 }: { text: string; color: string; style: object | Array<object | false>; onDone: () => void; crit?: boolean; bump?: number }) {
   const t = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    Animated.timing(t, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onDone());
+    Animated.timing(t, { toValue: 1, duration: crit ? 900 : 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => finished && onDone());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const y = t.interpolate({ inputRange: [0, 1], outputRange: [0, -46] });
-  const scale = t.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.2, 1] });
+  // A merged hit: the number re-pops and its rise starts over from near the bottom.
+  useEffect(() => {
+    if (bump === 0) return;
+    t.stopAnimation();
+    t.setValue(0.12);
+    pop.setValue(1.3);
+    Animated.parallel([
+      Animated.spring(pop, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }),
+      Animated.timing(t, { toValue: 1, duration: 600, easing: Easing.out(Easing.quad), useNativeDriver: true })
+    ]).start(({ finished }) => finished && onDone());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bump]);
+  const y = t.interpolate({ inputRange: [0, 1], outputRange: [0, crit ? -60 : -46] });
+  const scale = crit ? t.interpolate({ inputRange: [0, 0.12, 0.3, 1], outputRange: [0.4, 1.7, 1.15, 1.1] }) : t.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.6, 1.2, 1] });
   const opacity = t.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 1, 0] });
+  if (crit) {
+    const spin = t.interpolate({ inputRange: [0, 1], outputRange: ["-25deg", "20deg"] });
+    return (
+      <Animated.View pointerEvents="none" style={[styles.damage, style, styles.critWrap, { opacity, transform: [{ translateY: y }, { scale }, { rotate: "-6deg" }] }]}>
+        <Animated.View style={[styles.critBurst, { transform: [{ rotate: spin }] }]}>
+          <Svg width={74} height={74} viewBox="0 0 100 100">
+            <Path d={BURST} fill="#ff8a1f" stroke="#ffe14d" strokeWidth={3} strokeLinejoin="round" opacity={0.9} />
+          </Svg>
+        </Animated.View>
+        <Text style={styles.critLabel}>CRIT</Text>
+        <Text style={[styles.critNumber, { color }]}>{text}</Text>
+      </Animated.View>
+    );
+  }
   return (
-    <Animated.Text pointerEvents="none" style={[styles.damage, style, { color, opacity, transform: [{ translateY: y }, { scale }] }]}>
+    <Animated.Text pointerEvents="none" style={[styles.damage, style, { color, opacity, transform: [{ translateY: y }, { scale: Animated.multiply(scale, pop) }] }]}>
       {text}
     </Animated.Text>
+  );
+}
+
+// A 10-point starburst behind a crit's number.
+const BURST = (() => {
+  const pts: string[] = [];
+  for (let i = 0; i < 20; i += 1) {
+    const a = (i / 20) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? 48 : 26;
+    pts.push(`${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`);
+  }
+  return `M${pts.join(" L")} Z`;
+})();
+
+/** Low HP: the fight's edges pulse red, like a heartbeat. */
+function LowHpGlow({ on, width, height }: { on: boolean; width: number; height: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!on) {
+      t.stopAnimation();
+      Animated.timing(t, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+      return;
+    }
+    const beat = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(t, { toValue: 0.45, duration: 160, useNativeDriver: true }),
+        Animated.timing(t, { toValue: 0.85, duration: 140, useNativeDriver: true }),
+        Animated.timing(t, { toValue: 0.15, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true })
+      ])
+    );
+    beat.start();
+    return () => beat.stop();
+  }, [on, t]);
+  const red = "rgba(220,20,40,0.6)";
+  const none = "rgba(220,20,40,0)";
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: t, zIndex: 8 }]}>
+      <LinearGradient colors={[red, none]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: height * 0.16 }} />
+      <LinearGradient colors={[none, red]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: height * 0.2 }} />
+      <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[red, none]} style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: width * 0.14 }} />
+      <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={[none, red]} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: width * 0.14 }} />
+    </Animated.View>
   );
 }
 
@@ -1881,6 +1984,10 @@ const styles = StyleSheet.create({
   flash: { ...StyleSheet.absoluteFill, backgroundColor: "#fff8ef", zIndex: 10 },
   aura: { position: "absolute", left: "50%", top: "58%", borderRadius: 999 },
   critText: { fontSize: 24 },
+  critWrap: { alignItems: "center", justifyContent: "center", width: 90, height: 74, marginLeft: -20, marginBottom: -14 },
+  critBurst: { position: "absolute", left: 8, top: 0 },
+  critLabel: { color: "#fff6d6", fontSize: 10, fontWeight: "900", letterSpacing: 1.5, ...shadow },
+  critNumber: { fontSize: 24, fontWeight: "900", ...shadow },
   zoneText: { color: "#d8c9a0" },
   zoneTitle: { color: "#ffd98a" },
   zoneBanner: { backgroundColor: "rgba(20,14,4,0.85)", borderColor: "#ffd25e" },
