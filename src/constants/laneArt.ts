@@ -20,6 +20,12 @@ export const laneEnemyArt: Partial<Record<string, ImageSourcePropType>> = {
   "coral-golem": require("../../assets/enemies/lane/coral-golem.png"),
   "magma-colossus": require("../../assets/enemies/lane/magma-colossus.png"),
   "shadow-demon-lord": require("../../assets/enemies/lane/shadow-demon-lord.png"),
+  "cute-water-boss": require("../../assets/enemies/lane/cute-water-boss.png"),
+  "cute-dark-boss": require("../../assets/enemies/lane/cute-dark-boss.png"),
+  "bouncy-slime": require("../../assets/enemies/lane/bouncy-slime.png"),
+  "sky-manta": require("../../assets/enemies/lane/sky-manta.png"),
+  "tidecaller-serpent": require("../../assets/enemies/lane/tidecaller-serpent.png"),
+  "deepmaw-angler": require("../../assets/enemies/lane/deepmaw-angler.png"),
 };
 
 /** Big portraits for the first-meeting intros, by roster key. */
@@ -57,8 +63,8 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
 export type LaneProp = { image: ImageSourcePropType; size: number; aspect: number };
 export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean; wide?: number; horizon?: ImageSourcePropType; props?: LaneProp[] }>> = {
   light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4e724b", full: true, wide: 7, horizon: require("../../assets/backgrounds/scroll/light-horizon.jpg") },
-  water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236" },
-  earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a" },
-  fire: { image: require("../../assets/backgrounds/scroll/fire-ground.jpg"), fill: "#33221d" },
-  dark: { image: require("../../assets/backgrounds/scroll/dark-ground.jpg"), fill: "#1b1429" }
+  water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236", horizon: require("../../assets/backgrounds/scroll/water-horizon.jpg") },
+  earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a", horizon: require("../../assets/backgrounds/scroll/earth-horizon.jpg") },
+  fire: { image: require("../../assets/backgrounds/scroll/fire-ground.jpg"), fill: "#33221d", horizon: require("../../assets/backgrounds/scroll/fire-horizon.jpg") },
+  dark: { image: require("../../assets/backgrounds/scroll/dark-ground.jpg"), fill: "#1b1429", horizon: require("../../assets/backgrounds/scroll/dark-horizon.jpg") }
 };
