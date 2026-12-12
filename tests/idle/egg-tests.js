@@ -47,6 +47,16 @@ const dragon = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", elemen
   const h = S.hatch(s);
   ok(h.phase === "fight" && h.eggBoosts.might === 3 && h.temperament === "striker", "hatching keeps the stats and the temperament");
   ok(S.setTemperament(h, "guardian") === h, "once hatched, it can't be swapped mid-life");
+  // The new start: hatch straight away, shape the egg later, temperament at the first Evolve
+  const quick = S.hatch(S.chooseEgg(S.createIdleState(0), "earth"));
+  ok(quick.phase === "fight" && quick.temperament === null && quick.essence === E.budget, "an egg hatches with no setup; its essence waits");
+  ok(!S.eggStatsOpen(quick) && S.buyEggBoost(quick, "might") === quick, "egg stats stay shut for a brand-new Hatchling");
+  ok(!S.temperamentDue(quick), "a Hatchling isn't asked for a temperament");
+  const grown = { ...quick, stats: { ...quick.stats, bestStage: E.statsOpenStage } };
+  const shaped = S.buyEggBoost(grown, "might");
+  ok(S.eggStatsOpen(grown) && shaped.eggBoosts.might === 1 && shaped.essence === E.budget - E.levelCosts[0], "at stage " + E.statsOpenStage + " the egg stats open and essence buys them");
+  ok(S.resetEggBoosts(shaped).essence === E.budget && S.resetEggBoosts(shaped).eggBoosts.might === 0, "undo is free after the hatch too");
+  ok(S.temperamentDue({ ...quick, tier: 1 }) && S.setTemperament({ ...quick, tier: 1 }, "hoarder").temperament === "hoarder", "after the first Evolve the temperament is asked for");
   // Effects
   const base = { ...dragon(), eggBoosts: { might: 0, vitality: 0, swiftness: 0, fortune: 0, instinct: 0 }, temperament: null };
   const withEgg = (b) => ({ ...base, eggBoosts: { ...base.eggBoosts, ...b } });

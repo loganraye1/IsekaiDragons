@@ -143,6 +143,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Each zone walks you to a landmark on the horizon, and its last stage ends with one huge Zone Guardian. Beat it the first time for a burst of Ore and Shards. Beat the sixth landmark's guardian to Evolve.",
         icon: "skull"
       };
+    case "eggStats":
+      return {
+        title: "Your egg left you a gift",
+        body: `Your dragon is finding its feet, so it's time to shape it: the ${IDLE_CONFIG.egg.budget} essence from its egg buys egg stats (more damage, HP, speed, gold or crits) that last your whole game. Dragon tab, Egg stats. Undo is free.`,
+        icon: "evolve"
+      };
     case "firstDungeon":
       return {
         title: "A dungeon opened!",

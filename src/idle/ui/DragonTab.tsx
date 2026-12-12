@@ -31,7 +31,8 @@ import {
   starscaleMultiplier,
   tierName,
   type IdleState,
-  loadout
+  loadout,
+  eggStatsOpen
 } from "../idleState";
 import { formatNumber } from "../formatNumber";
 import type { IdleLoop } from "../useIdleLoop";
@@ -44,6 +45,7 @@ export { rowStyles };
 import GameIcon, { type IconName } from "./GameIcon";
 import FightStats from "./FightStats";
 import { TalentCard, TalentTreeModal } from "./TalentTree";
+import { EggStatsCard, EggStatsModal } from "./EggStats";
 import { talentsOpen as talentsUnlocked } from "../idleUnlocks";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
@@ -104,6 +106,7 @@ export default function DragonTab({
   const rebirthReady = canRebirth(state);
   const [talentsOpen, setTalentsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [eggOpen, setEggOpen] = useState(false);
   // What to buy next: recomputed when anything the fight reads could have
   // moved (upgrades, stage, form), and every few seconds for the rest (gear,
   // spirits, talents). Only on the upgrade list.
@@ -170,6 +173,7 @@ export default function DragonTab({
           <>
             {evolveReady ? <EvolveChoice state={state} onEvolve={idle.evolve} /> : null}
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
+            {eggStatsOpen(state) ? <EggStatsCard state={state} onOpen={() => setEggOpen(true)} /> : null}
             {talentsUnlocked(state) ? <TalentCard state={state} onOpen={() => setTalentsOpen(true)} /> : null}
             {IDLE_CONFIG.upgradeOrder.map((id) => (
               <UpgradeRow key={id} id={id} state={state} mode={mode} best={best?.id === id ? best.wall : null} onBuy={() => idle.buy(id, mode)} />
@@ -179,6 +183,7 @@ export default function DragonTab({
         )}
       </ScrollView>
       <CurrencyGuide state={state} visible={guideOpen} onClose={() => setGuideOpen(false)} />
+      <EggStatsModal idle={idle} visible={eggOpen} onClose={() => setEggOpen(false)} />
       <TalentTreeModal state={state} visible={talentsOpen} onClose={() => setTalentsOpen(false)} onLearn={idle.learnTalent} onRespec={idle.respecTalents} />
     </View>
   );

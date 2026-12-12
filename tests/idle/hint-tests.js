@@ -36,7 +36,7 @@ const due = (s) => H.dueHint(s)?.id ?? null;
   const picked = H.dismissHint(S.chooseRelic(ev, ev.relicOffer[0]), "evolved");
   ok(due(picked) === "firstRelic", "first relic pick: relic tip");
   // Bond tip from levels; Ancient tip
-  const b = H.dismissHint(H.dismissHint(picked, "firstRelic"), "abilityFrenzy");
+  const b = ["firstRelic", "abilityFrenzy", "eggStats"].reduce((a, h) => H.dismissHint(a, h), picked);
   ok(due({ ...b, companions: { water: IDLE_CONFIG.companions.bondLevel } }) === "firstBond", "Lv 25 companion: bond tip");
   ok(due({ ...H.markReachedHints({ ...b }), tier: MAX_TIER }) === "ancient", "reaching Ancient: ancient tip");
   // Old save (no seenHints): reached tips are pre-marked, later ones still due

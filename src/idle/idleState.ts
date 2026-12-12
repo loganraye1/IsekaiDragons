@@ -1626,12 +1626,32 @@ export function eggSpent(boosts: Record<EggBoostId, number>) {
   return total;
 }
 
-/** Undo every egg stat level (before hatching), refunding the essence. */
+/**
+ * Egg stats are shaped after the hatch, in the Dragon tab: they open once the
+ * dragon first reaches egg.statsOpenStage (or has already evolved, been reborn
+ * or spent essence on them, as older saves did at the egg).
+ */
+export function eggStatsOpen(state: IdleState) {
+  if (state.phase !== "fight" || !state.element) return false;
+  return state.stats.bestStage >= IDLE_CONFIG.egg.statsOpenStage || state.tier > 0 || state.depth > 0 || eggSpent(state.eggBoosts) > 0;
+}
+
+/** Egg essence still to spend (once the egg stats are open). */
+export function eggEssenceLeft(state: IdleState) {
+  return Math.max(0, Math.floor(state.essence + EPSILON));
+}
+
+/** Undo every egg stat level, refunding the essence (free, any time they're open). */
 export function resetEggBoosts(state: IdleState): IdleState {
-  if (state.phase !== "egg" || !state.element) return state;
+  if (!state.element || (state.phase !== "egg" && !eggStatsOpen(state))) return state;
   const spent = eggSpent(state.eggBoosts);
   if (spent === 0) return state;
   return { ...state, essence: state.essence + spent, eggBoosts: createIdleState(0).eggBoosts };
+}
+
+/** The game asks for a temperament from the first Evolve on (and after each Rebirth); a Hatchling has none. */
+export function temperamentDue(state: IdleState) {
+  return state.phase === "fight" && !!state.element && !state.temperament && (state.tier > 0 || state.depth > 0);
 }
 
 /** Pick the temperament: at the egg, or after a Rebirth (or for an older save) when none is set. */
@@ -1651,7 +1671,7 @@ export function hatchProgress(state: IdleState) {
   return state.element ? 1 : 0;
 }
 
-/** The egg hatches whenever the player is ready (the screen asks for a temperament first). */
+/** The egg hatches whenever the player is ready (it's tapped open; no setup first). */
 export function canHatch(state: IdleState) {
   return state.phase === "egg" && !!state.element;
 }
@@ -1662,7 +1682,7 @@ export function eggBoostCost(_id: EggBoostId, level: number) {
 }
 
 export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
-  if (state.phase !== "egg" || !state.element) return state;
+  if (!state.element || (state.phase !== "egg" && !eggStatsOpen(state))) return state;
   const cost = eggBoostCost(id, state.eggBoosts[id]);
   if (cost === null || state.essence + EPSILON < cost) return state;
   return {
@@ -1672,7 +1692,7 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
   };
 }
 
-/** Hatch: the fight starts fresh at stage 1 as a Hatchling. Leftover essence has no further use. */
+/** Hatch: the fight starts fresh at stage 1 as a Hatchling. The egg essence waits for the egg stats to open. */
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
   return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, wavePhase: 0, attackTimer: 0, dragonDamage: 0, retreated: false };

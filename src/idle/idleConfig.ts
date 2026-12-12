@@ -629,8 +629,12 @@ export const IDLE_CONFIG = {
     // Kept for older saves and the balance sim (the hatch no longer waits on it).
     hatchEssence: 600,
     // Picking an egg grants this much essence to shape it: not enough to max
-    // every stat, so the player picks a focus. Leftover essence fades at hatch.
+    // every stat, so the player picks a focus. It waits, unspent, until the
+    // egg stats open (Dragon tab) once the dragon reaches statsOpenStage.
     budget: 900,
+    statsOpenStage: 10,
+    // Taps on the chosen egg to crack it open (the first screen of a game).
+    hatchTaps: 6,
     // Each egg stat has 3 levels; the cost of each level (essence).
     levelCosts: [60, 150, 300],
     // They last the whole game. Might and Fortune multiply damage and gold;

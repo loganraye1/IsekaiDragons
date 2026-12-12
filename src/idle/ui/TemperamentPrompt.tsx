@@ -1,6 +1,7 @@
-// "Choose a temperament": shown in the fight when the dragon has none, which
-// happens after each Rebirth (a new life, a new role) and once for saves from
-// before temperaments existed. Waits for the relic pick if one is up.
+// "Choose a temperament": shown in the fight when the dragon has none, from
+// the first Evolve on: right after it, after each Rebirth (a new life, a new
+// role), and once for saves from before temperaments existed. A Hatchling has
+// none yet. Waits for the relic pick if one is up.
 
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,6 +9,7 @@ import { uiTheme } from "../../constants/theme";
 import { elementTheme } from "../../content";
 import { IDLE_CONFIG, type DestinyId, type TemperamentId } from "../idleConfig";
 import { canChooseDestiny, chooseDestiny, dueChapter, storyOf } from "../idleStory";
+import { temperamentDue } from "../idleState";
 import type { IdleLoop } from "../useIdleLoop";
 import { TemperamentChoices } from "../../screens/IdleEggScreen";
 import KindleSays from "./KindleSays";
@@ -15,11 +17,11 @@ import KindleSays from "./KindleSays";
 export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
   const { state } = idle;
   const [pick, setPick] = useState<TemperamentId | null>(null);
-  if (state.phase !== "fight" || state.temperament || (state.relicOffer?.length ?? 0) > 0 || !state.element || dueChapter(state)) return null;
+  if (!temperamentDue(state) || (state.relicOffer?.length ?? 0) > 0 || dueChapter(state)) return null;
   // A new life is also when the destiny can be switched.
   const destiny = storyOf(state).destiny;
   const showDestiny = destiny !== null && canChooseDestiny(state);
-  const color = elementTheme[state.element].primary;
+  const color = elementTheme[state.element ?? "fire"].primary;
   const reborn = state.depth > 0;
   return (
     <View style={styles.overlay}>
@@ -27,7 +29,7 @@ export default function TemperamentPrompt({ idle }: { idle: IdleLoop }) {
         <ScrollView contentContainerStyle={{ gap: 10 }}>
           <Text style={styles.title}>Choose a temperament</Text>
           <KindleSays mood="thinking" color={color}>
-            {`${reborn && (state.stats.rebirths ?? 0) > 0 && state.tier === 0 ? "A new life, a new role! " : "Something new: "}pick a temperament, a role that shapes how your dragon fights. It stays through every Evolve, and you can pick again after each Rebirth.`}
+            {`${reborn && (state.stats.rebirths ?? 0) > 0 && state.tier === 0 ? "A new life, a new role! " : state.tier === 1 && state.depth === 0 ? "Your dragon's grown up enough to choose who it is! " : "Something new: "}pick a temperament, a role that shapes how your dragon fights. It stays through every Evolve, and you can pick again after each Rebirth.`}
           </KindleSays>
           <TemperamentChoices value={pick} color={color} onPick={setPick} />
           {showDestiny ? (

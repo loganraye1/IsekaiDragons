@@ -9,7 +9,7 @@ import { IDLE_CONFIG as CFG } from "./idleConfig";
 import { isGuardianStage } from "./idleZones";
 import { totalJewels } from "./idleTreasure";
 import { arenaInBuild, gearOpen } from "./idleUnlocks";
-import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eliteTrait, type IdleState } from "./idleState";
+import { abilityUnlocked, canEvolve, canRebirth, clutchMates, companionBonded, companionUnlocked, eggSpent, eggStatsOpen, eliteTrait, type IdleState } from "./idleState";
 
 export type HintId =
   | "kindleHello"
@@ -36,6 +36,7 @@ export type HintId =
   | "firstForge"
   | "firstGuardian"
   | "firstDungeon"
+  | "eggStats"
   | "evolved"
   | "reborn";
 
@@ -62,6 +63,7 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityFrenzy", tab: null, when: (s) => abilityUnlocked(s, "frenzy") },
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
+  { id: "eggStats", tab: "dragon", when: (s) => eggStatsOpen(s) && eggSpent(s.eggBoosts) === 0 },
   { id: "firstGuardian", tab: null, when: (s) => s.phase === "fight" && isGuardianStage(s.stage, s.tier) },
   // A landmark's guardian beaten opens its dungeon (the first six zones of a floor).
   { id: "firstDungeon", tab: "dungeons", when: (s) => s.phase === "fight" && (s.stats.guardiansBeaten ?? []).some((k) => Number(k.split(":")[1]) < CFG.zones.landmarks) },
