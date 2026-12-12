@@ -16,7 +16,9 @@ import KindleSays from "./KindleSays";
 type Drift = { from: [number, number, number]; to: [number, number, number] };
 type Panel = { image: ImageSourcePropType; lines: string[]; kindle?: { mood: KindleMood; line: string }; drift: Drift };
 
-const TITLE_ART: ImageSourcePropType = require("../../../assets/comic/ComicIntroPanel2.png");
+// The title key art (MIDJOURNEY_PROMPTS §9): the egg on its pedestal sits in the
+// middle, so the logo goes at the top and the buttons at the bottom.
+const TITLE_ART: ImageSourcePropType = require("../../../assets/title/title-art.jpg");
 
 const PANELS: Panel[] = [
   {
@@ -48,7 +50,7 @@ export default function IntroFlow({ onDone, comicOnly = false }: { onDone: (sign
 }
 
 function Title({ onBegin, onSignIn }: { onBegin: () => void; onSignIn: () => void }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const fade = useRef(new Animated.Value(0)).current;
   const drift = useRef(new Animated.Value(0)).current;
   const bob = useRef(new Animated.Value(0)).current;
@@ -80,15 +82,17 @@ function Title({ onBegin, onSignIn }: { onBegin: () => void; onSignIn: () => voi
       <Animated.Image
         source={TITLE_ART}
         resizeMode="cover"
-        style={[StyleSheet.absoluteFill, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }), transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.1, 1.22] }) }] }]}
+        style={[{ position: "absolute", left: 0, top: 0, width, height }, { opacity: fade, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1.12] }) }] }]}
       />
-      <LinearGradient colors={["rgba(7,5,13,0.2)", "rgba(7,5,13,0.55)", "rgba(7,5,13,0.95)"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["rgba(7,5,13,0.85)", "rgba(7,5,13,0.15)", "rgba(7,5,13,0)", "rgba(7,5,13,0.35)", "rgba(7,5,13,0.92)"]} locations={[0, 0.28, 0.5, 0.72, 1]} style={StyleSheet.absoluteFill} />
       <Animated.View style={[styles.titleWrap, { width: w, opacity: fade }]}>
-        <Text style={styles.kicker}>A SOUL. AN EGG. A NEW WORLD.</Text>
-        <Text style={styles.logo}>Isekai</Text>
-        <Text style={[styles.logo, styles.logo2]}>Dragons</Text>
-        <Animated.View style={{ marginVertical: 18, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
-          <Kindle size={110} mood="happy" />
+        <View style={styles.logoBlock}>
+          <Text style={styles.kicker}>A SOUL. AN EGG. A NEW WORLD.</Text>
+          <Text style={styles.logo}>Isekai</Text>
+          <Text style={[styles.logo, styles.logo2]}>Dragons</Text>
+        </View>
+        <Animated.View style={{ alignSelf: "flex-start", marginBottom: 6, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
+          <Kindle size={64} mood="happy" />
         </Animated.View>
         <Pressable onPress={onBegin} style={styles.primary} accessibilityRole="button">
           <Text style={styles.primaryText}>Begin</Text>
@@ -192,7 +196,8 @@ function Comic({ step, onNext, onSkip, last, comicOnly }: { step: number; onNext
 const c = uiTheme.colors;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#07050d", alignItems: "center", overflow: "hidden" },
-  titleWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  titleWrap: { flex: 1, alignItems: "center", padding: 24, paddingBottom: 18 },
+  logoBlock: { alignItems: "center", marginTop: 30, marginBottom: "auto" },
   kicker: { color: "#cdb6ff", fontSize: 11, fontWeight: "800", letterSpacing: 3, marginBottom: 10 },
   logo: { color: "#fff", fontSize: 52, fontWeight: "900", letterSpacing: 1, lineHeight: 56, textShadowColor: "#8c5cff", textShadowRadius: 18 },
   logo2: { color: c.gold, textShadowColor: "#ff9a3c" },

@@ -123,6 +123,10 @@ Current targets (the sim's averages): first Evolve 15-20 minutes in, at about st
 
 `scripts/sim-idle-balance.js` is the older sim: a player with the game open, buying every tick, for a few hours. It's still useful for how a run plays minute to minute, but it can't reach the month-long milestones.
 
+## Music
+
+One track for now: the title theme, `assets/music/title-theme.mp3` ("Fantasy Adventure", made by the owner with Suno: commercial use needs it made and downloaded on a paid plan, so keep the receipt). `src/idle/music.ts` loops it through the opening (title, comic, choosing and tapping the egg), fading in and fading out as the egg hatches. Settings → Music turns it off (`prefs.music`). It respects the silent switch; on the web it starts on the first tap, since browsers block sound before one.
+
 ## Sound effects
 
 All sounds are synthesized by `scripts/gen-sfx.js` into `assets/sfx/`. Edit a recipe and rerun it; unchanged sounds come out byte-identical.

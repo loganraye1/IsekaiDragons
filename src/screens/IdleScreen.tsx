@@ -40,6 +40,7 @@ import { dueHint } from "../idle/idleHints";
 import HintBanner from "../idle/ui/HintBanner";
 import { initFeedback } from "../idle/feedback";
 import { useIdlePrefs } from "../idle/idlePrefs";
+import { setThemeWanted } from "../idle/music";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
@@ -141,6 +142,11 @@ export default function IdleScreen() {
     updatePrefs({ feedbackAsked: [...prefs.feedbackAsked, dueQuestion.id], feedbackLastAt: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueQuestion?.id]);
+
+  // The title theme plays through the opening: title, comic, and the egg until it hatches.
+  const themeWanted = idle.ready && prefsLoaded && (replayIntro || idle.state.phase === "egg");
+  useEffect(() => setThemeWanted(themeWanted), [themeWanted]);
+  useEffect(() => () => setThemeWanted(false), []);
 
   if (!idle.ready || !prefsLoaded) {
     return (
