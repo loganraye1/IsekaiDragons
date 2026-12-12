@@ -517,6 +517,8 @@ export default function IdleBattleView({
 
   // ---- React to attacks, kills and Evolve ----
   const lastSeenAt = useRef(Date.now());
+  // The sound for the kills just seen, by how they die (the loudest style wins).
+  const deathCue = useRef<"kill" | "killSplat" | "killSpiral" | "killBurn" | "killCrumble" | null>(null);
   useEffect(() => {
     const p = prev.current;
     // A catch-up (back from another tab or from the background, or a big batch of
@@ -525,6 +527,7 @@ export default function IdleBattleView({
     const now = Date.now();
     const catchUp = now - lastSeenAt.current > 2500 || (lastKills?.kills ?? 0) > 3;
     lastSeenAt.current = now;
+    deathCue.current = null;
     const killId = lastKills?.id ?? 0;
     const aliveKeys = new Set(slots.map((s) => s.key));
 
@@ -568,6 +571,8 @@ export default function IdleBattleView({
             })
           ].slice(-12)
         );
+        const styles = new Set(fallen.map((s) => (s.heavy ? "crumble" : byBreath ? "burn" : gaitOf(s.look, s.heavy))));
+        deathCue.current = styles.has("crumble") ? "killCrumble" : styles.has("burn") ? "killBurn" : styles.has("fly") ? "killSpiral" : styles.has("hop") ? "killSplat" : "kill";
         if (lastKills && lastKills.gold > 0 && killId !== p.killId) {
           setCoinBursts((list) =>
             [
@@ -639,7 +644,9 @@ export default function IdleBattleView({
         if (lastKills.kills > 0) {
           // A stage-end enemy fell (the stage moved on): coin chime. Otherwise a soft thump.
           const bossFell = state.stage !== p.stage;
-          cue(bossFell ? "stageClear" : "kill");
+          cue(bossFell ? "stageClear" : deathCue.current ?? "kill");
+          if (bossFell && deathCue.current === "killCrumble") cue("killCrumble");
+          deathCue.current = null;
           if (bossFell) {
             // The boss falls: a freeze-frame beat (white flash, the picture punches in and holds), then a heavy quake.
             impact.setValue(0);

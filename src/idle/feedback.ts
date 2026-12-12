@@ -12,7 +12,8 @@ import { Platform } from "react-native";
 
 type SfxName = "kill" | "stageClear" | "stageClear2" | "stageClear3" | "buy" | "evolve" | "rebirth" | "relic" | "eggTap" | "hatch" | "collect" | "achievement"
   | "claw" | "claw2" | "tail" | "breath" | "frenzy" | "inferno" | "goldRush"
-  | "clang" | "clangPerfect" | "clangMiss" | "forgeReveal";
+  | "clang" | "clangPerfect" | "clangMiss" | "forgeReveal"
+  | "killSplat" | "killSpiral" | "killBurn" | "killCrumble" | "introSting" | "bossRoar" | "knock" | "purchase";
 type HapticKind = "light" | "select" | "medium" | "success" | "rebirth";
 
 const SOURCES: Record<SfxName, number> = {
@@ -38,7 +39,15 @@ const SOURCES: Record<SfxName, number> = {
   breath: require("../../assets/sfx/breath.wav"),
   frenzy: require("../../assets/sfx/frenzy.wav"),
   inferno: require("../../assets/sfx/inferno.wav"),
-  goldRush: require("../../assets/sfx/goldRush.wav")
+  goldRush: require("../../assets/sfx/goldRush.wav"),
+  killSplat: require("../../assets/sfx/killSplat.wav"),
+  killSpiral: require("../../assets/sfx/killSpiral.wav"),
+  killBurn: require("../../assets/sfx/killBurn.wav"),
+  killCrumble: require("../../assets/sfx/killCrumble.wav"),
+  introSting: require("../../assets/sfx/introSting.wav"),
+  bossRoar: require("../../assets/sfx/bossRoar.wav"),
+  knock: require("../../assets/sfx/knock.wav"),
+  purchase: require("../../assets/sfx/purchase.wav")
 };
 
 // volume: 0..1 on top of the file's own level. minGapMs: a cue fired again
@@ -46,6 +55,11 @@ const SOURCES: Record<SfxName, number> = {
 // sfx may list variants: they play in rotation so frequent cues don't repeat exactly.
 const CUES = {
   kill: { sfx: "kill", volume: 0.35, minGapMs: 140 },
+  // Kills by how the enemy dies (EnemyDeath's styles); "kill" is the walkers' thump.
+  killSplat: { sfx: "killSplat", volume: 0.35, minGapMs: 140 },
+  killSpiral: { sfx: "killSpiral", volume: 0.35, minGapMs: 160 },
+  killBurn: { sfx: "killBurn", volume: 0.35, minGapMs: 160 },
+  killCrumble: { sfx: "killCrumble", volume: 0.6, haptic: "medium", minGapMs: 400 },
   stageClear: { sfx: ["stageClear", "stageClear2", "stageClear3"], volume: 0.35, haptic: "light", minGapMs: 250 },
   // Attacks. Claw lands up to several times a second, so it is a quiet tick at
   // most ~4 a second; Tail Swipe and Breath are rarer and always play.
@@ -53,7 +67,7 @@ const CUES = {
   tail: { sfx: "tail", volume: 0.45, minGapMs: 120 },
   breath: { sfx: "breath", volume: 0.5, minGapMs: 200 },
   // The dragon is knocked back a stage.
-  defeat: { sfx: "tail", volume: 0.5, haptic: "medium", minGapMs: 1500 },
+  defeat: { sfx: "knock", volume: 0.6, haptic: "medium", minGapMs: 1500 },
   // Ability starts.
   frenzy: { sfx: "frenzy", volume: 0.8, haptic: "medium", minGapMs: 0 },
   inferno: { sfx: "inferno", volume: 0.85, haptic: "medium", minGapMs: 0 },
@@ -76,8 +90,10 @@ const CUES = {
   forgeReveal: { sfx: "forgeReveal", volume: 0.75, haptic: "success", minGapMs: 0 },
   achievement: { sfx: "achievement", volume: 0.6, haptic: "light", minGapMs: 400 },
   // A new enemy's intro; the big one (boss, Zone Guardian, elite) hits harder.
-  enemyIntro: { sfx: "relic", volume: 0.45, haptic: "light", minGapMs: 0 },
-  bossIntro: { sfx: "inferno", volume: 0.75, haptic: "medium", minGapMs: 0 },
+  enemyIntro: { sfx: "introSting", volume: 0.5, haptic: "light", minGapMs: 0 },
+  bossIntro: { sfx: "bossRoar", volume: 0.75, haptic: "medium", minGapMs: 0 },
+  // A real-money purchase arrived.
+  purchase: { sfx: "purchase", volume: 0.8, haptic: "success", minGapMs: 0 },
   // A jewel dropped.
   jewel: { sfx: "collect", volume: 0.5, haptic: "light", minGapMs: 300 }
 } satisfies Record<string, CueDef>;

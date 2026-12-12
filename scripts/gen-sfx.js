@@ -115,6 +115,22 @@ function stageChime(first, second) {
   return finish(o, 0.5);
 }
 
+/** Buzzy, growling tone: a stack of harmonics (a soft saw), gliding, with a slow wobble. */
+function growl(out, { start = 0, f0, f1 = f0, glide = 0.3, amp = 0.4, attack = 0.03, decay = 0.4, length = 1, harmonics = 8, wobble = 6, depth = 0.03 }) {
+  let phase = 0;
+  const s0 = Math.floor(start * RATE);
+  const n = Math.min(out.length - s0, Math.floor(length * RATE));
+  for (let i = 0; i < n; i += 1) {
+    const t = i / RATE;
+    const k = Math.min(1, t / glide);
+    const f = (f0 + (f1 - f0) * k) * (1 + depth * Math.sin(2 * Math.PI * wobble * t));
+    phase += (2 * Math.PI * f) / RATE;
+    let v = 0;
+    for (let h = 1; h <= harmonics; h += 1) v += Math.sin(phase * h) / h;
+    out[s0 + i] += v * 0.6 * amp * env(t, attack, decay);
+  }
+}
+
 // ---------- recipes ----------
 
 const SOUNDS = {
@@ -314,6 +330,82 @@ const SOUNDS = {
     bell(o, { start: 0.11, f: C6, amp: 0.18, decay: 0.55, bright: 0.25 });
     soften(o, 0.65);
     return finish(o, 0.5);
+  },
+  // ---- Deaths, one per style (EnemyDeath). Kills come often: short and soft. ----
+  // Splat (slimes): a wet, rounded bloop that drops in pitch.
+  killSplat() {
+    const o = buf(0.2);
+    tone(o, { f0: 520, f1: 180, glide: 0.07, amp: 0.7, attack: 0.002, decay: 0.05, length: 0.18 });
+    tone(o, { start: 0.012, f0: 260, f1: 110, glide: 0.06, amp: 0.4, attack: 0.002, decay: 0.05, length: 0.16 });
+    noise(o, { amp: 0.25, decay: 0.03, length: 0.08, lowpass: 0.12 });
+    soften(o, 0.4);
+    return finish(o, 0.5);
+  },
+  // Spiral (flyers): a falling whistle that lands in a soft puff.
+  killSpiral() {
+    const o = buf(0.42);
+    tone(o, { f0: 1300, f1: 420, glide: 0.28, amp: 0.28, attack: 0.01, decay: 0.16, length: 0.32 });
+    noise(o, { start: 0.26, amp: 0.45, attack: 0.005, decay: 0.05, length: 0.14, lowpass: 0.1 });
+    tone(o, { start: 0.27, f0: 130, f1: 70, glide: 0.06, amp: 0.4, attack: 0.003, decay: 0.05, length: 0.12 });
+    soften(o, 0.45);
+    return finish(o, 0.45);
+  },
+  // Burn (felled by Breath): a short sizzle with crackles.
+  killBurn() {
+    const o = buf(0.4);
+    noise(o, { amp: 0.5, attack: 0.01, decay: 0.14, length: 0.38, lowpass: 0.5, highpass: 0.85 });
+    for (let i = 0; i < 5; i += 1) noise(o, { start: 0.03 + i * 0.06, amp: 0.3, decay: 0.005, length: 0.015, lowpass: 0.8, highpass: 0.9 });
+    tone(o, { f0: 120, f1: 80, glide: 0.1, amp: 0.25, attack: 0.005, decay: 0.08, length: 0.2 });
+    soften(o, 0.5);
+    return finish(o, 0.42);
+  },
+  // Crumble (bosses, Giants, Guardians): a heavy rocky collapse, longer and lower.
+  killCrumble() {
+    const o = buf(1.0);
+    tone(o, { f0: 90, f1: 38, glide: 0.4, amp: 0.8, attack: 0.005, decay: 0.3, length: 0.9 });
+    noise(o, { amp: 0.7, attack: 0.01, decay: 0.3, length: 0.9, lowpass: 0.05 });
+    for (let i = 0; i < 7; i += 1) noise(o, { start: 0.08 + i * 0.09 + (i % 2) * 0.02, amp: 0.3 - i * 0.03, decay: 0.02, length: 0.05, lowpass: 0.3, highpass: 0.5 });
+    soften(o, 0.35);
+    return finish(o, 0.75);
+  },
+
+  // A new enemy's intro: two low, slightly ominous mallet notes and a soft bell.
+  introSting() {
+    const o = buf(0.9);
+    mallet(o, { f: A3, amp: 0.5, decay: 0.2 });
+    mallet(o, { start: 0.12, f: note(-9), amp: 0.5, decay: 0.24 });
+    bell(o, { start: 0.12, f: note(3), amp: 0.16, decay: 0.5, bright: 0.3 });
+    soften(o, 0.55);
+    return finish(o, 0.55);
+  },
+  // A boss, Zone Guardian or elite: a deep growl swelling into a roar.
+  bossRoar() {
+    const o = buf(1.5);
+    growl(o, { f0: 68, f1: 95, glide: 0.5, amp: 0.55, attack: 0.12, decay: 0.55, length: 1.45, harmonics: 10, wobble: 7, depth: 0.04 });
+    growl(o, { f0: 102, f1: 140, glide: 0.5, amp: 0.25, attack: 0.15, decay: 0.45, length: 1.3, harmonics: 6, wobble: 5.3, depth: 0.05 });
+    noise(o, { amp: 0.5, attack: 0.18, decay: 0.45, length: 1.4, lowpass: 0.09 });
+    tone(o, { f0: 50, f1: 42, glide: 0.8, amp: 0.4, attack: 0.05, decay: 0.6, length: 1.4 });
+    soften(o, 0.3);
+    return finish(o, 0.8);
+  },
+  // Knocked back: a heavy thud and a sagging, falling tone.
+  knock() {
+    const o = buf(0.9);
+    tone(o, { f0: 110, f1: 45, glide: 0.12, amp: 0.9, attack: 0.002, decay: 0.12, length: 0.4 });
+    noise(o, { amp: 0.5, decay: 0.05, length: 0.15, lowpass: 0.1 });
+    tone(o, { start: 0.1, f0: note(-5), f1: note(-12), glide: 0.55, amp: 0.25, attack: 0.04, decay: 0.35, length: 0.75 });
+    tone(o, { start: 0.1, f0: note(-2), f1: note(-9), glide: 0.55, amp: 0.15, attack: 0.04, decay: 0.3, length: 0.7 });
+    soften(o, 0.4);
+    return finish(o, 0.65);
+  },
+  // A real-money purchase arrives: a warm chord under a rising sparkle, bigger than any in-game buy.
+  purchase() {
+    const o = buf(1.6);
+    for (const f of [C5, E5, G5, C6]) tone(o, { f0: f, amp: 0.12, attack: 0.06, decay: 0.7, length: 1.5 });
+    [C6, E6, G6, C6 * 2, E6 * 2].forEach((f, i) => bell(o, { start: 0.05 + i * 0.06, f, amp: 0.26, decay: 0.55, bright: 0.6 }));
+    noise(o, { start: 0.05, amp: 0.12, attack: 0.2, decay: 0.3, length: 0.9, lowpass: 0.5, highpass: 0.9 });
+    soften(o, 0.5);
+    return finish(o, 0.7);
   }
 };
 

@@ -75,7 +75,7 @@ export default function ShopTab({ idle }: { idle: IdleLoop }) {
     setNote(null);
     const r = await buyProduct(id);
     setBusy(null);
-    if (r.ok) shopAction((s) => grantProduct(s, r.transaction.productId, r.transaction.transactionId), "collect");
+    if (r.ok) shopAction((s) => grantProduct(s, r.transaction.productId, r.transaction.transactionId), "purchase");
     else if (!r.cancelled) setNote(r.message ?? "The purchase didn't go through. You weren't charged.");
   }, [shopAction]);
 

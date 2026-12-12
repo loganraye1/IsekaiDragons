@@ -125,7 +125,7 @@ Current targets (the sim's averages): first Evolve 15-20 minutes in, at about st
 
 All sounds are synthesized by `scripts/gen-sfx.js` into `assets/sfx/`. Edit a recipe and rerun it; unchanged sounds come out byte-identical.
 
-Each attack has its own sound (Claw is a quiet scratch, limited to about 4 a second; Tail Swipe a whoosh and thud; Breath a roar), and each ability a start sound. Volumes and spam limits live in `CUES` in `src/idle/feedback.ts`.
+Each attack has its own sound (Claw is a quiet scratch, limited to about 4 a second; Tail Swipe a whoosh and thud; Breath a roar), and each ability a start sound. Kills sound like how the enemy dies: a slime splats, a flyer whistles down, a Breath kill sizzles, a walker thumps and a boss or Guardian crumbles. A new enemy gets a short sting and a boss a growling roar; a knock-back lands with a heavy thud, and a real-money purchase plays its own bigger chime. Volumes and spam limits live in `CUES` in `src/idle/feedback.ts`.
 
 ```bash
 node scripts/gen-sfx.js
