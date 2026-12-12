@@ -34,13 +34,14 @@ import AbilityBar from "../idle/ui/AbilityBar";
 import { claimableBounties } from "../idle/idleBounties";
 import { dailyReady, dayKey } from "../idle/idleDaily";
 import { formatNumber } from "../idle/formatNumber";
-import { offlineCapMs, offlineRate, temperamentDue } from "../idle/idleState";
+import { currentFloor, offlineCapMs, offlineRate, temperamentDue } from "../idle/idleState";
 import { coachStep } from "../idle/idleCoach";
 import { dueHint } from "../idle/idleHints";
 import HintBanner from "../idle/ui/HintBanner";
 import { initFeedback } from "../idle/feedback";
 import { useIdlePrefs } from "../idle/idlePrefs";
-import { setThemeWanted } from "../idle/music";
+import { setTrack, type TrackId } from "../idle/music";
+import { dungeonInfo } from "../idle/idleDungeon";
 import { useIdleLoop, type IdleLoop } from "../idle/useIdleLoop";
 import DragonTab, { type BuyMode } from "../idle/ui/DragonTab";
 import IdleSettingsPanel from "../idle/ui/IdleSettingsPanel";
@@ -143,10 +144,18 @@ export default function IdleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueQuestion?.id]);
 
-  // The title theme plays through the opening: title, comic, and the egg until it hatches.
-  const themeWanted = idle.ready && prefsLoaded && (replayIntro || idle.state.phase === "egg");
-  useEffect(() => setThemeWanted(themeWanted), [themeWanted]);
-  useEffect(() => () => setThemeWanted(false), []);
+  // Music: the title theme through the opening (title, comic, the egg until it
+  // hatches), then the floor's loop; a dungeon run plays its own floor's.
+  const dungeonRun = tab === "dungeons" ? idle.state.dungeon?.run : null;
+  const track: TrackId | null = !idle.ready || !prefsLoaded
+    ? null
+    : replayIntro || idle.state.phase === "egg"
+      ? "title"
+      : dungeonRun
+        ? dungeonInfo(dungeonRun.id)?.floor ?? currentFloor(idle.state.tier, idle.state.depth)
+        : currentFloor(idle.state.tier, idle.state.depth);
+  useEffect(() => setTrack(track), [track]);
+  useEffect(() => () => setTrack(null), []);
 
   if (!idle.ready || !prefsLoaded) {
     return (

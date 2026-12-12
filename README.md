@@ -125,7 +125,7 @@ Current targets (the sim's averages): first Evolve 15-20 minutes in, at about st
 
 ## Music
 
-One track for now: the title theme, `assets/music/title-theme.mp3` ("Fantasy Adventure", made by the owner with Suno: commercial use needs it made and downloaded on a paid plan, so keep the receipt). `src/idle/music.ts` loops it through the opening (title, comic, choosing and tapping the egg), fading in and fading out as the egg hatches. Settings → Music turns it off (`prefs.music`). It respects the silent switch; on the web it starts on the first tap, since browsers block sound before one.
+Made by the owner with Suno (commercial use needs the tracks made and downloaded on a paid plan, so keep the receipt), in `assets/music/`: the title theme `title-theme.mp3` ("Fantasy Adventure") and one loop per Vault floor, about 2.5 minutes each (`light.mp3` Sunlit Meadow, `water.mp3` Coral Reef Tides, `earth.mp3`, `fire.mp3`, `dark.mp3`). `src/idle/music.ts` plays the title theme through the opening (title, comic, choosing and tapping the egg), then the floor's loop while you fight there; a dungeon run plays its own floor's. A change crossfades, only the playing track is loaded, the floor loops sit quieter than the title (`VOLUME`), and music pauses in the background. Settings → Music turns it off (`prefs.music`). It respects the silent switch; on the web it starts on the first tap, since browsers block sound before one. To replace a track, drop a new file in under the same name.
 
 ## Sound effects
 

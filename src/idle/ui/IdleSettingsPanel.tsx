@@ -76,7 +76,7 @@ export default function IdleSettingsPanel({
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Sound & haptics</Text>
         <Toggle label="Sound effects" value={prefs.sound} onChange={(sound) => onPrefs({ sound })} />
-        <Toggle label="Music (the opening theme)" value={prefs.music} onChange={(music) => onPrefs({ music })} />
+        <Toggle label="Music" value={prefs.music} onChange={(music) => onPrefs({ music })} />
         {Platform.OS !== "web" ? <Toggle label="Haptics" value={prefs.haptics} onChange={(haptics) => onPrefs({ haptics })} /> : null}
         <Text style={styles.hint}>Sounds follow your phone's silent switch.</Text>
       </View>
