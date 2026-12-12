@@ -166,7 +166,7 @@ export default function IdleBattleView({
   const activeAbility = IDLE_CONFIG.abilities.order.find((id) => abilityActive(state, id));
   const activeColor = activeAbility ? ABILITY_LOOK[activeAbility].color : null;
   // The dragon seen from behind (new lane art) where it exists; otherwise the side view, turned to face right.
-  const backArt = dragonBackArt(state.element, state.tier, state.tier > 0 ? look.dragonClass : undefined);
+  const backArt = dragonBackArt(state.element, state.tier, state.tier > 0 ? look.dragonClass : undefined, state.tier > 1 ? look.path : undefined);
 
   // ---- The lane. Sprites scale with the stage so they fill it on any phone. ----
   const groundHeight = height * 0.03;

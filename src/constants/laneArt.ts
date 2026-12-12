@@ -33,7 +33,7 @@ export const introArt: Partial<Record<string, ImageSourcePropType>> = {
   // "granite-brute": require("../../assets/enemies/intro/granite-brute.png"),
 };
 
-/** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young), or "<element>-<stage>-<form>" for one form's own. */
+/** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young), or "<element>-<stage>-<form>" for one form's own ("<element>-young-<physical|elemental>-<form>" for the Young forms). */
 export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png"),
   "water-hatchling": require("../../assets/dragons/lane/water-hatchling.png"),
@@ -48,12 +48,20 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-drake-mystic": require("../../assets/dragons/lane/fire-drake-mystic.png"),
   "dark-drake-guardian": require("../../assets/dragons/lane/dark-drake-guardian.png"),
   "dark-drake-raider": require("../../assets/dragons/lane/dark-drake-raider.png"),
+  "dark-drake-mystic": require("../../assets/dragons/lane/dark-drake-mystic.png"),
   "earth-drake-guardian": require("../../assets/dragons/lane/earth-drake-guardian.png"),
   "earth-drake-raider": require("../../assets/dragons/lane/earth-drake-raider.png"),
   "earth-drake-mystic": require("../../assets/dragons/lane/earth-drake-mystic.png"),
   "light-drake-guardian": require("../../assets/dragons/lane/light-drake-guardian.png"),
   "light-drake-raider": require("../../assets/dragons/lane/light-drake-raider.png"),
-  "light-drake-mystic": require("../../assets/dragons/lane/light-drake-mystic.png")
+  "light-drake-mystic": require("../../assets/dragons/lane/light-drake-mystic.png"),
+  // Young forms: physical or elemental, then the form.
+  "water-young-physical-guardian": require("../../assets/dragons/lane/water-young-physical-guardian.png"),
+  "water-young-physical-raider": require("../../assets/dragons/lane/water-young-physical-raider.png"),
+  "water-young-physical-mystic": require("../../assets/dragons/lane/water-young-physical-mystic.png"),
+  "water-young-elemental-guardian": require("../../assets/dragons/lane/water-young-elemental-guardian.png"),
+  "water-young-elemental-raider": require("../../assets/dragons/lane/water-young-elemental-raider.png"),
+  "water-young-elemental-mystic": require("../../assets/dragons/lane/water-young-elemental-mystic.png")
 };
 
 /**

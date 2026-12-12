@@ -19,12 +19,13 @@ export function dragonLook(s: { element: IdleElement | null; tier: number; evolv
 }
 
 /**
- * The dragon seen from behind for the lane, if that art exists: the form's own
- * ("<element>-<stage>-<guardian|raider|mystic>") first, then the stage's shared one.
+ * The dragon seen from behind for the lane, if that art exists, most specific
+ * first: "<element>-<stage>-<physical|elemental>-<form>" (the Young forms),
+ * "<element>-<stage>-<guardian|raider|mystic>", then the stage's shared one.
  */
-export function dragonBackArt(element: IdleElement | null, tier: number, form?: string): ImageSourcePropType | undefined {
+export function dragonBackArt(element: IdleElement | null, tier: number, form?: string, path?: string): ImageSourcePropType | undefined {
   const key = `${dragonElement(element)}-${tierArt(tier).stage}`;
-  return (form ? laneDragonArt[`${key}-${form}`] : undefined) ?? laneDragonArt[key];
+  return (form && path ? laneDragonArt[`${key}-${path}-${form}`] : undefined) ?? (form ? laneDragonArt[`${key}-${form}`] : undefined) ?? laneDragonArt[key];
 }
 
 /** The dragon-from-behind sprite sheet, if one has been made (src/constants/spriteSheets.ts). */
