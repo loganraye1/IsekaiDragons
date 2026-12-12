@@ -10,7 +10,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { eggCrackStageImages, eggHatchAnimations, eggImages } from "../constants/assets";
+import { eggImages } from "../constants/assets";
 import { uiTheme } from "../constants/theme";
 import { dragonForms, elementTheme } from "../content";
 import { IDLE_CONFIG, type IdleElement, type TemperamentId } from "../idle/idleConfig";
@@ -24,6 +24,7 @@ import { SafeExpoImage } from "../ui/SafeMedia";
 import type { KindleMood } from "../idle/ui/Kindle";
 import SignInPrompt from "../idle/ui/SignInPrompt";
 import KindleSays from "../idle/ui/KindleSays";
+import { EggCracks, EggHatch, SoftGlow } from "../idle/ui/EggHatch";
 
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
 
@@ -154,7 +155,8 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
   const [taps, setTaps] = useState(0);
   const [hatching, setHatching] = useState(false);
   const [confirmSwap, setConfirmSwap] = useState(false);
-  const crackStage = Math.min(3, Math.floor((taps / need) * 4));
+  // Cracks from the first tap: three stages over the taps.
+  const crackStage = Math.min(3, Math.ceil((taps / need) * 3));
 
   // A soft pulse, so the egg reads as something to tap.
   useEffect(() => {
@@ -175,19 +177,16 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
     setTaps(next);
     wobble.setValue(0);
     Animated.timing(wobble, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    if (next >= need) {
-      cue("hatch");
-      setTimeout(() => setHatching(true), 280);
-    }
+    if (next >= need) setTimeout(() => setHatching(true), 280);
   }
 
   const rotate = wobble.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ["0deg", "-9deg", "8deg", "-4deg", "0deg"] });
   const squash = wobble.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 0.92, 1] });
   const glowScale = glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] });
-  const glowOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.1 + (taps / need) * 0.2, 0.3 + (taps / need) * 0.3] });
+  const glowOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.3 + (taps / need) * 0.3, 0.55 + (taps / need) * 0.45] });
 
-  if (hatching) return <HatchAnimation element={element} onDone={idle.hatch} />;
-  const say = CRACK_LINES[taps === 0 ? 0 : Math.max(1, crackStage)];
+  if (hatching) return <EggHatch element={element} egg={eggImages[element]} color={theme.primary} onDone={idle.hatch} />;
+  const say = CRACK_LINES[crackStage];
 
   return (
     <>
@@ -196,8 +195,13 @@ function Incubate({ idle, element }: { idle: IdleLoop; element: IdleElement }) {
         {say.line}
       </KindleSays>
       <Pressable onPress={onTap} style={styles.eggStage} accessibilityRole="button" accessibilityLabel={`Tap the egg (${need - taps} more)`}>
-        <Animated.View pointerEvents="none" style={[styles.eggGlow, { backgroundColor: theme.primary, opacity: glowOpacity, transform: [{ scale: glowScale }] }]} />
-        <Animated.Image source={eggCrackStageImages[element][crackStage]} resizeMode="contain" style={[styles.eggBig, { transform: [{ rotate }, { scale: squash }] }]} />
+        <Animated.View pointerEvents="none" style={[styles.eggGlow, { opacity: glowOpacity, transform: [{ scale: glowScale }] }]}>
+          <SoftGlow color={theme.primary} size={280} />
+        </Animated.View>
+        <Animated.View style={[styles.eggBig, { transform: [{ rotate }, { scale: squash }] }]}>
+          <Image source={eggImages[element]} resizeMode="contain" style={styles.eggFill} />
+          <EggCracks stage={crackStage} color={theme.primary} size={230} />
+        </Animated.View>
         <Text style={styles.tapHint}>{taps === 0 ? "Tap the egg" : `${need - taps} more`}</Text>
       </Pressable>
       <View style={styles.tapPips}>
@@ -254,31 +258,6 @@ export function temperamentText(id: TemperamentId) {
   return parts.join(" · ");
 }
 
-function HatchAnimation({ element, onDone }: { element: IdleElement; onDone: () => void }) {
-  const anim = eggHatchAnimations[element];
-  const done = useRef(false);
-  const finish = () => {
-    if (done.current) return;
-    done.current = true;
-    onDone();
-  };
-  useEffect(() => {
-    const t = setTimeout(finish, anim?.durationMs ?? 1500);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <Pressable onPress={finish} style={styles.hatchStage}>
-      {anim ? (
-        <SafeExpoImage source={anim.source} contentFit="contain" style={styles.hatchAnim} fallback={<Image source={eggImages[element]} style={styles.hatchAnim} resizeMode="contain" />} />
-      ) : (
-        <Image source={eggImages[element]} style={styles.hatchAnim} resizeMode="contain" />
-      )}
-      <Text style={styles.muted}>Tap to skip</Text>
-    </Pressable>
-  );
-}
-
 function DevReset({ onReset }: { onReset: () => void }) {
   const [confirm, setConfirm] = useState(false);
   if (!__DEV__) return null;
@@ -325,8 +304,9 @@ const styles = StyleSheet.create({
   eggName: { color: c.text, fontWeight: "800", fontSize: 15 },
   eggDesc: { color: c.muted, fontSize: 12, textAlign: "center" },
   eggStage: { height: 300, alignItems: "center", justifyContent: "center" },
-  eggGlow: { position: "absolute", width: 200, height: 200, borderRadius: 100 },
-  eggBig: { width: 210, height: 250 },
+  eggGlow: { position: "absolute", width: 280, height: 280 },
+  eggBig: { width: 230, height: 230 },
+  eggFill: { width: 230, height: 230 },
   tapHint: { position: "absolute", bottom: 0, color: c.faint, fontSize: 12 },
   tapFloat: { position: "absolute", top: 40, fontSize: 22, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4 },
   barTrack: { height: 14, borderRadius: 7, backgroundColor: "rgba(255,255,255,0.1)", overflow: "hidden" },
