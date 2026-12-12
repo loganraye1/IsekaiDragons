@@ -17,6 +17,8 @@
 // un-mixed from the background so there's no white fringe.
 // --holes 400 also clears pockets of background the figure closes in (between a
 // wing and a leg, say) of at least that many pixels; small ones (eye glints) stay.
+// --islands 0.02 drops loose bits not joined to the figure (bubbles, fish, flying
+// debris) smaller than that share of the biggest piece.
 // --shadow-chroma 45: how colorful a drop shadow may be (raise it for tinted shadows).
 
 const fs = require("fs");
@@ -42,6 +44,7 @@ const HARD = Number(opt("hard", 70));
 const SHADOW = opt("shadow", null) === null ? null : Number(opt("shadow", 0.6));
 const HOLES = Number(opt("holes", 0));
 const SHADOW_CHROMA = Number(opt("shadow-chroma", 45));
+const ISLANDS = Number(opt("islands", 0));
 
 const src = PNG.sync.read(fs.readFileSync(input));
 const { width: W, height: H, data } = src;
@@ -141,6 +144,33 @@ if (BG !== "none") {
   }
 }
 for (let i = 0; i < N; i += 1) alpha[i] *= data[i * 4 + 3] / 255;
+
+if (ISLANDS > 0) {
+  // Pieces of the figure: pixels with some opacity, joined side by side.
+  const comp = new Int32Array(N).fill(-1);
+  const sizes = [];
+  for (let s0 = 0; s0 < N; s0 += 1) {
+    if (comp[s0] >= 0 || alpha[s0] <= 0.04) continue;
+    const id = sizes.length;
+    const list = [s0];
+    comp[s0] = id;
+    for (let k = 0; k < list.length; k += 1) {
+      const i = list[k];
+      const x = i % W;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1]) {
+        if (j >= 0 && comp[j] < 0 && alpha[j] > 0.04) {
+          comp[j] = id;
+          list.push(j);
+        }
+      }
+    }
+    sizes.push(list.length);
+  }
+  const keep = Math.max(...sizes) * ISLANDS;
+  for (let i = 0; i < N; i += 1) if (comp[i] >= 0 && sizes[comp[i]] < keep) alpha[i] = 0;
+  // Faint pixels never joined a piece; clear them too.
+  for (let i = 0; i < N; i += 1) if (comp[i] < 0) alpha[i] = 0;
+}
 
 // Bounding box of what's left.
 let x0 = W, y0 = H, x1 = -1, y1 = -1;

@@ -16,6 +16,10 @@ export const laneEnemyArt: Partial<Record<string, ImageSourcePropType>> = {
   "cute-dark-critter": require("../../assets/enemies/lane/cute-dark-critter.png"),
   "quartz-stag": require("../../assets/enemies/lane/quartz-stag.png"),
   "granite-brute": require("../../assets/enemies/lane/granite-brute.png"),
+  "aurora-warden": require("../../assets/enemies/lane/aurora-warden.png"),
+  "coral-golem": require("../../assets/enemies/lane/coral-golem.png"),
+  "magma-colossus": require("../../assets/enemies/lane/magma-colossus.png"),
+  "shadow-demon-lord": require("../../assets/enemies/lane/shadow-demon-lord.png"),
 };
 
 /** Big portraits for the first-meeting intros, by roster key. */
