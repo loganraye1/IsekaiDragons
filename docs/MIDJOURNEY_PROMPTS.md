@@ -677,7 +677,7 @@ has them, its horizon painting slowly pushes in instead. Files go in `assets/bac
 
 Do one floor's set first (sky, flanks, landmark 1) so we can tune the look, then the rest.
 
-Done: the whole water set (sky, flanks, all six landmarks); light sky, flanks and landmarks 1-4. Still needed: light landmarks 5 (Prism Falls) and 6 (Halo Spire): the white waterfall and white spire melt into a white background, so re-roll them "on a plain solid charcoal-black background". A missing landmark (null) shows the sky alone. The flanks image is cut at the gap between its two clumps and the halves moved apart, so the middle stays clear for the path.
+Done: the whole water set (sky, flanks, all six landmarks); the whole light set. Pale landmarks (a white waterfall, a white spire) cut out cleanly only "on a plain solid charcoal-black background". A missing landmark (null) shows the sky alone. The flanks image is cut at the gap between its two clumps and the halves moved apart, so the middle stays clear for the path.
 
 **Sky** (swap in the floor's line below):
 ```

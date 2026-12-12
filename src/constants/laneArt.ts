@@ -113,14 +113,13 @@ export const laneSceneryArt: Partial<Record<"light" | "water" | "earth" | "fire"
     sky: require("../../assets/backgrounds/scenery/light-sky.jpg"),
     skyAspect: 1.784,
     skyHorizon: 0.81,
-    // Zones 5 and 6 (Prism Falls, Halo Spire) wait for their landmarks: null shows the sky alone.
     landmarks: [
       require("../../assets/backgrounds/scenery/light-landmark-1.png"),
       require("../../assets/backgrounds/scenery/light-landmark-2.png"),
       require("../../assets/backgrounds/scenery/light-landmark-3.png"),
       require("../../assets/backgrounds/scenery/light-landmark-4.png"),
-      null,
-      null
+      require("../../assets/backgrounds/scenery/light-landmark-5.png"),
+      require("../../assets/backgrounds/scenery/light-landmark-6.png")
     ],
     flanks: { image: require("../../assets/backgrounds/scenery/light-flanks.png"), aspect: 2.6 }
   },
