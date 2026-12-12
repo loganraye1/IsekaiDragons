@@ -18,7 +18,8 @@
 // every other copy mirrored so the copies meet without a seam. One path in a
 // wide field (repeating the whole strip would show a path beside the path).
 // --width is then the width of the middle strip.
-// Then make it a JPEG (scripts/shrink-art.js does opaque pictures; or any tool).
+// Then give it soft sides with scripts/ground-edges.js (a strip drawn alone, not --wide),
+// or make it a JPEG for a --wide strip (scripts/shrink-art.js does opaque pictures).
 
 const fs = require("fs");
 const path = require("path");

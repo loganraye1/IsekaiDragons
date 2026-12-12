@@ -603,9 +603,10 @@ strip into perspective itself, so draw it **flat, straight from above**.
 - **Ground strip**, 1024 x 2048 (`--ar 1:2 --tile`), `assets/backgrounds/scroll/<floor>-ground.png`.
   It must repeat top to bottom without a seam: `--tile` does that. The path runs straight
   down the middle, the same width all the way. Check the seam by stacking two copies.
-- **Horizon cap**, 1080 x 600 (`--ar 9:5`), `assets/backgrounds/scroll/<floor>-horizon.png`.
-  The far end of the path, where enemies come over the crest. Its bottom edge is plain
-  ground in the same colors as the strip, so the two blend.
+- **Horizon**, `--ar 16:9`, then **Upscale (Subtle)** so it stays sharp: `assets/backgrounds/scroll/<floor>-horizon.png`.
+  The game paints it behind the whole fight, so it is the scenery beside the path as well as
+  the far end where enemies come over the crest. "Wide landscape view at ground level" works;
+  "seen from behind and above" gives floating dioramas.
 
 Use the same `--sref` as the rest of the set. No characters or creatures in either.
 
@@ -616,7 +617,7 @@ seamless tileable texture, view straight down from directly above, a pale sun-bl
 ```
 
 ```
-the far end of a pale sun-bleached flagstone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, lush flower meadow grass with daisies, little white stones and patches of clover on both sides, golden morning sky, soft clouds, distant white marble ruins and a glowing shrine on far hills in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
+wide landscape view at ground level looking down a pale sun-bleached flagstone path that runs from the bottom center straight away into the distance and over a gentle hill crest in the middle of the image, lush flower meadow grass with daisies, little white stones and patches of clover on both sides reaching to the left and right edges, golden morning sky with soft clouds, distant white marble ruins and a glowing shrine on far hills, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 16:9 --style raw --v 7 --no text, characters, creatures, people, frame
 ```
 
 ### Water: `water-ground.png` and `water-horizon.png`

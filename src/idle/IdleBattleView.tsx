@@ -840,9 +840,9 @@ export default function IdleBattleView({
       </Animated.View>
       {ground ? (
         <>
-          {/* The far end of the path, over the zone's painting; the ground's far edge fades into it. */}
+          {/* The floor's painting behind the whole fight, the far end of the path at its crest; the ground's far edge and soft sides fade into it. */}
           {ground.horizon ? (
-            <Horizon key={`hz${floor}`} image={ground.horizon} bottom={groundTop - height * 0.1} />
+            <Horizon key={`hz${floor}`} image={ground.horizon} bottom={0} />
           ) : null}
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
@@ -1564,9 +1564,9 @@ function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, a
  * scaled for its distance, plain 2D scaling only, so it looks the same on every
  * platform (a real 3D-tilted layer this big doesn't draw on iOS). `scroll` (px
  * of the flat strip, 0..tileH) slides it toward the camera; `top` is how high
- * up the screen it reaches. Only the strip is drawn: its left and right edges
- * fade out in steps and its far part fades out, into the zone's painted
- * background behind.
+ * up the screen it reaches. Only the strip is drawn: its soft sides (baked
+ * into the picture) and its far part fade into the zone's painted background
+ * behind.
  */
 /**
  * Landmarks standing beside the path (rocks, trees), set out along both sides
@@ -1735,9 +1735,6 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
   const px = (v: number) => PixelRatio.roundToNearestPixel(v);
   // Slice edges on whole screen pixels, touching exactly (an overlap or a gap shows as a line on iOS).
   const edge = (i: number) => px((top * i) / BANDS);
-  // The strip's left and right edges fade out in steps, outermost faintest.
-  const SIDE = [0.2, 0.45, 0.72];
-  const EDGE_PART = 0.3; // of the strip's half-width
   // Hidden until the strip has loaded, then faded in whole (not slice by slice as
   // each one gets it). A strip that has loaded before shows straight away.
   const known = loadedArt.has(image);
@@ -1778,16 +1775,12 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
         // Solid, but for its farthest sliver, which fades into what's beyond (the horizon, or the zone's painting).
         const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.12)));
         if (opacity <= 0.01) return null;
-        // The strip on screen here, and its columns: faded steps at each edge, the middle solid.
+        // The strip on screen here, in one column: the strip's own soft sides
+        // (scripts/ground-edges.js) fade it into the painting beside the path.
         const hw = (stripW * kx) / 2;
-        const step = (hw * EDGE_PART) / SIDE.length;
         // A full-width strip: one column across the screen, the strip repeated side to side (no edges to fade).
         const copies = wide > 1 ? 1 : full ? 2 * Math.ceil((width / 2 + Math.abs(width / 2 - laneCx)) / (stripW * kx) + 0.5) + 1 : 1;
-        const cols: Array<{ x0: number; x1: number; o: number }> = [];
-        if (full) cols.push({ x0: 0, x1: width, o: 1 });
-        else SIDE.forEach((o, j) => cols.push({ x0: laneCx - hw + j * step, x1: laneCx - hw + (j + 1) * step, o }));
-        if (!full) cols.push({ x0: laneCx - hw + SIDE.length * step, x1: laneCx + hw - SIDE.length * step, o: 1 });
-        if (!full) [...SIDE].reverse().forEach((o, j) => cols.push({ x0: laneCx + hw - (SIDE.length - j) * step, x1: laneCx + hw - (SIDE.length - j - 1) * step, o }));
+        const cols = [full ? { x0: 0, x1: width } : { x0: laneCx - hw, x1: laneCx + hw }];
         return (
           <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH, opacity }}>
             {cols.map((c, j) => {
@@ -1795,7 +1788,7 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
               const x1 = px(c.x1);
               if (x1 <= x0) return null;
               return (
-                <View key={j} style={{ position: "absolute", left: x0, width: x1 - x0, top: 0, bottom: 0, overflow: "hidden", opacity: c.o }}>
+                <View key={j} style={{ position: "absolute", left: x0, width: x1 - x0, top: 0, bottom: 0, overflow: "hidden" }}>
                   <Animated.View
                     style={{
                       position: "absolute",

@@ -73,8 +73,8 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
  * both edges and tiles side to side too, so it's repeated across the whole
  * width; otherwise only the strip is drawn, its edges fading out. horizon: the
  * far end of the path (assets/backgrounds/scroll/<floor>-horizon.jpg, about 3:2, the path's far end at the bottom middle), drawn
- * above the ground over the zone's own painting; without one, the zone painting
- * shows above the path. wide: the image is that many strips wide (the path's
+ * behind the whole fight (over the zone's own painting), so the scenery beside the
+ * path matches; without one, the zone painting shows round the path. wide: the image is that many strips wide (the path's
  * strip in the middle, its scenery carried out each side by ground-fit.js
  * --wide), so the distance shows one path in a wide field, not a row of paths.
  * props: landmarks standing beside the path (rocks, trees: cut-out PNGs), set
@@ -84,8 +84,8 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
 export type LaneProp = { image: ImageSourcePropType; size: number; aspect: number };
 export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean; wide?: number; horizon?: ImageSourcePropType; props?: LaneProp[] }>> = {
   light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4e724b", full: true, wide: 7, horizon: require("../../assets/backgrounds/scroll/light-horizon.jpg") },
-  water: { image: require("../../assets/backgrounds/scroll/water-ground.jpg"), fill: "#6b5236", horizon: require("../../assets/backgrounds/scroll/water-horizon.jpg") },
-  earth: { image: require("../../assets/backgrounds/scroll/earth-ground.jpg"), fill: "#3d5a2a", horizon: require("../../assets/backgrounds/scroll/earth-horizon.jpg") },
-  fire: { image: require("../../assets/backgrounds/scroll/fire-ground.jpg"), fill: "#33221d", horizon: require("../../assets/backgrounds/scroll/fire-horizon.jpg") },
-  dark: { image: require("../../assets/backgrounds/scroll/dark-ground.jpg"), fill: "#1b1429", horizon: require("../../assets/backgrounds/scroll/dark-horizon.jpg") }
+  water: { image: require("../../assets/backgrounds/scroll/water-ground.png"), fill: "#6b5236", horizon: require("../../assets/backgrounds/scroll/water-horizon.jpg") },
+  earth: { image: require("../../assets/backgrounds/scroll/earth-ground.png"), fill: "#3d5a2a", horizon: require("../../assets/backgrounds/scroll/earth-horizon.jpg") },
+  fire: { image: require("../../assets/backgrounds/scroll/fire-ground.png"), fill: "#33221d", horizon: require("../../assets/backgrounds/scroll/fire-horizon.jpg") },
+  dark: { image: require("../../assets/backgrounds/scroll/dark-ground.png"), fill: "#1b1429", horizon: require("../../assets/backgrounds/scroll/dark-horizon.jpg") }
 };
