@@ -17,8 +17,8 @@ anything missing keeps the current art.
 
 **Cutting out and sizing:** `node scripts/art-fit.js <in.png> <out.png> --size 768`
 removes a plain white background (`--bg black` for a black one, `--bg none` if
-it's already transparent; the default, `auto`, detects any plain color) and fits the figure to the rules below. `--shadow 0.6` also clears a drop shadow low in the picture. Done so far:
-`granite-brute.png`, `quartz-stag.png`, `cute-earth-critter.png`, `cute-earth-boss.png`, `cute-light-critter.png`, `cute-fire-critter.png`, `cute-light-boss.png`, `cute-fire-boss.png`, `cute-water-critter.png`, `cute-dark-critter.png` (lane) and `fire-hatchling.png`, `fire-drake.png` (the dragon from behind, in `laneDragonArt`).
+it's already transparent; the default, `auto`, detects any plain color) and fits the figure to the rules below. `--shadow 0.6` also clears a drop shadow low in the picture (`--shadow-chroma 70` for a tinted one), and `--holes 3000` clears background trapped between a wing and a leg. Done so far:
+`granite-brute.png`, `quartz-stag.png`, `cute-earth-critter.png`, `cute-earth-boss.png`, `cute-light-critter.png`, `cute-fire-critter.png`, `cute-light-boss.png`, `cute-fire-boss.png`, `cute-water-critter.png`, `cute-dark-critter.png` (lane) and `fire-hatchling.png`, `water-hatchling.png`, `earth-hatchling.png`, `light-hatchling.png` (recoloured from navy to silver; re-roll it for a closer match), `dark-hatchling.png`, `fire-drake.png` (the dragon from behind, in `laneDragonArt`).
 
 ## General rules (all images)
 

@@ -26,6 +26,10 @@ export const introArt: Partial<Record<string, ImageSourcePropType>> = {
 /** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young). */
 export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png"),
+  "water-hatchling": require("../../assets/dragons/lane/water-hatchling.png"),
+  "earth-hatchling": require("../../assets/dragons/lane/earth-hatchling.png"),
+  "light-hatchling": require("../../assets/dragons/lane/light-hatchling.png"),
+  "dark-hatchling": require("../../assets/dragons/lane/dark-hatchling.png"),
   "fire-drake": require("../../assets/dragons/lane/fire-drake.png")
 };
 

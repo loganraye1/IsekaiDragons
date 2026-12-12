@@ -15,6 +15,9 @@
 // drop shadow (greyish and darker than the background) touching the background
 // below 60% of the picture's height; leave it off for grey subjects (stone). Colors on the faded edge are
 // un-mixed from the background so there's no white fringe.
+// --holes 400 also clears pockets of background the figure closes in (between a
+// wing and a leg, say) of at least that many pixels; small ones (eye glints) stay.
+// --shadow-chroma 45: how colorful a drop shadow may be (raise it for tinted shadows).
 
 const fs = require("fs");
 const path = require("path");
@@ -37,6 +40,8 @@ const MARGIN = Number(opt("margin", 0.04));
 const SOFT = Number(opt("soft", 22));
 const HARD = Number(opt("hard", 70));
 const SHADOW = opt("shadow", null) === null ? null : Number(opt("shadow", 0.6));
+const HOLES = Number(opt("holes", 0));
+const SHADOW_CHROMA = Number(opt("shadow-chroma", 45));
 
 const src = PNG.sync.read(fs.readFileSync(input));
 const { width: W, height: H, data } = src;
@@ -67,7 +72,7 @@ if (BG !== "none") {
     const mx = Math.max(data[o], data[o + 1], data[o + 2]);
     const mn = Math.min(data[o], data[o + 1], data[o + 2]);
     const lum = (data[o] + data[o + 1] + data[o + 2]) / 3;
-    if (mx - mn < 45 && lum <= bgLum + 4 && lum >= bgLum * 0.35) shadow[i] = 1;
+    if (mx - mn < SHADOW_CHROMA && lum <= bgLum + 4 && lum >= bgLum * 0.35) shadow[i] = 1;
   }
   // Flood from the border through near-background (and shadow) pixels.
   const seen = new Uint8Array(N);
@@ -86,13 +91,39 @@ if (BG !== "none") {
     push(y * W);
     push(y * W + W - 1);
   }
-  while (stack.length) {
-    const i = stack.pop();
-    const x = i % W;
-    if (x > 0) push(i - 1);
-    if (x < W - 1) push(i + 1);
-    if (i >= W) push(i - W);
-    if (i < N - W) push(i + W);
+  const flood = () => {
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % W;
+      if (x > 0) push(i - 1);
+      if (x < W - 1) push(i + 1);
+      if (i >= W) push(i - W);
+      if (i < N - W) push(i + W);
+    }
+  };
+  flood();
+  if (HOLES > 0) {
+    // Enclosed pockets: near-background pixels the border flood couldn't reach.
+    const done = new Uint8Array(N);
+    for (let s0 = 0; s0 < N; s0 += 1) {
+      if (seen[s0] || done[s0] || dist[s0] >= SOFT) continue;
+      const comp = [s0];
+      done[s0] = 1;
+      for (let k = 0; k < comp.length; k += 1) {
+        const i = comp[k];
+        const x = i % W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1]) {
+          if (j >= 0 && !done[j] && !seen[j] && dist[j] < SOFT) {
+            done[j] = 1;
+            comp.push(j);
+          }
+        }
+      }
+      if (comp.length >= HOLES) {
+        for (const i of comp) push(i);
+        flood();
+      }
+    }
   }
   for (let i = 0; i < N; i += 1) {
     if (!seen[i]) continue;
