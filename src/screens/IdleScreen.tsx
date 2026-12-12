@@ -60,6 +60,8 @@ import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
 import ArenaTab from "../idle/ui/ArenaTab";
+import DungeonsTab from "../idle/ui/DungeonsTab";
+import DungeonScene from "../idle/scenes/DungeonScene";
 import ShopTab from "../idle/ui/ShopTab";
 import EventScene from "../idle/scenes/EventScene";
 import EventTab from "../idle/ui/EventTab";
@@ -174,7 +176,7 @@ export default function IdleScreen() {
   const toBattle = () => setTab("dragon");
   const sceneProps = { idle, width: stageWidth, height: stageHeight, onBattle: toBattle };
   const scene =
-    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? (relicsView === "hoard" ? <HoardScene {...sceneProps} /> : <VaultScene {...sceneProps} />) : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : tab === "event" ? <EventScene {...sceneProps} /> : null;
+    tab === "gear" ? <ForgeScene {...sceneProps} /> : tab === "companions" ? <DenScene {...sceneProps} /> : tab === "relics" ? (relicsView === "hoard" ? <HoardScene {...sceneProps} /> : <VaultScene {...sceneProps} />) : tab === "stats" ? <HallScene {...sceneProps} /> : tab === "arena" ? <ArenaScene {...sceneProps} /> : tab === "dungeons" ? <DungeonScene {...sceneProps} /> : tab === "event" ? <EventScene {...sceneProps} /> : null;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -205,6 +207,8 @@ export default function IdleScreen() {
             <GearTab idle={idle} />
           ) : tab === "relics" ? (
             <RelicsTab idle={idle} view={relicsView} onView={setRelicsView} />
+          ) : tab === "dungeons" ? (
+            <DungeonsTab idle={idle} />
           ) : tab === "arena" ? (
             <ArenaTab idle={idle} />
           ) : tab === "shop" ? (

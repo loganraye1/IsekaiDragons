@@ -143,6 +143,12 @@ function hintText(id: HintId, state: IdleState): HintText {
         body: "Each zone walks you to a landmark on the horizon, and its last stage ends with one huge Zone Guardian. Beat it the first time for a burst of Ore and Shards. Beat the sixth landmark's guardian to Evolve.",
         icon: "skull"
       };
+    case "firstDungeon":
+      return {
+        title: "A dungeon opened!",
+        body: "Beating a landmark's guardian opens its dungeon. Spend a key to go room by room, pick a new skill after every fight, and face the guardian at the end. Clearing one blesses your dragon with more damage and gold forever.",
+        icon: "dungeon"
+      };
     case "firstForge":
       return {
         title: "The Forge is ready",

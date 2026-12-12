@@ -34,7 +34,9 @@ export type IconName =
   | "anvil"
   | "essence"
   | "arena"
-  | "dragonstone";
+  | "dragonstone"
+  | "dungeon"
+  | "key";
 
 // Icons are decorative (labels carry the meaning), so hide them from screen
 // readers. These props are native-only: react-native-svg passes them straight
@@ -319,6 +321,26 @@ function renderIcon(name: IconName) {
       );
 
     // Violet slit-pupil eye: the Dark floor's Umbral Eye.
+    case "dungeon":
+      // A stone archway with a dark door.
+      return (
+        <>
+          <Path d="M3 21 L3 10 A9 9 0 0 1 21 10 L21 21 Z" fill="#8f8aa6" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M7 21 L7 11.5 A5 5 0 0 1 17 11.5 L17 21 Z" fill="#2a1d45" stroke={INK} strokeWidth={STROKE} strokeLinejoin="round" />
+          <Path d="M6 6.2 L7.4 7.6 M12 3.4 L12 5.2 M18 6.2 L16.6 7.6" stroke={INK} strokeWidth={1.1} strokeLinecap="round" />
+          <Circle cx="14.6" cy="16" r="0.9" fill="#ffd25e" />
+        </>
+      );
+    case "key":
+      // An old gold key.
+      return (
+        <>
+          <Circle cx="7.5" cy="8.5" r="4.6" fill="#f2c14e" stroke={INK} strokeWidth={STROKE} />
+          <Circle cx="7.5" cy="8.5" r="1.8" fill="#1e1235" />
+          <Path d="M10.6 11.6 L20 21 M15.6 16.6 L17.6 14.6 M18 19 L20 17" stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
+          <Path d="M10.6 11.6 L20 21 M15.6 16.6 L17.6 14.6 M18 19 L20 17" stroke="#f2c14e" strokeWidth={1.6} strokeLinecap="round" />
+        </>
+      );
     case "arena":
       // Crossed swords.
       return (

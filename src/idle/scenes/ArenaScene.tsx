@@ -3,7 +3,7 @@
 // result is already decided by the seeded battle; this only shows it).
 
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { auraColor } from "../idleEvents";
 import DragonImage from "../../components/DragonImage";
 import { sceneImages } from "../../constants/assets";
@@ -21,7 +21,7 @@ const TURN_MS = 1150; // one turn on screen (a combo's second strike comes halfw
 const ATTACK_NAME = { claw: "Claw", tail: "Tail Swipe", breath: "Breath!" } as const;
 
 /** The scene's look when used for something other than the Arena (a seasonal event). */
-export type FightSceneLook = { title: string; subtitle: string; background: ImageSourcePropType; shade?: number; hint?: string; foe?: DragonSnapshot | null; me?: DragonSnapshot | null };
+export type FightSceneLook = { title: string; subtitle: string; background: ImageSourcePropType; shade?: number; hint?: string; foe?: DragonSnapshot | null; me?: DragonSnapshot | null; foeImage?: ImageSourcePropType };
 
 export default function ArenaScene({ idle, width, height, onBattle, look }: { idle: IdleLoop; width: number; height: number; onBattle: () => void; look?: FightSceneLook }) {
   const state = idle.state;
@@ -40,18 +40,18 @@ export default function ArenaScene({ idle, width, height, onBattle, look }: { id
       state={state}
       onBattle={onBattle}
     >
-      {replay ? <Fight key={replay.key} replay={replay} width={width} height={height} /> : mine ? <Waiting me={mine} foe={look?.foe ?? null} hint={look?.hint} width={width} height={height} /> : null}
+      {replay ? <Fight key={replay.key} replay={replay} width={width} height={height} /> : mine ? <Waiting me={mine} foe={look?.foe ?? null} foeImage={look?.foeImage} hint={look?.hint} width={width} height={height} /> : null}
     </SceneFrame>
   );
 }
 
-function Waiting({ me, foe, hint, width, height }: { me: DragonSnapshot; foe: DragonSnapshot | null; hint?: string; width: number; height: number }) {
+function Waiting({ me, foe, foeImage, hint, width, height }: { me: DragonSnapshot; foe: DragonSnapshot | null; foeImage?: ImageSourcePropType; hint?: string; width: number; height: number }) {
   const size = Math.min(width * 0.38, height * 0.5);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Fighter snap={me} size={size} left={width * 0.04} bottom={height * 0.12} faceRight />
       {foe ? (
-        <Fighter snap={foe} size={size} right={width * 0.04} bottom={height * 0.12} />
+        <Fighter snap={foe} image={foeImage} size={size} right={width * 0.04} bottom={height * 0.12} />
       ) : (
         <View style={[styles.mystery, { right: width * 0.1, bottom: height * 0.2, width: size * 0.8, height: size * 0.8, borderRadius: size }]}>
           <Text style={styles.mysteryText}>?</Text>
@@ -62,7 +62,7 @@ function Waiting({ me, foe, hint, width, height }: { me: DragonSnapshot; foe: Dr
   );
 }
 
-function Fighter({ snap, size, left, right, bottom, faceRight }: { snap: DragonSnapshot; size: number; left?: number; right?: number; bottom: number; faceRight?: boolean }) {
+function Fighter({ snap, image, size, left, right, bottom, faceRight }: { snap: DragonSnapshot; image?: ImageSourcePropType; size: number; left?: number; right?: number; bottom: number; faceRight?: boolean }) {
   const look = dragonLook(snap);
   const aura = auraColor(snap.aura);
   return (
@@ -72,7 +72,11 @@ function Fighter({ snap, size, left, right, bottom, faceRight }: { snap: DragonS
             <View key={r} pointerEvents="none" style={{ position: "absolute", left: "50%", top: "50%", width: size * 0.8 * r, height: size * 0.8 * r, marginLeft: (-size * 0.8 * r) / 2, marginTop: (-size * 0.8 * r) / 2, borderRadius: size, backgroundColor: aura, opacity: 0.22 }} />
           ))
         : null}
-      <DragonImage element={dragonElement(snap.element)} stage={tierArt(snap.tier).stage} dragonClass={look.dragonClass} path={look.path} size={size} style={faceRight ? styles.faceRight : undefined} />
+      {image ? (
+        <Image source={image} resizeMode="contain" style={{ width: size, height: size }} />
+      ) : (
+        <DragonImage element={dragonElement(snap.element)} stage={tierArt(snap.tier).stage} dragonClass={look.dragonClass} path={look.path} size={size} style={faceRight ? styles.faceRight : undefined} />
+      )}
     </View>
   );
 }
@@ -157,8 +161,8 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
   }, []);
 
   const last = shown > 0 ? events[shown - 1] : null;
-  const hpMe = last ? last.hp[meSide] : me.hp;
-  const hpFoe = last ? last.hp[(1 - meSide) as 0 | 1] : foe.hp;
+  const hpMe = last ? last.hp[meSide] : replay.startHp?.[meSide] ?? me.hp;
+  const hpFoe = last ? last.hp[(1 - meSide) as 0 | 1] : replay.startHp?.[(1 - meSide) as 0 | 1] ?? foe.hp;
   const size = Math.min(width * 0.36, height * 0.46);
   const won = result.winner === meSide;
   // Breath charge for a battle side: turns since its last Breath (from what's been shown).
@@ -188,7 +192,7 @@ function Fight({ replay, width, height }: { replay: ArenaReplay; width: number; 
         <Fighter snap={me} size={size} left={width * 0.04} bottom={height * 0.1} faceRight />
       </Animated.View>
       <Animated.View style={{ position: "absolute", left: 0, bottom: 0, width, height, transform: [{ translateX: lunge[1].interpolate({ inputRange: [0, 1], outputRange: [0, -width * 0.06] }) }] }} pointerEvents="none">
-        <Fighter snap={foe} size={size} right={width * 0.04} bottom={height * 0.1} />
+        <Fighter snap={foe} image={replay.foeImage} size={size} right={width * 0.04} bottom={height * 0.1} />
       </Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: flashColor, opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] }) }]} />
       {floaters.map((f) => (

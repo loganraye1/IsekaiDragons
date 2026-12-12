@@ -8,18 +8,20 @@ import DragonImage from "../../components/DragonImage";
 import { uiTheme } from "../../constants/theme";
 import { clutchMates, companionUnlocked, type IdleState } from "../idleState";
 import { arenaUnlocked } from "../idlePvp";
+import { anyDungeonUnlocked } from "../idleDungeon";
 import { arenaInBuild, gearOpen, relicsTabOpen } from "../idleUnlocks";
 import GameIcon, { type IconName } from "./GameIcon";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
 // "event" (the seasonal event) opens from the Dragon tab's banner, not the bar.
-export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "arena" | "shop" | "stats" | "settings" | "event";
+export type IdleTab = "dragon" | "companions" | "gear" | "relics" | "dungeons" | "arena" | "shop" | "stats" | "settings" | "event";
 
 const TABS: Array<{ key: IdleTab; label: string; icon: IconName | null; locked: boolean }> = [
   { key: "dragon", label: "Dragon", icon: null, locked: false },
   { key: "companions", label: "Spirits", icon: "companions", locked: false },
   { key: "gear", label: "Gear", icon: "anvil", locked: false },
   { key: "relics", label: "Relics", icon: "relics", locked: false },
+  { key: "dungeons", label: "Dungeons", icon: "dungeon", locked: false },
   { key: "arena", label: "Arena", icon: "arena", locked: false },
   { key: "shop", label: "Shop", icon: "dragonstone", locked: false },
   { key: "stats", label: "Stats", icon: "stats", locked: false },
@@ -50,7 +52,9 @@ export default function IdleTabBar({
                 ? !gearOpen(state)
                 : tabDef.key === "relics"
                   ? !relicsTabOpen(state)
-                  : false;
+                  : tabDef.key === "dungeons"
+                    ? !anyDungeonUnlocked(state)
+                    : false;
         const t = { ...tabDef, locked };
         const active = t.key === tab;
         return (

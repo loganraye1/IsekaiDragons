@@ -2,6 +2,7 @@
 // Arena tab (bottom). A tiny store: set it, and both re-render.
 
 import { useSyncExternalStore } from "react";
+import type { ImageSourcePropType } from "react-native";
 import type { BattleResult, DragonSnapshot } from "./idlePvp";
 
 export type ArenaReplay = {
@@ -12,6 +13,8 @@ export type ArenaReplay = {
   result: BattleResult;
   outcome: string; // e.g. "+16 trophies · +10 glory" or "Practice"
   done: boolean;
+  startHp?: [number, number]; // by battle side, when a side starts hurt (a dungeon run)
+  foeImage?: ImageSourcePropType; // draw the foe from this (a dungeon monster) instead of as a dragon
 };
 
 let current: ArenaReplay | null = null;

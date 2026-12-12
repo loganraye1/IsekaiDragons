@@ -407,6 +407,17 @@ export function useIdleLoop() {
     return true;
   }, [commit, persistNow]);
 
+  // Landmark dungeons (idleDungeon): any pure dungeon rule, applied and saved at once (a run is never lost to a closed app).
+  const dungeonAction = useCallback((make: (s: IdleState) => IdleState | null, sound: Parameters<typeof cue>[0] | null = "buy") => {
+    const current = stateRef.current;
+    const next = make(current);
+    if (!next || next === current) return false;
+    commit(next);
+    persistNow();
+    if (sound) cue(sound);
+    return true;
+  }, [commit, persistNow]);
+
   // Gear: forge, then equip or salvage the piece; level gear with Shards.
   const gearAction = useCallback((make: (s: IdleState) => IdleState, sound: Parameters<typeof cue>[0]) => {
     const current = stateRef.current;
@@ -609,6 +620,7 @@ export function useIdleLoop() {
     rebirth: doRebirth,
     pickRelic,
     toggleRelic,
+    dungeonAction,
     loadDevSave,
     dismissHint,
     replayHints,

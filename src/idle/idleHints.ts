@@ -35,11 +35,12 @@ export type HintId =
   | "firstElite"
   | "firstForge"
   | "firstGuardian"
+  | "firstDungeon"
   | "evolved"
   | "reborn";
 
 // Tab the banner points at (and dots until visited); null = nowhere to go.
-export type HintTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "arena" | null;
+export type HintTab = "dragon" | "companions" | "gear" | "relics" | "stats" | "arena" | "dungeons" | null;
 
 const companionJoined = (slot: number) => (s: IdleState) => companionUnlocked(s, clutchMates(s.element)[slot]);
 
@@ -62,6 +63,8 @@ export const HINTS: Array<{ id: HintId; tab: HintTab; when: (s: IdleState) => bo
   { id: "abilityInferno", tab: null, when: (s) => abilityUnlocked(s, "inferno") },
   { id: "abilityGoldRush", tab: null, when: (s) => abilityUnlocked(s, "goldRush") },
   { id: "firstGuardian", tab: null, when: (s) => s.phase === "fight" && isGuardianStage(s.stage, s.tier) },
+  // A landmark's guardian beaten opens its dungeon (the first six zones of a floor).
+  { id: "firstDungeon", tab: "dungeons", when: (s) => s.phase === "fight" && (s.stats.guardiansBeaten ?? []).some((k) => Number(k.split(":")[1]) < CFG.zones.landmarks) },
   { id: "firstForge", tab: "gear", when: (s) => s.phase === "fight" && gearOpen(s) && (s.forge?.ore ?? 0) >= CFG.gear.forge.oreCost && (s.stats.gearForged ?? 0) === 0 },
   { id: "firstElite", tab: null, when: (s) => s.phase === "fight" && eliteTrait(s.stage, s.depth, s.tier) !== null },
   { id: "firstDefeat", tab: "dragon", when: (s) => (s.stats.defeats ?? 0) > 0 },
