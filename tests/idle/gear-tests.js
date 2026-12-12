@@ -161,7 +161,7 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   const daily = D.claimDaily(fight(), "2026-12-09");
   ok(daily.forge.ore === 10, "daily gift gives Ore");
   // Kept through Evolve / Rebirth
-  const kept = { ...all, forge: { ...Gr.cleanForge({}, all.gear), ore: 50, shards: 9, xp: 30 }, goldEarnedThisRun: 1e40, stats: { ...all.stats, runStartSeconds: -1000 } };
+  const kept = { ...all, forge: { ...Gr.cleanForge({}, all.gear), ore: 50, shards: 9, xp: 30 }, goldEarnedThisRun: 1e40, stage: 999, stats: { ...all.stats, runStartSeconds: -1000 } };
   const ev = S.evolve(kept, () => 0.5, 0);
   ok(ev.gear.claws && ev.forge.ore === 50 && ev.forge.shards === 9, "gear and Forge kept through Evolve");
   // Saves

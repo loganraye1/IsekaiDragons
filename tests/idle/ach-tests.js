@@ -22,9 +22,9 @@ const fresh = () => ({ ...S.createIdleState(0), phase: "fight", element: "fire" 
   ok(A.claimAchievements(r.state).earned.length === 0, "not earned twice");
   ok(Math.abs(S.goldMultiplier(r.state) / S.goldMultiplier(s) - 1.04) < 1e-9, "2 achievements = +4% gold");
   // Kept through Evolve and Rebirth
-  const ev = S.evolve({ ...r.state, goldEarnedThisRun: 1e12 }, () => 0.2);
+  const ev = S.evolve({ ...r.state, goldEarnedThisRun: 1e12, stage: 999 }, () => 0.2);
   ok(ev.achievements.length === 2, "Evolve keeps achievements");
-  const rb = S.rebirth({ ...r.state, tier: MAX_TIER, stage: 200, goldEarnedThisRun: 1e12 }, () => 0.2);
+  const rb = S.rebirth({ ...r.state, tier: MAX_TIER, stage: 200, goldEarnedThisRun: 1e12, stage: 999 }, () => 0.2);
   ok(rb.achievements.length === 2, "Rebirth keeps achievements");
   // Lower-is-better: fastest life
   const fast = A.ACHIEVEMENTS.find((a) => a.id === "fastLife");

@@ -66,9 +66,9 @@ const dragon = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", elemen
   ok(S.signaturePower(T("mystic")) > S.signaturePower(base) * 1.3, "Mystic: much stronger signature effect");
   ok(P.snapshotOf(T("striker")).power > P.snapshotOf(base).power, "the Arena dragon carries its temperament");
   // Evolve keeps it; Rebirth asks again
-  const ev = S.evolve({ ...T("tempest"), goldEarnedThisRun: 1e40, stats: { ...base.stats, fightSeconds: 1e7 } }, Math.random);
+  const ev = S.evolve({ ...T("tempest"), goldEarnedThisRun: 1e40, stage: 999, stats: { ...base.stats, fightSeconds: 1e7 } }, Math.random);
   ok(ev.temperament === "tempest" && ev.eggBoosts.might === base.eggBoosts.might, "Evolve keeps the temperament and egg stats");
-  const rb = S.rebirth({ ...T("tempest"), eggBoosts: { ...base.eggBoosts, might: 2 }, tier: IDLE_CONFIG.forms ? 4 : 4, stage: 999, goldEarnedThisRun: 1e300, stats: { ...base.stats, fightSeconds: 1e9, evolves: 9 } }, Math.random);
+  const rb = S.rebirth({ ...T("tempest"), eggBoosts: { ...base.eggBoosts, might: 2 }, tier: IDLE_CONFIG.forms ? 4 : 4, stage: 999, goldEarnedThisRun: 1e300, stage: 999, stats: { ...base.stats, fightSeconds: 1e9, evolves: 9 } }, Math.random);
   if (rb.phase === "fight" && rb.depth > 0) ok(rb.temperament === null && rb.eggBoosts.might === 2 && S.setTemperament(rb, "mystic").temperament === "mystic", "Rebirth: egg stats kept, temperament picked again");
   else ok(false, "rebirth didn't happen in the test");
   // Older saves

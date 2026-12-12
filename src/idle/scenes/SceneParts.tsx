@@ -64,7 +64,7 @@ export function StageChip({ state, onPress }: { state: IdleState; onPress: () =>
           {state.retreated ? <Text style={styles.chipFarm}> · Farming</Text> : null}
         </Text>
         <Text style={styles.chipZone} numberOfLines={1}>
-          {zoneName(floor, zoneOf(state.stage))}
+          {zoneName(floor, zoneOf(state.stage, state.tier))}
         </Text>
       </View>
     </Pressable>

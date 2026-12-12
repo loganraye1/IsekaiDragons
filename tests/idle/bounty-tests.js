@@ -51,7 +51,7 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   ok(ab.stats.abilityUses === 1, "using an ability counts");
   ok(B.refreshBounties(fight({ abilities: S.unlockAbilities({}, 3), bountySeed: 0 })).bounties.length === 3, "ability bounties can roll once unlocked");
   // Kept through Evolve and Rebirth
-  const ev = S.evolve({ ...claimed, goldEarnedThisRun: 1e20 }, () => 0.3, 0);
+  const ev = S.evolve({ ...claimed, goldEarnedThisRun: 1e20, stage: 999 }, () => 0.3, 0);
   ok(JSON.stringify(ev.bounties) === JSON.stringify(claimed.bounties) && ev.bountySeed === claimed.bountySeed, "Evolve keeps bounties");
   const rb = S.rebirth({ ...claimed, tier: MAX_TIER, stage: 999 }, () => 0.3);
   ok(JSON.stringify(rb.bounties) === JSON.stringify(claimed.bounties), "Rebirth keeps bounties");

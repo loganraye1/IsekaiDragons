@@ -27,7 +27,7 @@ const DAY = "2027-03-01";
   ok(Sh.dragonstones(d7) === C.earn.dailyWeekEnd, "day 7 of the gift calendar pays 25");
   const ach = A.claimAchievements(drake({ stats: { ...S.createStats(0), kills: 5000 } }));
   ok(ach.earned.length > 0 && Sh.dragonstones(ach.state) === ach.earned.length * C.earn.achievement, `each achievement pays 10 (${ach.earned.length} earned)`);
-  const ev = S.evolve(rich(7, { tier: 0, evolvePath: [], goldEarnedThisRun: 1e40, stage: 200, stats: { ...S.createStats(0), fightSeconds: 1e9 } }), () => 0.5);
+  const ev = S.evolve(rich(7, { tier: 0, evolvePath: [], goldEarnedThisRun: 1e40, stage: 999, stage: 200, stats: { ...S.createStats(0), fightSeconds: 1e9 } }), () => 0.5);
   ok(ev.tier === 1 && Sh.dragonstones(ev) === 7 + C.earn.evolve, "an Evolve pays 50 and keeps the Dragonstones");
 
   // Spending
@@ -98,7 +98,7 @@ const DAY = "2027-03-01";
   ok(odds.rarity.name === IDLE_CONFIG.gear.rarities[G.forgeRarity(drake())].name, "the odds name the rarity the Forge actually makes");
 
   // Kept through Rebirth; saved and cleaned
-  const rb = S.rebirth({ ...st, tier: 4, evolvePath: [0, 0, 0, 0], stage: 999, goldEarnedThisRun: 1e60 }, () => 0.3);
+  const rb = S.rebirth({ ...st, tier: 4, evolvePath: [0, 0, 0, 0], stage: 999, goldEarnedThisRun: 1e60, stage: 999 }, () => 0.3);
   ok(rb.depth === 1 && Sh.dragonstones(rb) === 500 + C.earn.rebirth && Sh.ownsProduct(rb, "starter_pack"), "a Rebirth keeps purchases and pays 100");
   await store.saveIdleState(st);
   const l = await store.loadIdleState();

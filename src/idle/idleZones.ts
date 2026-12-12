@@ -1,5 +1,5 @@
-// Zones: each Vault floor is split into named zones of IDLE_CONFIG.zones.every
-// stages. The last stage of a zone is its Zone Guardian (one huge enemy);
+// Zones: each run is split into named zones of zoneLength(tier) stages, one per
+// landmark on the floor's horizon. The last stage of a zone is its Zone Guardian (one huge enemy);
 // beating a floor's guardian for the first time pays Ore and Shards. Names
 // only here (no art, so the rules and tests can use it); backgrounds and
 // guardian looks are in idleVisuals.
@@ -16,14 +16,25 @@ const ZONE_NAMES: Record<VaultFloor, string[]> = {
 // After a floor's names run out they come round again, deeper.
 const CYCLE_PREFIX = ["", "Deep ", "Ancient ", "Primeval "];
 
+/** Stages in each zone for a form (tier): the walk to one landmark. */
+export function zoneLength(tier = 0) {
+  const list = IDLE_CONFIG.zones.stagesByTier;
+  return list[Math.min(Math.max(0, tier), list.length - 1)];
+}
+
+/** The stage whose guardian is the floor's last landmark: beating it unlocks Evolve (Rebirth for the Ancient). */
+export function landmarkGoal(tier = 0) {
+  return IDLE_CONFIG.zones.landmarks * zoneLength(tier);
+}
+
 /** Zone index (from 0) of a stage. */
-export function zoneOf(stage: number) {
-  return Math.floor((Math.max(1, stage) - 1) / IDLE_CONFIG.zones.every);
+export function zoneOf(stage: number, tier = 0) {
+  return Math.floor((Math.max(1, stage) - 1) / zoneLength(tier));
 }
 
 /** Is this stage a zone's last (its Zone Guardian)? */
-export function isGuardianStage(stage: number) {
-  return stage > 0 && stage % IDLE_CONFIG.zones.every === 0;
+export function isGuardianStage(stage: number, tier = 0) {
+  return stage > 0 && stage % zoneLength(tier) === 0;
 }
 
 export function zoneName(floor: VaultFloor, zone: number) {
@@ -35,8 +46,8 @@ export function zoneName(floor: VaultFloor, zone: number) {
 }
 
 /** First stage and guardian stage of a zone. */
-export function zoneStages(zone: number) {
-  const every = IDLE_CONFIG.zones.every;
+export function zoneStages(zone: number, tier = 0) {
+  const every = zoneLength(tier);
   return { first: zone * every + 1, guardian: (zone + 1) * every };
 }
 

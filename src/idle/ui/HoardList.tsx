@@ -33,7 +33,7 @@ export function hoardEffectText(id: HoardId, level: number) {
     case "dragonMight":
       return `Damage ${times(Math.pow(1 + e, level))}`;
     case "swiftEvolve":
-      return `Evolve targets −${pct(1 - Math.pow(1 - e, level))}`;
+      return `Zone Guardians' HP −${pct(1 - Math.pow(1 - e, level))}`;
     case "starborn":
       return `+${level * e} starscale from every Rebirth`;
     case "abilityMastery":

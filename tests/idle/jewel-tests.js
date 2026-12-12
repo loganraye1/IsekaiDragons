@@ -34,11 +34,11 @@ ok(T.jewelCount(b.treasure, "ruby") === 1 && T.totalJewels(b.treasure) === 1, "a
 const mid = S.onKill(fight({ tier: fireTier, stage: plain }));
 ok(T.totalJewels(mid.treasure) === 0 && mid.treasure.gold > 0 && Math.abs(mid.treasure.gold - mid.goldEarnedThisRun) < 1e-6, "an ordinary kill: no jewel, its gold goes on the heap");
 ok(T.totalJewels(S.onKill(atEnd({ stage: plain, retreated: true })).treasure) === 0, "farming after a knock-back finds no jewels");
-const eliteStage = [...Array(60).keys()].find((st) => st > 0 && S.eliteTrait(st, 0) && !Z.isGuardianStage(st));
+const eliteStage = [...Array(60).keys()].find((st) => st > 0 && S.eliteTrait(st, 0, fireTier) && !Z.isGuardianStage(st, fireTier));
 const eS = fight({ tier: fireTier, stage: eliteStage }), eW = S.currentWave(eS);
 const e = S.onKill({ ...eS, killsInStage: eW.size - 1, waveDamage: new Array(eW.size).fill(0) });
 ok(T.jewelCount(e.treasure, "ruby") === J.drops.elite && T.jewelCount(S.onKill(atEnd({ stage: eliteStage })).treasure, "ruby") === 1, `elite stage ${eliteStage}: the elite crowd's gems, then the boss gem`);
-const gStage = Z.zoneStages(0).guardian;
+const gStage = Z.zoneStages(0, fireTier).guardian;
 const g1 = S.onKill(atEnd({ stage: gStage }));
 ok(T.jewelCount(g1.treasure, "diamond") === J.drops.guardian + J.drops.guardianFirst && T.jewelCount(g1.treasure, "ruby") === 0, "a Zone Guardian's first clear: 3 diamonds, no ruby");
 const zk = Z.zoneKey(S.currentFloor(fireTier, 0), 0);
@@ -50,9 +50,9 @@ ok(T.totalJewels(r.state.treasure) > 0 && Math.abs(r.state.treasure.gold - r.sta
 ok(Object.keys(T.jewelGain(fight().treasure, r.state.treasure)).length > 0 && Object.keys(T.jewelGain(r.state.treasure, r.state.treasure)).length === 0, "jewelGain shows only what's new");
 // Evolve and Rebirth
 const tr = { jewels: { ruby: 5, diamond: 2 }, gold: 1e9 };
-const ev = S.evolve(fight({ tier: 1, goldEarnedThisRun: 1e40, treasure: tr, stats: { ...S.createStats(0), fightSeconds: 1e9 } }), () => 0.5);
+const ev = S.evolve(fight({ tier: 1, goldEarnedThisRun: 1e40, stage: 999, treasure: tr, stats: { ...S.createStats(0), fightSeconds: 1e9 } }), () => 0.5);
 ok(ev.tier === 2 && ev.treasure.gold === 1e9 && ev.treasure.jewels.ruby === 5, "Evolve keeps the whole pile");
-const rbState = fight({ tier: IDLE_CONFIG.evolve ? 4 : 4, stage: S.rebirthMinStage(0), goldEarnedThisRun: 1e300, treasure: tr });
+const rbState = fight({ tier: IDLE_CONFIG.evolve ? 4 : 4, stage: S.rebirthMinStage(0), goldEarnedThisRun: 1e300, stage: 999, treasure: tr });
 ok(S.canRebirth(rbState), "test state can Rebirth");
 const rb = S.rebirth(rbState, () => 0.5);
 ok(rb.depth === 1 && rb.treasure.gold === 0 && rb.treasure.jewels.ruby === 5 && rb.treasure.jewels.diamond === 2, "Rebirth keeps the jewels, starts the gold over");

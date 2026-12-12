@@ -11,6 +11,7 @@ Object.assign(IDLE_CONFIG.rebirth, { minStage: 40, minStagePerDepth: 3, baseStar
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 { const c = loadTs("idleConfig").IDLE_CONFIG; c.rebirth.minGold = 0; c.offline.rateMultiplier = 0.5; c.offline.maxMs = 8 * 3600000; c.evolve.thresholds = [9000, 27000, 81000, 243000]; } // mechanics tests: the pre-timeline numbers
 loadTs("idleConfig").IDLE_CONFIG.evolve.minRunSeconds = 0; // these tests evolve straight away
+Object.assign(loadTs("idleConfig").IDLE_CONFIG.zones, { landmarks: 3, stagesByTier: [10, 25, 36, 50, 13] }); // Rebirth gate: beat stage 39 (3 landmarks of 13), so it opens at 40 like the payout baseline
 const rng = (() => { let i = 0; const v = [0.3, 0.8, 0.1, 0.6, 0.9, 0.2, 0.5]; return () => v[i++ % v.length]; })();
 
 const ancient = (over = {}) => ({
@@ -35,10 +36,10 @@ ok(r.relicOffer?.length === 3, "Rebirth offers 3 relics: " + r.relicOffer);
 ok(S.rebirth(ancient({ stage: 10 }), rng).tier === MAX_TIER, "Rebirth refused before unlock");
 // 4. Rebirth pool includes Dark relics; first-life Evolves never do.
 ok(S.relicPool(S.createIdleState(0), IDLE_CONFIG.floors.length - 1).includes("umbralEye"), "Rebirth pool includes Dark relics");
-const evo = S.evolve({ ...S.createIdleState(0), phase: "fight", tier: 3, goldEarnedThisRun: 1e15 }, rng);
+const evo = S.evolve({ ...S.createIdleState(0), phase: "fight", tier: 3, goldEarnedThisRun: 1e15, stage: 999 }, rng);
 ok(!evo.relicOffer.some((id) => IDLE_CONFIG.relics.list[id].floor === "dark"), "first-life Evolve never offers Dark relics");
 // 5. Deeper lives: Evolves draw from every floor, and carry depth/starscale.
-let deep = { ...S.createIdleState(0), phase: "fight", depth: 2, starscale: 9, goldEarnedThisRun: 1e15 };
+let deep = { ...S.createIdleState(0), phase: "fight", depth: 2, starscale: 9, goldEarnedThisRun: 1e15, stage: 999 };
 let seenDark = false;
 for (let i = 0; i < 40 && !seenDark; i++) seenDark = S.evolve(deep, Math.random).relicOffer.some((id) => IDLE_CONFIG.relics.list[id].floor === "dark");
 ok(seenDark, "depth-2 Evolve can offer Dark relics");

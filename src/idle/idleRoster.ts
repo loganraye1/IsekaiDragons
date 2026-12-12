@@ -118,8 +118,8 @@ export function floorRosterKeys(floor: VaultFloor, cute: boolean): RosterEnemy[]
 export function rosterEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): RosterEnemy {
   // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
   const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
-  const zone = zoneOf(stage);
-  const guardian = stageEnd && isGuardianStage(stage);
+  const zone = zoneOf(stage, tier);
+  const guardian = stageEnd && isGuardianStage(stage, tier);
   if (cuteFloor(tier)) {
     const n = CUTE_NAMES[floor];
     const name = stageEnd ? n.boss : n.critter;

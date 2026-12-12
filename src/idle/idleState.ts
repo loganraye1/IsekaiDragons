@@ -22,7 +22,7 @@ import {
 } from "./idleConfig";
 import { createForge, gearStat, type ForgeState, type GearPiece } from "./idleGear";
 import { signatureMods, signatureStrength } from "./idleElements";
-import { guardianReward, isGuardianStage, zoneKey, zoneOf } from "./idleZones";
+import { guardianReward, isGuardianStage, landmarkGoal, zoneKey, zoneLength, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
 import type { StoryState } from "./idleStory";
@@ -356,7 +356,7 @@ export function loadout(state: IdleState): Loadout {
   const { waveSize } = IDLE_CONFIG.combat;
   // The stage boss, alone after the crowd, has bossHp x an enemy's HP and bossBite x its bite.
   const lone = isBossWave(state.stage, state.depth, wave, state.tier);
-  const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp : trait === "giant" ? waveSize : lone ? IDLE_CONFIG.enemy.bossHp : 1;
+  const big = wave.guardian ? IDLE_CONFIG.zones.guardianHp * guardianHpFactor(state) : trait === "giant" ? waveSize : lone ? IDLE_CONFIG.enemy.bossHp : 1;
   const bigBite = wave.guardian ? IDLE_CONFIG.zones.guardianBite : trait === "giant" ? waveSize : lone ? IDLE_CONFIG.enemy.bossBite : 1;
   return {
     claw: clawDamage(state) * (trait === "armored" ? sig.armoredClaw : 1) * boss * sig.claw * vs,
@@ -409,19 +409,22 @@ function talentLoadout(state: IdleState): Partial<Loadout> {
 
 // ---------- Stages and elite waves ----------
 
-/** The elite trait of a stage (every elites.every stages), or null. */
-export function eliteTrait(stage: number, depth = 0): EliteTrait | null {
+/** Is this stage an elite stage for a form? Every elites.every stages; where the zones are that short (the Hatchling's), halfway between guardians instead. */
+function isEliteStage(stage: number, tier?: number) {
+  const { every } = IDLE_CONFIG.elites;
+  const offset = zoneLength(tier) <= every ? Math.floor(every / 2) : 0;
+  return stage > 0 && stage % every === offset && !isGuardianStage(stage, tier);
+}
+
+/** The elite trait of a stage (every elites.every stages; a guardian's stage has its guardian instead), or null. */
+export function eliteTrait(stage: number, depth = 0, tier?: number): EliteTrait | null {
   const { every, order, fromZone } = IDLE_CONFIG.elites;
-  // A zone's guardian stage has its guardian instead.
-  if (stage <= 0 || stage % every !== 0 || isGuardianStage(stage)) return null;
-  const zone = zoneOf(stage);
+  if (!isEliteStage(stage, tier)) return null;
+  const zone = zoneOf(stage, tier);
   const pool = order.filter((t) => zone >= (fromZone[t] ?? 0));
-  // Count only the elite stages that aren't guardian stages, so every trait gets its turn.
-  // (Elite and guardian stages meet every lcm(every, zones.every) stages.)
-  const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
-  const meet = (every * IDLE_CONFIG.zones.every) / gcd(every, IDLE_CONFIG.zones.every) / every;
-  const n = stage / every;
-  const k = n - 1 - Math.floor(n / meet);
+  // Count only the elite stages before this one, so every trait gets its turn.
+  let k = 0;
+  for (let s = stage % every; s < stage; s += every) if (isEliteStage(s, tier)) k += 1;
   return pool[(k + depth) % pool.length];
 }
 
@@ -432,7 +435,7 @@ export function eliteTrait(stage: number, depth = 0): EliteTrait | null {
  */
 export function stageWaves(stage: number, depth = 0, tier?: number): number[] {
   const crowd = ordinaryWaveSize(tier);
-  const trait = eliteTrait(stage, depth);
+  const trait = eliteTrait(stage, depth, tier);
   const swarm = Math.max(crowd + 1, Math.round((IDLE_CONFIG.elites.swarmSize * crowd) / IDLE_CONFIG.combat.waveSize));
   return [trait === "swarm" ? swarm : crowd, 1];
 }
@@ -468,8 +471,8 @@ export function waveAt(stage: number, depth: number, killsInStage: number, tier?
   for (let i = 0; i < sizes.length; i += 1) {
     if (killsInStage < start + sizes[i] || i === sizes.length - 1) {
       const last = i === sizes.length - 1;
-      const trait = eliteTrait(stage, depth);
-      return { index: i, start, size: sizes[i], trait: i === traitWave(trait, sizes.length) ? trait : null, guardian: last && isGuardianStage(stage) };
+      const trait = eliteTrait(stage, depth, tier);
+      return { index: i, start, size: sizes[i], trait: i === traitWave(trait, sizes.length) ? trait : null, guardian: last && isGuardianStage(stage, tier) };
     }
     start += sizes[i];
   }
@@ -695,9 +698,9 @@ function applyKills(state: IdleState, n: number): IdleState {
   const st = state.stats;
   const oreCfg = IDLE_CONFIG.gear.ore;
   // Stage bosses and elites pay Ore when pushing on, not when farming after a knock-back.
-  const zKey = zoneKey(currentFloor(state.tier, state.depth), zoneOf(state.stage));
+  const zKey = zoneKey(currentFloor(state.tier, state.depth), zoneOf(state.stage, state.tier));
   const guardianFirst = wave.guardian && stageEnd && !(st.guardiansBeaten ?? []).includes(zKey);
-  const gReward = guardianFirst ? guardianReward(zoneOf(state.stage)) : { ore: 0, shards: 0 };
+  const gReward = guardianFirst ? guardianReward(zoneOf(state.stage, state.tier)) : { ore: 0, shards: 0 };
   const ore = ((stageEnd && !state.retreated ? oreCfg.boss : 0) + (eliteDone && !state.retreated ? oreCfg.elite : 0) + gReward.ore) * oreMultiplier(state);
   // Spirit essence: elites and guardians while pushing on; a guardian's first clear pays more.
   const ess = IDLE_CONFIG.companions.essence;
@@ -1205,10 +1208,19 @@ export function evolveThreshold(tier: number, depth = 0) {
   return list[Math.min(Math.max(0, tier), list.length - 1)] * Math.pow(IDLE_CONFIG.rebirth.thresholdGrowthPerDepth, depth);
 }
 
-/** Gold to earn this run to Evolve: the threshold, lowered by Swift Evolve. */
-export function evolveTarget(state: IdleState) {
-  const swift = Math.pow(1 - IDLE_CONFIG.hoard.list.swiftEvolve.effect, hoardLevel(state, "swiftEvolve"));
-  return evolveThreshold(state.tier, state.depth) * swift;
+/** Zone Guardians' HP share: Swift Evolve weakens the landmark gates. */
+export function guardianHpFactor(state: IdleState) {
+  return Math.pow(1 - IDLE_CONFIG.hoard.list.swiftEvolve.effect, hoardLevel(state, "swiftEvolve"));
+}
+
+/** The stage to clear to Evolve (or Rebirth): the guardian of the floor's last landmark. */
+export function evolveGoal(state: IdleState) {
+  return landmarkGoal(state.tier);
+}
+
+/** Landmarks reached this run (0..landmarks): guardians beaten on the way to the last one. */
+export function landmarksReached(state: IdleState) {
+  return Math.min(IDLE_CONFIG.zones.landmarks, Math.floor((Math.max(1, state.stage) - 1) / zoneLength(state.tier)));
 }
 
 /** Seconds fought since this run began. */
@@ -1222,7 +1234,7 @@ export function evolveWait(state: IdleState) {
 }
 
 export function canEvolve(state: IdleState) {
-  return state.tier < MAX_TIER && state.goldEarnedThisRun + EPSILON >= evolveTarget(state) && evolveWait(state) <= EPSILON;
+  return state.tier < MAX_TIER && state.stage > evolveGoal(state) && evolveWait(state) <= EPSILON;
 }
 
 /**
@@ -1288,7 +1300,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
 
 // ---------- Rebirth (prestige layer 2) ----------
 
-/** Ancient-run stage at which Rebirth unlocks for this depth. */
+/** Ancient-run stage the Rebirth payout counts from (Starscale: +1 per stagesPerStarscale beyond it). */
 export function rebirthMinStage(depth: number) {
   return IDLE_CONFIG.rebirth.minStage + depth * IDLE_CONFIG.rebirth.minStagePerDepth;
 }
@@ -1302,8 +1314,7 @@ export function canRebirth(state: IdleState) {
   return (
     state.phase === "fight" &&
     state.tier >= MAX_TIER &&
-    state.stage >= rebirthMinStage(state.depth) &&
-    state.goldEarnedThisRun + EPSILON >= rebirthMinGold(state.depth)
+    state.stage > evolveGoal(state)
   );
 }
 
@@ -1312,7 +1323,7 @@ export function starscaleGain(state: IdleState) {
   if (!canRebirth(state)) return 0;
   const { baseStarscale, stagesPerStarscale } = IDLE_CONFIG.rebirth;
   const starborn = hoardLevel(state, "starborn") * IDLE_CONFIG.hoard.list.starborn.effect;
-  return baseStarscale + starborn + Math.floor((state.stage - rebirthMinStage(state.depth)) / stagesPerStarscale);
+  return baseStarscale + starborn + Math.max(0, Math.floor((state.stage - rebirthMinStage(state.depth)) / stagesPerStarscale));
 }
 
 /** Stage at which the Rebirth payout next goes up by one. */

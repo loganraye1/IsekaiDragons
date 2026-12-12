@@ -7,7 +7,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { uiTheme } from "../../constants/theme";
 import { IDLE_CONFIG } from "../idleConfig";
 import type { HintId, HintTab } from "../idleHints";
-import { clutchMates, companionBonded, rebirthMinStage, type IdleState } from "../idleState";
+import { clutchMates, companionBonded, evolveGoal, type IdleState } from "../idleState";
 import { CompanionArt, perkText } from "./CompanionList";
 import GameIcon, { type IconName } from "./GameIcon";
 import { elementTheme } from "../../content";
@@ -107,7 +107,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "ancient":
       return {
         title: "Ancient: your final form",
-        body: `No more Evolves. Push as deep as you can: at stage ${rebirthMinStage(state.depth)} you can Rebirth.`,
+        body: `No more Evolves. Walk to the floor's last landmark: beat the guardian of stage ${evolveGoal(state)} and you can Rebirth.`,
         icon: "evolve"
       };
     case "growDrake":
@@ -140,7 +140,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "firstGuardian":
       return {
         title: "Zone Guardian",
-        body: "Every 25 stages is a new zone, and its last stage ends with one huge Zone Guardian. Beat it the first time for a burst of Ore and Shards, then on into the next zone.",
+        body: "Each zone walks you to a landmark on the horizon, and its last stage ends with one huge Zone Guardian. Beat it the first time for a burst of Ore and Shards. Beat the sixth landmark's guardian to Evolve.",
         icon: "skull"
       };
     case "firstForge":

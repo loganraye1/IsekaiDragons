@@ -31,10 +31,10 @@ const raw = (el, over = {}) => { const st = fight({ element: el, upgrades: up(st
   ok(near(l.bite, lf.bite * (1 - u)) && near(l.claw, r.claw * (1 + u * 0.5)), `Water Freeze: frozen ${Math.round(u * 100)}% of the time (bites x${(1 - u).toFixed(2)}), frozen take more`);
 }
 {
-  const r = raw("earth"), armored = fight({ element: "earth", upgrades: up(strong), stage: 20, killsInStage: 2 });
+  const r = raw("earth"), armored = fight({ element: "earth", upgrades: up(strong), tier: 1, stage: 20, killsInStage: 2 });
   const l = L("earth");
   ok(near(l.tail, r.tail * (1 + 3 * b)) && near(l.claw, r.claw * (1 + b)), "Earth Armor Break: hits +s, Tail Swipe +3s");
-  ok(S.eliteTrait(20) === "armored" && near(S.loadout(armored).claw, S.clawDamage(armored) * (IDLE_CONFIG.elites.armoredClaw + 2 * b) * (1 + b)), "Earth: Armored elites keep less armor");
+  ok(S.eliteTrait(20, 0, 1) === "armored" && near(S.loadout(armored).claw, S.clawDamage(armored) * (IDLE_CONFIG.elites.armoredClaw + 2 * b) * (1 + b)), "Earth: Armored elites keep less armor");
 }
 {
   const l = L("light"), r = raw("light");

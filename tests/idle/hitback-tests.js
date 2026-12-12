@@ -79,7 +79,7 @@ const up = (o) => ({ ...S.createIdleState(0).upgrades, ...o });
   const l2 = await store.loadIdleState();
   ok(l2.retreated === false && l2.dragonDamage === 0 && l2.upgrades.scales === 0, "old saves: not retreated, healthy, Scales 0");
   // Evolve resets
-  const ev = S.evolve({ ...d.state, goldEarnedThisRun: 1e30 }, () => 0.3, 0);
+  const ev = S.evolve({ ...d.state, goldEarnedThisRun: 1e30, stage: 999 }, () => 0.3, 0);
   ok(ev.retreated === false && ev.dragonDamage === 0 && ev.stats.defeats === d.state.stats.defeats, "Evolve: fresh fight, defeats kept");
   // Tip
   const tip = { ...d.state, seenHints: H.HINTS.map((h) => h.id).filter((id) => id !== "firstDefeat") };

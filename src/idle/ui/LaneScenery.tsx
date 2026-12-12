@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { laneGroundArt, laneSceneryArt } from "../../constants/laneArt";
 import { IDLE_CONFIG, type VaultFloor } from "../idleConfig";
-import { zoneOf } from "../idleZones";
+import { zoneLength, zoneOf } from "../idleZones";
 
 // How far away each layer is, in "zones walked" (the dragon walks 1 per zone):
 // a layer z away grows to z / (z - 1) by the zone's end.
@@ -29,8 +29,8 @@ const PAST = 1.3;
 const SAMPLES = [-0.6, -0.3, 0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1, 1.15, 1.3];
 
 /** Where the dragon is in the zone: 0 at its first stage, 1 at its Zone Guardian. */
-export function zoneProgress(stage: number) {
-  const every = IDLE_CONFIG.zones.every;
+export function zoneProgress(stage: number, tier: number) {
+  const every = zoneLength(tier);
   return ((Math.max(1, stage) - 1) % every) / (every - 1);
 }
 
@@ -57,15 +57,15 @@ function perspective(t: Animated.Value | Animated.AnimatedInterpolation<number>,
 /** One zone's view: how far along it the dragon is (t) and how much it shows (o). */
 type ZoneView = { zone: number; t: Animated.Value; o: Animated.Value; key: number };
 
-type Props = { floor: VaultFloor; stage: number; width: number; height: number; laneCx: number; horizonY: number };
+type Props = { floor: VaultFloor; stage: number; tier: number; width: number; height: number; laneCx: number; horizonY: number };
 
 /** The sky and the zone's landmark, behind the ground. `horizonY`: the far end of the path, from the top. */
-export function SceneryBack({ floor, stage, width, height, laneCx, horizonY }: Props) {
+export function SceneryBack({ floor, stage, tier, width, height, laneCx, horizonY }: Props) {
   const art = laneSceneryArt[floor];
   const sky = art?.sky ?? laneGroundArt[floor]?.horizon;
   const skyZ = art?.sky ? SKY_Z : HORIZON_Z;
-  const zone = zoneOf(stage);
-  const p = zoneProgress(stage);
+  const zone = zoneOf(stage, tier);
+  const p = zoneProgress(stage, tier);
   const nextKey = useRef(1);
   const [views, setViews] = useState<ZoneView[]>(() => [{ zone, t: new Animated.Value(p), o: new Animated.Value(1), key: 0 }]);
 
@@ -132,7 +132,7 @@ export function SceneryBack({ floor, stage, width, height, laneCx, horizonY }: P
  * past the camera and fades while the next comes up from further off, and at
  * rest the new one stands exactly where the old one began, so it loops unseen.
  */
-export function SceneryFlanks({ floor, width, height, laneCx, horizonY, advance }: Omit<Props, "stage"> & { advance: Animated.Value }) {
+export function SceneryFlanks({ floor, width, height, laneCx, horizonY, advance }: Omit<Props, "stage" | "tier"> & { advance: Animated.Value }) {
   const flanks = laneSceneryArt[floor]?.flanks;
   if (!flanks) return null;
   const w = width * 1.3;

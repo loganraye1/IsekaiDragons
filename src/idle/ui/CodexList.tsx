@@ -188,8 +188,11 @@ function ZonesSection({ state }: { state: IdleState }) {
   const beaten = state.stats.guardiansBeaten ?? [];
   return (
     <View style={styles.section}>
-      <Text style={styles.idea}>Every {IDLE_CONFIG.zones.every} stages is a new zone, ending in a Zone Guardian. Its first clear pays Ore and Shards.</Text>
-      {IDLE_CONFIG.floors.map((floor: VaultFloor) => {
+      <Text style={styles.idea}>Each zone walks to a landmark and ends in a Zone Guardian ({IDLE_CONFIG.zones.stagesByTier.join(" / ")} stages per zone, Hatchling to Ancient). Beat the last landmark's guardian to Evolve. Its first clear pays Ore and Shards.</Text>
+      {IDLE_CONFIG.floors.map((floor: VaultFloor, fi: number) => {
+        // The form this life meets this floor as (floors shift one per Rebirth): its zones' length.
+        const n = IDLE_CONFIG.floors.length;
+        const tier = (((fi - state.depth) % n) + n) % n;
         const zones = seen.filter((k) => k.startsWith(`${floor}:`)).map((k) => Number(k.split(":")[1]));
         const deepest = zones.length ? Math.max(...zones) : -1;
         const guardians = floorGuardians(floor);
@@ -217,7 +220,7 @@ function ZonesSection({ state }: { state: IdleState }) {
                   <View style={styles.zoneInfo}>
                     <Text style={[styles.zoneName, !known && styles.unknownText]}>{known ? zoneName(floor, z) : "???"}</Text>
                     <Text style={styles.hint}>
-                      Stages {zoneStages(z).first}–{zoneStages(z).guardian} · {won ? `Guardian ${g.name} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
+                      Stages {zoneStages(z, tier).first}–{zoneStages(z, tier).guardian} · {won ? `Guardian ${g.name} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
                     </Text>
                   </View>
                 </Pressable>

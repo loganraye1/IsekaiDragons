@@ -46,11 +46,11 @@ function frontEnemy(state: IdleLoop["state"]) {
   return { enemy: rosterEnemyFor(floor, state.stage, i, state.tier, i === last), trait: wave.trait };
 }
 
-function roleOf(info: IntroInfo, stage: number | null): string {
+function roleOf(info: IntroInfo, stage: number | null, tier = 0): string {
   if (info.kind === "boss") return "Stage boss · ends every stage";
   if (info.kind === "guardian") {
     if (stage === null) return "Zone Guardian · closes a zone";
-    const r = guardianReward(zoneOf(stage));
+    const r = guardianReward(zoneOf(stage, tier));
     return `Zone Guardian · first clear: +${r.ore} Ore, +${r.shards} Shards`;
   }
   if (info.kind === "elite" && info.trait) return `${ELITE_LOOK[info.trait].name} · ${ELITE_LOOK[info.trait].note}`;
@@ -71,7 +71,7 @@ export default function EnemyIntroHost({ idle, active }: { idle: IdleLoop; activ
   useEffect(() => {
     if (!due) return;
     idle.holdFight(true);
-    setShown({ info: due, role: roleOf(due, state.stage), replay: false });
+    setShown({ info: due, role: roleOf(due, state.stage, state.tier), replay: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due?.id]);
 

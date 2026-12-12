@@ -145,13 +145,18 @@ export const IDLE_CONFIG = {
     // Giant: the elite wave is one enemy with the whole wave's HP and bite
   },
 
-  // Zones (idleZones): every `every` stages of a floor is a named zone with its
-  // own background and enemy mix. A zone's last stage is its Zone Guardian: the
+  // Zones (idleZones): a run is split into named zones, each walking toward its
+  // landmark: stagesByTier[tier] stages each (the Hatchling's short, the
+  // Ancient's long). Beating the guardian of zone `landmarks` (the floor's last
+  // landmark) unlocks Evolve, or Rebirth for the Ancient. Stage counts are tuned
+  // with scripts/sim-idle-timeline.js to keep each form's run about as long as
+  // the old gold targets made it. A zone's last stage is its Zone Guardian: the
   // second wave is one guardian with hp x the stage's enemy HP, bite x, and
   // gold x per kill. Beating a floor's zone guardian the first time pays
   // reward Ore and Shards (+perZone for each zone deeper).
   zones: {
-    every: 25,
+    stagesByTier: [10, 25, 36, 50, 65],
+    landmarks: 6,
     guardianHp: 10,
     guardianBite: 4,
     guardianGold: 10,
@@ -276,7 +281,7 @@ export const IDLE_CONFIG = {
       deepPockets: { name: "Deep Pockets", maxLevel: 10, baseCost: 3, costStep: 3, effect: 0.15 },
       // all damage x(1 + effect) per level, compounding
       dragonMight: { name: "Dragon Might", maxLevel: 10, baseCost: 3, costStep: 3, effect: 0.15 },
-      // Evolve gold targets x(1 - effect) per level, compounding
+      // Zone Guardian (landmark gate) HP x(1 - effect) per level, compounding
       swiftEvolve: { name: "Swift Evolve", maxLevel: 5, baseCost: 3, costStep: 3, effect: 0.1 },
       // +effect starscale from every Rebirth, per level
       starborn: { name: "Starborn", maxLevel: 3, baseCost: 8, costStep: 4, effect: 1 },

@@ -18,13 +18,13 @@ const up = { ...S.createIdleState(0).upgrades, claws: 30, tail: 10, breath: 6, f
 const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", upgrades: up, ...over });
 (async () => {
   // Unlocks
-  let st = fight({ goldEarnedThisRun: 1e15 });
+  let st = fight({ goldEarnedThisRun: 1e15, stage: 999 });
   ok(Object.keys(st.abilities).length === 0, "Hatchling: no abilities");
   st = S.evolve(st, () => 0.3, 1); // Smoke Drake
   ok(S.abilityUnlocked(st, "frenzy") && !S.abilityUnlocked(st, "inferno"), "Drake unlocks Frenzy");
-  st = S.evolve({ ...st, goldEarnedThisRun: 1e15 }, () => 0.3, 0);
+  st = S.evolve({ ...st, goldEarnedThisRun: 1e15, stage: 999 }, () => 0.3, 0);
   ok(S.abilityUnlocked(st, "inferno") && !S.abilityUnlocked(st, "goldRush"), "Young Dragon unlocks Inferno");
-  st = S.evolve({ ...st, goldEarnedThisRun: 1e15 }, () => 0.3, 0);
+  st = S.evolve({ ...st, goldEarnedThisRun: 1e15, stage: 999 }, () => 0.3, 0);
   ok(S.abilityUnlocked(st, "goldRush"), "Dragon unlocks Gold Rush");
   const rb = S.rebirth({ ...st, tier: MAX_TIER, stage: 999 }, () => 0.3);
   ok(Object.keys(rb.abilities).length === 3, "Rebirth keeps all abilities");

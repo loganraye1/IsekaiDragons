@@ -41,7 +41,7 @@ const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
   const gb2 = D.claimDaily(gb, "2026-12-09");
   ok(B.bountyProgress(gb2, gb2.bounties[0]) === 0, "gift gold doesn't count toward a gold bounty");
   // Kept through Evolve and Rebirth; saves
-  const ev = S.evolve({ ...a, tier: 2, evolvePath: [0, 0], goldEarnedThisRun: 1e40, stats: { ...a.stats, runStartSeconds: -1000 } }, () => 0.5, 0);
+  const ev = S.evolve({ ...a, tier: 2, evolvePath: [0, 0], goldEarnedThisRun: 1e40, stage: 999, stats: { ...a.stats, runStartSeconds: -1000 } }, () => 0.5, 0);
   ok(ev.daily.claimed === 1, "kept through Evolve");
   stored = JSON.stringify({ ...a, version: 2 });
   const l = await store.loadIdleState();

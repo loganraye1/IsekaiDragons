@@ -14,17 +14,28 @@ loadTs("idleConfig").IDLE_CONFIG.combat.waveSizes = [10, 10, 10, 10, 10]; // mec
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
 const up = (o) => ({ ...S.createIdleState(0).upgrades, ...o });
-const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", tier: 1, ...over });
+const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", tier: 1, element: "fire", tier: 1, ...over });
 (async () => {
-  ok(Z.zoneOf(1) === 0 && Z.zoneOf(25) === 0 && Z.zoneOf(26) === 1 && Z.isGuardianStage(25) && !Z.isGuardianStage(26), "zones of 25 stages; stage 25 is the guardian");
+  ok(Z.zoneOf(1, 1) === 0 && Z.zoneOf(25, 1) === 0 && Z.zoneOf(26, 1) === 1 && Z.isGuardianStage(25, 1) && !Z.isGuardianStage(26, 1), "zones of 25 stages; stage 25 is the guardian");
+  // Each form walks its own zone length to each landmark; the last landmark (6th) is the Evolve gate.
+  ok(Z.zoneLength(0) === 10 && Z.zoneLength(1) === 25 && Z.zoneLength(4) === 65 && Z.landmarkGoal(0) === 60 && Z.landmarkGoal(1) === 150, "zone length by form; the 6th landmark is the goal");
+  ok(Z.isGuardianStage(10, 0) && !Z.isGuardianStage(25, 0) && Z.zoneOf(11, 0) === 1, "Hatchling zones of 10");
+  const hatch = []; for (let st = 1; st <= 60; st++) if (S.eliteTrait(st, 0, 0)) hatch.push(st);
+  ok(JSON.stringify(hatch) === "[5,15,25,35,45,55]" && S.eliteTrait(5, 0, 0) === "swarm" && S.eliteTrait(15, 0, 0) === "armored", `Hatchling elites halfway between its guardians (${hatch})`);
+  const ev = { ...fight({ tier: 0, stats: { ...S.createIdleState(0).stats, runStartSeconds: -1000 } }) };
+  ok(!S.canEvolve({ ...ev, stage: 60, goldEarnedThisRun: 1e300 }) && S.canEvolve({ ...ev, stage: 61 }), "Evolve: beat the 6th landmark guardian (stage 60) - gold alone does nothing");
+  ok(S.landmarksReached({ ...ev, stage: 1 }) === 0 && S.landmarksReached({ ...ev, stage: 11 }) === 1 && S.landmarksReached({ ...ev, stage: 999 }) === 6, "landmarks reached");
+  ok(!S.canRebirth({ ...ev, tier: 4, stage: 390 }) && S.canRebirth({ ...ev, tier: 4, stage: 391 }), "Rebirth: the Ancient beats the 6th landmark guardian (stage 390)");
+  const sw = { ...fight({ upgrades: up({ claws: 80, scales: 80 }), stage: 50, killsInStage: 10 }) };
+  ok(near(S.loadout({ ...sw, hoard: { swiftEvolve: 2 } }).hp, S.loadout(sw).hp * 0.81), "Swift Evolve: guardians -10% HP per level");
   ok(Z.zoneName("light", 1) === "Dawn Ruins" && Z.zoneName("light", 6) === "Deep Sunlit Meadow" && Z.zoneName("light", 30).includes("Primeval"), `names, then deeper rounds (${Z.zoneName("light", 30)})`);
-  ok(JSON.stringify(S.stageWaves(25)) === "[10,1]" && S.waveAt(25, 0, 10).guardian && !S.waveAt(25, 0, 2).guardian, "guardian stage: a wave of 10, then the guardian alone");
-  ok(S.eliteTrait(50) === null && JSON.stringify(S.stageWaves(50)) === "[10,1]", "a guardian replaces the elite on stage 50");
+  ok(JSON.stringify(S.stageWaves(25, 0, 1)) === "[10,1]" && S.waveAt(25, 0, 10, 1).guardian && !S.waveAt(25, 0, 2, 1).guardian, "guardian stage: a wave of 10, then the guardian alone");
+  ok(S.eliteTrait(50, 0, 1) === null && JSON.stringify(S.stageWaves(50, 0, 1)) === "[10,1]", "a guardian replaces the elite on stage 50");
   // Giant: from zone 2
-  const giants = []; for (let st = 10; st <= 300; st += 10) if (S.eliteTrait(st) === "giant") giants.push(st);
-  ok(giants.length > 0 && giants.every((st) => Z.zoneOf(st) >= 2), `Giant only from zone 2 (stages ${giants.slice(0, 4)})`);
+  const giants = []; for (let st = 10; st <= 300; st += 10) if (S.eliteTrait(st, 0, 1) === "giant") giants.push(st);
+  ok(giants.length > 0 && giants.every((st) => Z.zoneOf(st, 1) >= 2), `Giant only from zone 2 (stages ${giants.slice(0, 4)})`);
   const gs = giants[0];
-  ok(JSON.stringify(S.stageWaves(gs)) === "[10,1]", "Giant: one enemy");
+  ok(JSON.stringify(S.stageWaves(gs, 0, 1)) === "[10,1]", "Giant: one enemy");
   const base = fight({ upgrades: up({ claws: 80, tail: 10, breath: 10, scales: 80 }), stage: gs });
   const Ln = S.loadout(base), Lg = S.loadout({ ...base, killsInStage: 10 });
   ok(near(Lg.hp, Ln.hp * 10) && near(Lg.bite, Ln.bite * 10), "Giant: the whole wave's HP and bite");

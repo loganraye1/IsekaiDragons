@@ -93,7 +93,7 @@ const Ev = loadTs("idleEvents"), Gr = loadTs("idleGear");
   ok(nx.report && nx.report.name === "Frostfall" && nx.report.shards === 200 && nx.report.best === 18, "and a report says so");
   ok(nx.state.cosmetics.auras.includes("frostfall") && nx.state.arena.titles.includes("Frostbound"), "exclusives are kept forever");
   // Kept through Evolve; saved and loaded
-  const evo = S.evolve({ ...b, goldEarnedThisRun: 1e40, stats: { ...b.stats, fightSeconds: 1e7 } }, Math.random);
+  const evo = S.evolve({ ...b, goldEarnedThisRun: 1e40, stage: 999, stats: { ...b.stats, fightSeconds: 1e7 } }, Math.random);
   ok(evo.event && evo.event.currency === b.event.currency && evo.cosmetics.aura === "frostfall", "event and auras kept through Evolve");
   stored = JSON.stringify({ ...b, version: 2 });
   const ld = await store.loadIdleState();

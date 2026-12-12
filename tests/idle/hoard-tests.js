@@ -28,9 +28,9 @@ const base = { ...S.createIdleState(0), phase: "fight", element: "fire", upgrade
   const dm = S.buyHoard(base, "dragonMight");
   ok(near(S.damagePerHit(dm), S.damagePerHit(base) * 1.15), "Dragon Might: damage x1.15");
   const sw = S.buyHoard(base, "swiftEvolve");
-  ok(near(S.evolveTarget(sw), S.evolveThreshold(0, 3) * 0.9), "Swift Evolve: target -10%");
+  ok(near(S.guardianHpFactor(sw), 0.9), "Swift Evolve: Zone Guardians -10% HP");
   const sb = S.buyHoard(base, "starborn");
-  const reb = { tier: MAX_TIER, stage: S.rebirthMinStage(3) };
+  const reb = { tier: MAX_TIER, stage: 391 };
   ok(S.starscaleGain({ ...sb, ...reb }) === S.starscaleGain({ ...base, ...reb }) + 1, "Starborn: +1 starscale per Rebirth");
   const am = S.buyHoard({ ...base, abilities: S.unlockAbilities({}, 3) }, "abilityMastery");
   const am0 = { ...base, abilities: S.unlockAbilities({}, 3) };
@@ -47,7 +47,7 @@ const base = { ...S.createIdleState(0), phase: "fight", element: "fire", upgrade
   lucky = S.buyHoard(S.buyHoard(lucky, "luckyRelics"), "luckyRelics");
   ok(S.hoardCost(lucky, "luckyRelics") === Infinity && S.buyHoard(lucky, "luckyRelics") === lucky, "stops at max level");
   // kept through Evolve and Rebirth
-  const ev = S.evolve({ ...st, goldEarnedThisRun: 1e30, tier: 0 }, () => 0.3, 0);
+  const ev = S.evolve({ ...st, goldEarnedThisRun: 1e30, stage: 999, tier: 0 }, () => 0.3, 0);
   ok(S.hoardLevel(ev, "deepPockets") === 2, "Evolve keeps the Hoard");
   const rb = S.rebirth({ ...st, tier: MAX_TIER, stage: 999 }, () => 0.3);
   ok(S.hoardLevel(rb, "deepPockets") === 2 && S.starscalePouch(rb) === 11 + S.starscaleGain({ ...st, tier: MAX_TIER, stage: 999 }), "Rebirth keeps the Hoard and fills the pouch");

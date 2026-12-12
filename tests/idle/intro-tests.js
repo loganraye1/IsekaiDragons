@@ -15,7 +15,7 @@ const fight = (o = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "
 // Roster
 ok(R.rosterEnemyFor("earth", 12, 20, 1).key === "granite-brute" && R.rosterEnemyFor("earth", 12, 20, 1).stageEnd, "earth stage boss is the Granite Brute");
 ok(R.rosterEnemyFor("water", 3, 2, 0).key === "cute-water-critter" && R.rosterEnemyFor("water", 3, 20, 0).key === "cute-water-boss", "Floor 1 critters and their boss");
-const gStage = Z.zoneStages(0).guardian;
+const gStage = Z.zoneStages(0, 2).guardian;
 const g = R.rosterEnemyFor("fire", gStage, 20, 2);
 ok(g.guardian && g.name.startsWith("Guardian ") && g.key === "rift-chimera", `zone 1 fire guardian: ${g.name}`);
 let allNamed = true; for (const f of IDLE_CONFIG.floors) for (const cute of [true, false]) for (const e of R.floorRosterKeys(f, cute)) if (!e.name || e.name === e.key || !R.introLine(e)) allNamed = false;

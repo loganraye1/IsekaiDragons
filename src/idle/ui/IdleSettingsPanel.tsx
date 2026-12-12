@@ -12,7 +12,7 @@ import { currentFormName } from "../idleForms";
 import {
   attacksPerSecond,
   damagePerHit,
-  evolveTarget,
+  evolveGoal,
   goldMultiplier,
   killReward,
   waveTime,
@@ -169,7 +169,8 @@ export default function IdleSettingsPanel({
           <Row label="Attacks / s" value={attacksPerSecond(state).toFixed(3)} />
           <Row label="Wave time (5 enemies)" value={`${waveTime(state).toFixed(2)} s`} />
           <Row label="Gold / kill" value={`${killReward(state).toFixed(2)} (×${goldMultiplier(state).toFixed(2)})`} />
-          <Row label="Earned this run" value={`${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(evolveTarget(state))}`} />
+          <Row label="Earned this run" value={formatNumber(state.goldEarnedThisRun)} />
+          <Row label="Evolve at" value={`stage ${evolveGoal(state) + 1}`} />
           <Row label="Stage / kills" value={`${state.stage} / ${state.killsInStage}`} />
           <Text style={styles.muted}>Icon set</Text>
           <View style={styles.iconGrid}>

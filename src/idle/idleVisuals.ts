@@ -79,9 +79,9 @@ const ZONE_BACKGROUNDS: Record<VaultFloor, Array<keyof typeof sceneImages>> = {
 };
 
 /** Background of the zone a stage is in, and how much darker to draw it (deeper rounds). */
-export function zoneBackground(floor: VaultFloor, stage: number): { image: ImageSourcePropType; shade: number } {
+export function zoneBackground(floor: VaultFloor, stage: number, tier: number): { image: ImageSourcePropType; shade: number } {
   const list = ZONE_BACKGROUNDS[floor];
-  const zone = zoneOf(stage);
+  const zone = zoneOf(stage, tier);
   return { image: sceneImages[list[zone % list.length]], shade: Math.min(0.35, Math.floor(zone / list.length) * 0.12) };
 }
 

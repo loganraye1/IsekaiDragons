@@ -14,14 +14,14 @@ loadTs("idleConfig").IDLE_CONFIG.combat.waveSizes = [5, 5, 5, 5, 5]; // mechanic
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 const up = (o) => ({ ...S.createIdleState(0).upgrades, ...o });
-const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", ...over });
+const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", tier: 1, element: "fire", ...over });
 (async () => {
-  ok(S.eliteTrait(9) === null && S.eliteTrait(10) === "swarm" && S.eliteTrait(20) === "armored" && S.eliteTrait(30) === "swift" && S.eliteTrait(40) === "shielded" && S.eliteTrait(50) === null && S.eliteTrait(60) === "giant" && S.eliteTrait(70) === "swarm", "traits every 10 stages, in order (50: a guardian; Giant joins from zone 2)");
-  ok(S.eliteTrait(10, 1) === "armored", "depth shifts the order");
-  ok(JSON.stringify(S.stageWaves(10)) === "[7,1]" && S.stageKills(10) === 8 && S.stageKills(20) === 6, "Swarm stage: a crowd of 7 (5 scaled by 14/10), then the boss");
-  const w = S.waveAt(10, 0, 4);
-  ok(w.index === 0 && w.start === 0 && w.size === 7 && w.trait === "swarm" && S.waveAt(10, 0, 7).trait === null, "wave lookup in a Swarm stage");
-  ok(S.waveAt(20, 0, 2).trait === "armored" && S.waveAt(20, 0, 5).trait === null && S.waveAt(60, 0, 5).trait === "giant" && S.waveAt(60, 0, 2).trait === null, "the crowd is elite (a Giant takes the boss's place)");
+  ok(S.eliteTrait(9, 0, 1) === null && S.eliteTrait(10, 0, 1) === "swarm" && S.eliteTrait(20, 0, 1) === "armored" && S.eliteTrait(30, 0, 1) === "swift" && S.eliteTrait(40, 0, 1) === "shielded" && S.eliteTrait(50, 0, 1) === null && S.eliteTrait(60, 0, 1) === "giant" && S.eliteTrait(70, 0, 1) === "swarm", "traits every 10 stages, in order (50: a guardian; Giant joins from zone 2)");
+  ok(S.eliteTrait(10, 1, 1) === "armored", "depth shifts the order");
+  ok(JSON.stringify(S.stageWaves(10, 0, 1)) === "[7,1]" && S.stageKills(10, 0, 1) === 8 && S.stageKills(20, 0, 1) === 6, "Swarm stage: a crowd of 7 (5 scaled by 14/10), then the boss");
+  const w = S.waveAt(10, 0, 4, 1);
+  ok(w.index === 0 && w.start === 0 && w.size === 7 && w.trait === "swarm" && S.waveAt(10, 0, 7, 1).trait === null, "wave lookup in a Swarm stage");
+  ok(S.waveAt(20, 0, 2, 1).trait === "armored" && S.waveAt(20, 0, 5, 1).trait === null && S.waveAt(60, 0, 5, 1).trait === "giant" && S.waveAt(60, 0, 2, 1).trait === null, "the crowd is elite (a Giant takes the boss's place)");
   // Armored / Swift / Shielded loadouts
   const base = fight({ upgrades: up({ claws: 30, tail: 5, breath: 5, scales: 50 }), stage: 20 });
   const normal = S.loadout({ ...base, stage: 21 }), armored = S.loadout(base);

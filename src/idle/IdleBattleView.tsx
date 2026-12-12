@@ -365,7 +365,7 @@ export default function IdleBattleView({
   }
   const frontSlot = slots[0];
   const sizeOf = (p: Place) => p.box * p.s;
-  const zoneBg = zoneBackground(floor, state.stage);
+  const zoneBg = zoneBackground(floor, state.stage, state.tier);
   // The ground: a flat strip laid on a plane tilted back from the bottom edge,
   // so it reaches to about the crest of the path (farFeet), repeated up it.
   const ground = laneGroundArt[floor];
@@ -390,7 +390,7 @@ export default function IdleBattleView({
     const a = (GROUND_TILT * Math.PI) / 180;
     return (groundPlaneH * Math.cos(a) * groundPerspective) / (groundPerspective + groundPlaneH * Math.sin(a));
   })();
-  const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage)));
+  const guardianBeaten = (state.stats.guardiansBeaten ?? []).includes(zoneKey(floor, zoneOf(state.stage, state.tier)));
 
   const [ghosts, setGhosts] = useState<Ghost[]>([]);
   // Coins spraying out of the fallen, then flying down to the gold counter under the fight.
@@ -610,10 +610,10 @@ export default function IdleBattleView({
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }).start();
           setGhosts([]);
-        } else if (state.tier === p.tier && zoneOf(state.stage) > zoneOf(p.stage)) {
+        } else if (state.tier === p.tier && zoneOf(state.stage, state.tier) > zoneOf(p.stage, p.tier)) {
           // A new zone: its name, and where its guardian waits.
-          const z = zoneOf(state.stage);
-          setBanner({ title: zoneName(floor, z), text: `Zone ${z + 1} · Guardian at stage ${zoneStages(z).guardian}`, zone: true });
+          const z = zoneOf(state.stage, state.tier);
+          setBanner({ title: zoneName(floor, z), text: `Zone ${z + 1} · Guardian at stage ${zoneStages(z, state.tier).guardian}`, zone: true });
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }).start();
         } else if (state.tier === p.tier && (state.stage === p.stage + 1 || (state.stage === p.stage && state.killsInStage < p.kills))) {
@@ -848,7 +848,7 @@ export default function IdleBattleView({
         <>
           {/* The floor's scenery behind the whole fight (sky, the zone's landmark ahead),
               coming closer through the zone; the ground's far edge and soft sides fade into it. */}
-          <SceneryBack key={`sc${floor}`} floor={floor} stage={state.stage} width={width} height={height} laneCx={laneCx} horizonY={height - groundTop} />
+          <SceneryBack key={`sc${floor}`} floor={floor} stage={state.stage} tier={state.tier} width={width} height={height} laneCx={laneCx} horizonY={height - groundTop} />
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
             key={floor}
@@ -931,7 +931,7 @@ export default function IdleBattleView({
         <KillRow state={state} />
         <Text style={styles.stageText}>
           Stage {state.stage}
-          <Text style={styles.zoneText}>{`  ·  ${zoneName(floor, zoneOf(state.stage))}`}</Text>
+          <Text style={styles.zoneText}>{`  ·  ${zoneName(floor, zoneOf(state.stage, state.tier))}`}</Text>
           {state.depth > 0 ? `  ·  Depth ${state.depth}` : ""}
           {/* Knocked back: repeating this stage until the next one is survivable. */}
           {state.retreated ? <Text style={styles.farmingText}>{"  ·  Farming"}</Text> : null}
@@ -939,7 +939,7 @@ export default function IdleBattleView({
         {wave.guardian ? (
           <Text style={[styles.eliteText, { color: "#ffd25e" }]}>
             Zone Guardian
-            {guardianBeaten ? " · beaten before" : ` · first clear: +${guardianReward(zoneOf(state.stage)).ore} Ore, +${guardianReward(zoneOf(state.stage)).shards} Shards`}
+            {guardianBeaten ? " · beaten before" : ` · first clear: +${guardianReward(zoneOf(state.stage, state.tier)).ore} Ore, +${guardianReward(zoneOf(state.stage, state.tier)).shards} Shards`}
           </Text>
         ) : null}
         {wave.trait ? (

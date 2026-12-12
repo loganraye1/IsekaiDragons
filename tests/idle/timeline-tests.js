@@ -20,17 +20,16 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   // Companion prices keep their old curve (not the new targets)
   const c0 = S.companionCost(fight({ tier: 0 }), "water", 0), c2 = S.companionCost(fight({ tier: 2 }), "water", 0);
   ok(near(c2 / c0, 1), "spirit prices (essence) don't scale with tier");
-  // Rebirth needs the stage and the gold
-  const anc = fight({ tier: MAX_TIER, stage: 400, goldEarnedThisRun: 0 });
-  ok(!S.canRebirth(anc) && S.canRebirth({ ...anc, goldEarnedThisRun: IDLE_CONFIG.rebirth.minGold }), "Rebirth needs minGold earned in the Ancient run");
-  ok(!S.canRebirth({ ...anc, stage: 10, goldEarnedThisRun: 1e40 }), "and the stage");
-  ok(S.starscaleGain(anc) === 0, "no starscale before it unlocks");
+  // Rebirth needs the Ancient's last landmark (gold doesn't matter)
+  const anc = fight({ tier: MAX_TIER, stage: 390, goldEarnedThisRun: 1e300 });
+  ok(!S.canRebirth(anc) && S.canRebirth({ ...anc, stage: 391, goldEarnedThisRun: 0 }), "Rebirth needs the last landmark, not gold");
+  ok(S.starscaleGain(anc) === 0 && S.starscaleGain({ ...anc, stage: 391 }) > 0, "no starscale before it unlocks");
   // Offline: full speed, 12h, can go above 100%
   ok(IDLE_CONFIG.offline.rateMultiplier === 1 && IDLE_CONFIG.offline.maxMs === 12 * 3600000, "offline: 100% speed, 12h cap");
   const pearl = fight({ relics: { tidecallerPearl: 2 }, equippedRelics: ["tidecallerPearl"] });
   ok(near(S.offlineRate(pearl), 1.2), "Tidecaller Pearl: time away counts 120%");
   // Ore: fractions add up; elites pay only when pushing
-  const s0 = fight({ upgrades: { ...S.createIdleState(0).upgrades, claws: 60, tail: 8, breath: 8, scales: 40 }, stage: 10, killsInStage: 5 });
+  const s0 = fight({ tier: 1, upgrades: { ...S.createIdleState(0).upgrades, claws: 60, tail: 8, breath: 8, scales: 40 }, stage: 10, killsInStage: 5 });
   const pushed = S.advance(s0, 120).state;
   ok(pushed.stats.elitesBeaten >= 1 && pushed.forge.ore >= IDLE_CONFIG.gear.ore.elite, "elite cleared while pushing pays Ore");
   let farm = { ...s0, retreated: true }; for (let i = 0; i < 2000 && farm.stats.elitesBeaten === 0; i++) farm = S.advance(farm, 0.5).state;

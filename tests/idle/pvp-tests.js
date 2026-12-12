@@ -87,7 +87,7 @@ const dragon = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", elemen
   ok(b1.spiritEssence === 3 && b1.arena.glory === 25 && P.arenaBuy({ ...rich, arena: { ...rich.arena, glory: 1 } }, "essence", t0).spiritEssence === 2, "glory buys essence");
   ok(P.arenaBuy(rich, "fight", t0).arena.fights === 6, "glory buys an extra fight");
   // Kept through Evolve; saved and loaded
-  const ev = S.evolve({ ...rich, goldEarnedThisRun: 1e40, stats: { ...rich.stats, fightSeconds: 1e7 } }, Math.random);
+  const ev = S.evolve({ ...rich, goldEarnedThisRun: 1e40, stage: 999, stats: { ...rich.stats, fightSeconds: 1e7 } }, Math.random);
   ok(ev.tier === 2 && ev.arena && ev.arena.glory === 40, "arena record kept through Evolve");
   ok(JSON.stringify(P.cleanArena({ trophies: -5, glory: "x", fights: 3, refillAt: 9e15, name: "Hi<>" }, t0)) === JSON.stringify({ name: "Hi", trophies: 0, best: 100, glory: 0, wins: 0, losses: 0, fights: 3, refillAt: t0, titles: [], title: "" }), "saved arena cleaned");
   ok(!P.arenaUnlocked({ ...S.createIdleState(0), tier: 0 }) && P.arenaUnlocked(dragon()), "opens with the first Evolve");

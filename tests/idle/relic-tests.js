@@ -12,7 +12,7 @@ const rng = (() => { let i = 0; const v = [0.1, 0.7, 0.4, 0.9, 0.2, 0.5]; return
 { const c = loadTs("idleConfig").IDLE_CONFIG; c.rebirth.minGold = 0; c.offline.rateMultiplier = 0.5; c.offline.maxMs = 8 * 3600000; c.evolve.thresholds = [9000, 27000, 81000, 243000]; } // mechanics tests: the pre-timeline numbers
 loadTs("idleConfig").IDLE_CONFIG.evolve.minRunSeconds = 0; // these tests evolve straight away
 // 1. First Evolve offers exactly the three light relics.
-let s = { ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e9 };
+let s = { ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e9, stage: 999 };
 s = S.evolve(s, rng);
 ok(s.tier === 1 && s.relicOffer?.length === 3 && s.relicOffer.every((id) => IDLE_CONFIG.relics.list[id].floor === "light"), "tier-0 Evolve offers 3 light relics: " + s.relicOffer);
 // 2. Choosing: level 1, auto-equipped, offer cleared; a non-offered id is refused.
@@ -55,8 +55,8 @@ ok(Math.abs(jump.state.gold - step.gold) / jump.state.gold < 1e-9 && jump.state.
 const noGh = S.advance({ ...gh, equippedRelics: ["sunstoneFang"] }, 900);
 ok(jump.state.gold > noGh.state.gold * 1.15, `Granite Heart Lv2 earns more (${(jump.state.gold / noGh.state.gold).toFixed(3)}x)`);
 // 12. Last Evolve (Dragon -> Ancient) still offers; no Evolve past Ancient.
-const t3 = S.evolve({ ...S.createIdleState(0), phase: "fight", tier: 3, goldEarnedThisRun: 1e12 }, rng);
+const t3 = S.evolve({ ...S.createIdleState(0), phase: "fight", tier: 3, goldEarnedThisRun: 1e12, stage: 999 }, rng);
 ok(t3.tier === 4 && t3.relicOffer.length === 3, "Dragon -> Ancient offers a relic (fire pool open)");
-ok(!S.canEvolve({ ...t3, goldEarnedThisRun: 1e20 }), "no Evolve past Ancient");
+ok(!S.canEvolve({ ...t3, goldEarnedThisRun: 1e20, stage: 999 }), "no Evolve past Ancient");
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);

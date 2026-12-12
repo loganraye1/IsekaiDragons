@@ -13,7 +13,7 @@ function loadTs(n) { if (cache[n]) return cache[n].exports; const f = path.join(
 loadTs("idleConfig").IDLE_CONFIG.evolve.minRunSeconds = 0; // these tests evolve straight away
 const S = loadTs("idleState"), F = loadTs("idleForms"), store = loadTs("idleStorage"), { MAX_TIER } = loadTs("idleConfig");
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
-const ready = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e15, ...over });
+const ready = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e15, stage: 999, ...over });
 (async () => {
   // Options and names
   const o0 = F.formOptions("fire", []);

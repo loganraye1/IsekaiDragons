@@ -23,13 +23,14 @@ const due = (s) => H.dueHint(s)?.id ?? null;
   s = { ...s, stage: 5 };
   ok(due(s) === "companion0", "stage 5: first companion tip");
   s = H.dismissHint(s, "companion0");
-  s = { ...s, stage: 11, goldEarnedThisRun: 1e12 };
+  s = { ...s, stage: 61, goldEarnedThisRun: 1e12 };
   ok(due(s) === "companion1", "priority: companion1 before evolveReady");
-  s = H.dismissHint(s, "companion1");
+  // (By the last landmark, stage 61, the later companions have unlocked too.)
+  s = ["companion1", "companion2", "companion3"].reduce((a, h) => H.dismissHint(a, h), s);
   ok(due(s) === "evolveReady", "then evolveReady");
   s = H.dismissHint(s, "evolveReady");
   const ev = S.evolve(s, () => 0.1);
-  ok(ev.seenHints.includes("evolveReady") && ev.seenHints.length === 5, "Evolve keeps seen tips (and Kindle's hello)");
+  ok(ev.seenHints.includes("evolveReady") && ev.seenHints.length === 7, "Evolve keeps seen tips (and Kindle's hello)");
   ok(due(ev) === "evolved", "Kindle cheers the first Evolve");
   ok(H.dismissHint(ev, "firstFight") === ev, "dismissing a seen tip is a no-op");
   const picked = H.dismissHint(S.chooseRelic(ev, ev.relicOffer[0]), "evolved");

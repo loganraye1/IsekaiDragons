@@ -31,13 +31,13 @@ const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.
   egg = S.tapEgg(S.tapEgg(egg)); egg = S.advance(egg, 50).state;
   ok(egg.stats.eggTaps === 2 && egg.stats.fightSeconds === 0, "egg taps 2, no fight time in the egg phase");
   // 4. Evolve, relic pick, Rebirth, fastest life, Ancient best.
-  let g = { ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e30 };
+  let g = { ...S.createIdleState(0), phase: "fight", element: "fire", goldEarnedThisRun: 1e30, stage: 999 };
   g = S.advance(g, 100).state;                       // 100s of life 1
   g = S.evolve(g, () => 0.4); g = S.chooseRelic(g, g.relicOffer[0]);
   ok(g.stats.evolves === 1 && g.stats.relicsFound === 1 && g.stats.fightSeconds >= 100, "Evolve and relic pick counted; stats survive Evolve");
-  g = { ...g, tier: MAX_TIER, stage: 44, upgrades: { ...g.upgrades, scales: 100000 }, stats: { ...g.stats, bestAncientStage: 44 } };
+  g = { ...g, tier: MAX_TIER, stage: 400, upgrades: { ...g.upgrades, scales: 100000 }, stats: { ...g.stats, bestAncientStage: 400 } };
   g = S.advance(g, 20).state;
-  ok(g.stats.bestAncientStage >= 44, "highest Ancient stage tracked");
+  ok(g.stats.bestAncientStage >= 400, "highest Ancient stage tracked");
   const gain = S.starscaleGain(g);
   const life1 = g.stats.fightSeconds;
   g = S.rebirth(g, () => 0.4);

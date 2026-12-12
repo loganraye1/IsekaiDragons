@@ -41,9 +41,9 @@ const fireRun = run({ element: "fire" });
 ok(S.attacksPerSecond({ ...fireRun, companions: { water: C.bondLevel } }) > S.attacksPerSecond({ ...fireRun, companions: { water: C.bondLevel - 1 } }), "Ripple's bond adds attack speed at Lv 25");
 ok(S.combatStat({ ...fireRun, companions: { dark: 50 } }, "lifesteal") > 0 && S.costDiscount({ ...fireRun, companions: { dark: 50 } }) === 0, "Murk (dark spirit) gives lifesteal, no more discount");
 // Evolve resets levels; Rebirth too
-const ev = S.evolve(run({ tier: 0, goldEarnedThisRun: 1e9, companions: { [a]: 30 } }), Math.random);
+const ev = S.evolve(run({ tier: 0, goldEarnedThisRun: 1e9, stage: 999, companions: { [a]: 30 } }), Math.random);
 ok(S.companionLevel(ev, a) === 30 && S.companionUnlocked(ev, a) && ev.spiritEssence === 100, "Evolve keeps spirit levels and essence");
-const rb = S.rebirth(run({ tier: MAX_TIER, stage: 120, goldEarnedThisRun: 1e9, companions: { [a]: 30 } }), Math.random);
+const rb = S.rebirth(run({ tier: MAX_TIER, stage: 120, goldEarnedThisRun: 1e9, stage: 999, companions: { [a]: 30 } }), Math.random);
 ok(S.companionLevel(rb, a) === 30, "Rebirth keeps spirit levels too");
 // Exact advance: stepped == one jump
 const f = run({ companions: { [a]: 12, [b]: 7 }, gold: 0, upgrades: { ...S.createIdleState(0).upgrades, claws: 10 } });

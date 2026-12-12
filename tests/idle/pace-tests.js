@@ -13,15 +13,15 @@ const S = loadTs("idleState"), store = loadTs("idleStorage"), { IDLE_CONFIG } = 
 let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) fails++; };
 (async () => {
   const st = { ...S.createIdleState(0), phase: "fight", element: "fire" };
-  const rich = { ...st, goldEarnedThisRun: 1e12 };
+  const rich = { ...st, goldEarnedThisRun: 1e12, stage: 999 };
   ok(!S.canEvolve(rich) && S.evolveWait(rich) === 60, "enough gold but no fighting yet: wait 60s");
   const later = S.advance(rich, 59).state;
   ok(!S.canEvolve(later) && Math.abs(S.evolveWait(later) - 1) < 1e-6, "59s later: 1s to go");
   const ready = S.advance(later, 1).state;
   ok(S.canEvolve(ready), "60s of fighting: ready");
   const evolved = S.evolve(ready, () => 0.5, 0);
-  ok(evolved.tier === ready.tier + 1 && evolved.stats.runStartSeconds === evolved.stats.fightSeconds && S.evolveWait({ ...evolved, goldEarnedThisRun: 1e15 }) === 60, "Evolve starts a new 60s run");
-  ok(!S.canEvolve({ ...ready, goldEarnedThisRun: 0 }), "time alone isn't enough");
+  ok(evolved.tier === ready.tier + 1 && evolved.stats.runStartSeconds === evolved.stats.fightSeconds && S.evolveWait({ ...evolved, goldEarnedThisRun: 1e15, stage: 999 }) === 60, "Evolve starts a new 60s run");
+  ok(!S.canEvolve({ ...ready, stage: 60 }) && S.canEvolve({ ...ready, stage: 61, goldEarnedThisRun: 0 }), "time alone isn't enough: the last landmark (gold doesn't matter)");
   // Old saves (no runStartSeconds) count from 0 and are not blocked
   stored = JSON.stringify({ ...ready, version: 2, stats: { ...ready.stats, runStartSeconds: undefined } });
   const l = await store.loadIdleState();

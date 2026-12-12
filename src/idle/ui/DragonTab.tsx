@@ -14,8 +14,8 @@ import {
   canRebirth,
   costDiscount,
   damagePerHit,
-  evolveTarget,
-  rebirthMinGold,
+  evolveGoal,
+  landmarksReached,
   evolveWait,
   killReward,
   maxAffordable,
@@ -26,7 +26,6 @@ import {
   breathPower,
   nextMilestone,
   nextStarscaleStage,
-  rebirthMinStage,
   soulfireMultiplier,
   starscaleGain,
   starscaleMultiplier,
@@ -201,15 +200,11 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; la
 
 function EvolveProgress({ state }: { state: IdleState }) {
   if (state.tier >= MAX_TIER) {
-    // Ancient: the bar now tracks the stage that unlocks Rebirth, then the next Starscale.
-    const minStage = rebirthMinStage(state.depth);
-    const minGold = rebirthMinGold(state.depth);
-    const stageOk = state.stage >= minStage;
-    const goldOk = state.goldEarnedThisRun >= minGold;
-    const ready = stageOk && goldOk;
+    // Ancient: the bar tracks the walk to the last landmark (Rebirth), then the next Starscale.
+    const goal = evolveGoal(state);
+    const ready = canRebirth(state);
     const target = nextStarscaleStage(state);
-    // Two requirements: the bar shows the one further from done.
-    const ratio = ready ? 1 : Math.min(stageOk ? 1 : state.stage / minStage, goldOk || minGold <= 0 ? 1 : state.goldEarnedThisRun / minGold);
+    const ratio = ready ? 1 : Math.min(1, (state.stage - 1) / goal);
     return (
       <View style={styles.evolveProgress}>
         <View style={styles.evolveTrack}>
@@ -218,26 +213,20 @@ function EvolveProgress({ state }: { state: IdleState }) {
         <Text style={styles.evolveNote}>
           {ready
             ? `Rebirth ready: +${starscaleGain(state)} starscale. Push to stage ${target} for +${starscaleGain(state) + 1}.`
-            : [
-                stageOk ? null : `stage ${state.stage} / ${minStage}`,
-                goldOk ? null : `${formatNumber(state.goldEarnedThisRun)} / ${formatNumber(minGold)} gold earned this run`
-              ]
-                .filter(Boolean)
-                .join(" · ")
-                .replace(/^/, "Rebirth unlocks at ")}
+            : `Rebirth unlocks at the last landmark: ${landmarksReached(state)} / ${IDLE_CONFIG.zones.landmarks} landmarks · beat the guardian of stage ${goal}`}
         </Text>
       </View>
     );
   }
-  const threshold = evolveTarget(state);
-  const ratio = Math.min(1, state.goldEarnedThisRun / threshold);
+  const goal = evolveGoal(state);
+  const ratio = Math.min(1, (state.stage - 1) / goal);
   return (
     <View style={styles.evolveProgress}>
       <View style={styles.evolveTrack}>
         <View style={[styles.evolveFill, { width: `${ratio * 100}%` }]} />
       </View>
       <Text style={styles.evolveNote}>
-        Evolve to {tierName(state.tier + 1)} ({formOptions(state.element, state.evolvePath ?? []).length} forms to choose from): {formatNumber(state.goldEarnedThisRun)} / {formatNumber(threshold)} gold earned this run
+        Evolve to {tierName(state.tier + 1)} ({formOptions(state.element, state.evolvePath ?? []).length} forms to choose from) at the last landmark: {landmarksReached(state)} / {IDLE_CONFIG.zones.landmarks} landmarks · beat the guardian of stage {goal}
         {ratio >= 1 && evolveWait(state) > 0 ? ` · ready in ${Math.ceil(evolveWait(state))}s` : ""}
       </Text>
     </View>

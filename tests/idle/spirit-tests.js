@@ -57,7 +57,7 @@ ok(x.stage === y.stage && x.killsInStage === y.killsInStage && near(x.gold, y.go
   const farm = fight({ upgrades: up({ claws: 5 }), stage: 150, retreated: true, killsInStage: 0 });
   const f1 = S.advance(farm, 3600).state;
   ok(f1.retreated && near(f1.spiritEssence, E.farmPerHour, 1e-6), `farming pays ${E.farmPerHour} essence an hour`);
-  const ev = S.evolve({ ...fight({ companions: { water: 12 }, spiritEssence: 7, tier: 0, goldEarnedThisRun: 1e30 }), stats: { ...fight().stats, fightSeconds: 1e6 } }, Math.random);
+  const ev = S.evolve({ ...fight({ companions: { water: 12 }, spiritEssence: 7, tier: 0, goldEarnedThisRun: 1e30, stage: 999 }), stats: { ...fight().stats, fightSeconds: 1e6 } }, Math.random);
   ok(ev.tier === 1 && ev.companions.water === 12 && ev.spiritEssence === 7, "levels and essence kept through Evolve");
 }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

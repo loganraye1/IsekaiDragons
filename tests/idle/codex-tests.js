@@ -19,7 +19,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + ms
   const b = S.advance({ ...a, tier: 1 }, 5).state;
   ok(b.stats.floorsSeen.length === 2 && b.stats.floorsSeen.includes("water"), "a new floor is added once");
   ok(S.advance(b, 5).state.stats.floorsSeen.length === 2, "no duplicates");
-  const e = S.advance({ ...st, stage: 20, killsInStage: 5 }, 120).state;
+  const e = S.advance({ ...st, tier: 1, stage: 20, killsInStage: 5 }, 120).state;
   ok(e.stats.elitesSeen[0] === "armored", `Armored elite recorded (${e.stats.elitesSeen})`);
   // Achievements
   const full = { ...st, stats: { ...st.stats, floorsSeen: ["a","b","c","d","e","f","g","h","i","j"], elitesSeen: ["swarm","armored","swift","shielded"] } };
@@ -30,7 +30,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + ms
   const l = await store.loadIdleState();
   ok(JSON.stringify(l.stats.floorsSeen) === '["fire"]' && JSON.stringify(l.stats.elitesSeen) === '["armored"]', `old save cleaned (${JSON.stringify(l.stats.floorsSeen)} ${JSON.stringify(l.stats.elitesSeen)})`);
   // Rebirth keeps the codex
-  const r = S.rebirth ? S.rebirth({ ...b, tier: 4, stage: 200, goldEarnedThisRun: 1e30 }) : b;
+  const r = S.rebirth ? S.rebirth({ ...b, tier: 4, stage: 200, goldEarnedThisRun: 1e30, stage: 999 }) : b;
   ok(r.stats.floorsSeen.length >= 2, "codex survives Rebirth");
   console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
 })();
