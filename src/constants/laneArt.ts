@@ -83,7 +83,7 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
  */
 export type LaneProp = { image: ImageSourcePropType; size: number; aspect: number };
 export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", { image: ImageSourcePropType; fill: string; full?: boolean; wide?: number; horizon?: ImageSourcePropType; props?: LaneProp[] }>> = {
-  light: { image: require("../../assets/backgrounds/scroll/light-ground.jpg"), fill: "#4e724b", full: true, wide: 7, horizon: require("../../assets/backgrounds/scroll/light-horizon.jpg") },
+  light: { image: require("../../assets/backgrounds/scroll/light-ground.png"), fill: "#4e724b", horizon: require("../../assets/backgrounds/scroll/light-horizon.jpg") },
   water: { image: require("../../assets/backgrounds/scroll/water-ground.png"), fill: "#6b5236", horizon: require("../../assets/backgrounds/scroll/water-horizon.jpg") },
   earth: { image: require("../../assets/backgrounds/scroll/earth-ground.png"), fill: "#3d5a2a", horizon: require("../../assets/backgrounds/scroll/earth-horizon.jpg") },
   fire: { image: require("../../assets/backgrounds/scroll/fire-ground.png"), fill: "#33221d", horizon: require("../../assets/backgrounds/scroll/fire-horizon.jpg") },

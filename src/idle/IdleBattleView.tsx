@@ -68,6 +68,7 @@ import { BreathFx, ClawFx, TailFx, fxPalette } from "./ui/AttackFx";
 import SpriteSheet from "./ui/SpriteSheet";
 import EnemyDeath, { type DeathStyle, type EnemyDeathInfo } from "./ui/EnemyDeath";
 import { SceneryBack, SceneryFlanks, sceneryArt } from "./ui/LaneScenery";
+import { bandBend, bendAt, type BendGeom } from "./pathBend";
 import { dragonSheets, enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
@@ -458,6 +459,10 @@ export default function IdleBattleView({
   // The landmarks beside the path move with the ground, but repeat much less often (LANDMARK_LOOP strips).
   const propScroll = useRef(new Animated.Value(0)).current;
   const propOffset = useRef(0);
+  // The path winds (pathBend): everyone on it stands where the path is at their distance.
+  const bendGeom: BendGeom = { perspective: groundPerspective, tilt: GROUND_TILT, stripW: groundStripW, tileH: groundTileH };
+  const bendHere = (Y: number) => (ground ? bendAt(Y, bendGeom, propOffset.current) : 0);
+  for (const m of marchers) m.cx += bendHere(m.feet);
   const lastHpRatio = useRef(1);
 
   const prev = useRef({ killId: lastKills?.id ?? 0, tier: state.tier, stage: state.stage, kills: state.killsInStage, slots });
@@ -858,6 +863,8 @@ export default function IdleBattleView({
             tilt={GROUND_TILT}
             top={groundTop}
             scroll={groundScroll}
+            bendScroll={propScroll}
+            bendLoop={groundTileH * LANDMARK_LOOP}
           />
           <SceneryFlanks key={`fl${floor}`} floor={floor} width={width} height={height} laneCx={laneCx} horizonY={height - groundTop} advance={advance} />
           {ground.props?.length ? (
@@ -964,6 +971,7 @@ export default function IdleBattleView({
           stageH={height}
           laneCx={laneCx}
           crestFeet={farFeet + height * 0.03}
+          bend={bendHere}
           toward={m.around || m.crowd ? { x: laneCx - m.cx, y: m.feet - ringCy } : null}
           inFront={now < ringCy}
           hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i, fightL.cone) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
@@ -1176,6 +1184,7 @@ function LaneEnemy({
   stageH,
   laneCx,
   crestFeet,
+  bend,
   toward,
   inFront,
   hit,
@@ -1190,6 +1199,7 @@ function LaneEnemy({
   stageH: number;
   laneCx: number;
   crestFeet: number;
+  bend: (Y: number) => number;
   toward: { x: number; y: number } | null;
   inFront: boolean;
   hit: number;
@@ -1206,7 +1216,8 @@ function LaneEnemy({
   const down = (jitter(`${slot.key}s`) - 0.85) / 0.3;
   const spawnFeet = crestFeet - down * stageH * 0.14;
   const spawnS = crestS + down * 0.12;
-  const spawn = { x: laneCx + (at.x + slot.box / 2 - laneCx) * (0.35 + down * 0.25) - slot.box / 2, y: -(spawnFeet + ((spawnS - 1) * slot.box) / 2), s: spawnS };
+  // (Measured from the path where each stands: it winds.)
+  const spawn = { x: laneCx + bend(spawnFeet) + (at.x + slot.box / 2 - laneCx - bend(slot.feet)) * (0.35 + down * 0.25) - slot.box / 2, y: -(spawnFeet + ((spawnS - 1) * slot.box) / 2), s: spawnS };
   const x = useRef(new Animated.Value(spawn.x)).current;
   const y = useRef(new Animated.Value(spawn.y)).current;
   const sc = useRef(new Animated.Value(spawn.s)).current;
@@ -1703,7 +1714,7 @@ function prefetchArt(src: ImageSourcePropType | undefined) {
   }
 }
 
-function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll }: {
+function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspective: p, tilt, top, scroll, bendScroll, bendLoop }: {
   image: ImageSourcePropType;
   full: boolean;
   wide: number;
@@ -1715,7 +1726,10 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
   tilt: number;
   top: number;
   scroll: Animated.Value;
+  bendScroll: Animated.Value;
+  bendLoop: number;
 }) {
+  const geom: BendGeom = { perspective: p, tilt, stripW, tileH };
   const cos = Math.cos((tilt * Math.PI) / 180);
   const sin = Math.sin((tilt * Math.PI) / 180);
   // Screen height Y (from the bottom) <-> distance y along the flat strip.
@@ -1763,7 +1777,9 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
         // Put strip point ya (counted from the box's bottom) at the band's bottom edge, after scaling round the box's center.
         const bottom = -mid - (ya - t0 * tileH - mid) * ky;
         // Solid, but for its farthest sliver, which fades into what's beyond (the horizon, or the zone's painting).
-        const opacity = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.12)));
+        // (A long, eased fade: the path runs on into the distance, toward the landmark, rather than stopping at a line.)
+        const fadeIn = Math.max(0, Math.min(1, (top - (Ya + Yb) / 2) / (top * 0.24)));
+        const opacity = fadeIn * fadeIn * (3 - 2 * fadeIn);
         if (opacity <= 0.01) return null;
         // The strip on screen here, in one column: the strip's own soft sides
         // (scripts/ground-edges.js) fade it into the painting beside the path.
@@ -1772,7 +1788,7 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
         const copies = wide > 1 ? 1 : full ? 2 * Math.ceil((width / 2 + Math.abs(width / 2 - laneCx)) / (stripW * kx) + 0.5) + 1 : 1;
         const cols = [full ? { x0: 0, x1: width } : { x0: laneCx - hw, x1: laneCx + hw }];
         return (
-          <View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH, opacity }}>
+          <Animated.View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH, opacity, transform: [{ translateX: bandBend(bendScroll, ym, bendLoop, geom) }] }}>
             {cols.map((c, j) => {
               const x0 = px(c.x0);
               const x1 = px(c.x1);
@@ -1802,7 +1818,7 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
                 </View>
               );
             })}
-          </View>
+          </Animated.View>
         );
       })}
     </Animated.View>
