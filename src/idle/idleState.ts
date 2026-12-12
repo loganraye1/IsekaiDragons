@@ -181,6 +181,8 @@ export type IdleState = {
   // Fell and dropped back a stage: it repeats the stage it's on until it would
   // survive the next one (checked at each stage end).
   retreated: boolean;
+  // Where it last fell: the stage and how many of that stage it had beaten (idleKnock explains it).
+  lastKnock?: { stage: number; kills: number } | null;
   lastSeenAt: number; // ms epoch
   stats: IdleStats;
 };
@@ -878,6 +880,7 @@ function advanceFight(state: IdleState, seconds: number): AdvanceResult {
       defeats += 1;
       s = {
         ...s,
+        lastKnock: { stage: s.stage, kills: s.killsInStage },
         stage: Math.max(1, s.stage - 1),
         killsInStage: 0,
         retreated: true,

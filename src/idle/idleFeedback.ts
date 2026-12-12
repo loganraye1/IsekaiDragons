@@ -29,7 +29,7 @@ const runTime = (s: IdleState) => s.stats.fightSeconds - (s.stats.runStartSecond
 // List order = priority when several are due at once.
 export const FEEDBACK_PROMPTS: FeedbackPrompt[] = [
   { id: "firstFight", question: "How does the fighting feel so far?", answers: ["Fun", "Okay", "Confusing", "Boring"], when: (s) => s.tier === 0 && fight(s) >= 180 },
-  { id: "knockback", question: "Your dragon got knocked back. Was it clear why?", answers: ["Yes", "Sort of", "No"], when: (s) => s.stats.defeats >= 1 },
+  { id: "knockback", question: "Your dragon got knocked back. Was it clear why?", answers: ["Yes", "Sort of", "No"], when: (s) => s.stats.defeats >= 1 && !s.retreated }, // asked once it has pushed past (after the knock-back card has explained it)
   { id: "firstEvolve", question: "How did your first Evolve feel?", answers: ["Exciting", "Fine", "Took too long", "Came too soon"], when: (s) => s.stats.evolves >= 1 && runTime(s) >= 60 },
   { id: "firstForge", question: "How was forging your first piece?", answers: ["Fun", "Okay", "Confusing", "Didn't care"], when: (s) => (s.stats.gearForged ?? 0) >= 1 && !s.forge?.offer },
   { id: "whatNext", question: "Do you know what to do or buy next?", answers: ["Yes", "Mostly", "No idea"], when: (s) => s.tier >= 1 && fight(s) >= 30 * 60 },

@@ -443,6 +443,7 @@ export default function IdleBattleView({
   const bossWarn = useRef(new Animated.Value(1)).current;
   const hurt = useRef(new Animated.Value(0)).current; // the dragon took a big hit
   const knocked = useRef(new Animated.Value(0)).current; // knocked back a stage
+  const stagger = useRef(new Animated.Value(0)).current; // the dragon knocked down: reels back, sags, then gets up
   // Banner over the fight: knocked back, or a new zone reached.
   const [banner, setBanner] = useState<{ title: string; text: string; zone: boolean }>({ title: "", text: "", zone: false });
   // A stage cleared: a short "Stage N" beat up the path while the next crowd comes over the hill.
@@ -585,7 +586,16 @@ export default function IdleBattleView({
       }
       if (killId !== p.killId && lastKills) {
         if (lastKills.defeats > 0) {
-          setBanner({ title: "Knocked back!", text: `Farming stage ${state.stage} for now`, zone: false });
+          setBanner({ title: "Knocked back!", text: `Back to stage ${state.stage} to grow stronger`, zone: false });
+          // The blow that did it: the dragon reels back down the path, sags, a red flash, then it gets up.
+          stagger.setValue(0);
+          Animated.sequence([
+            Animated.timing(stagger, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.delay(520),
+            Animated.timing(stagger, { toValue: 0, duration: 760, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+          ]).start();
+          shake.setValue(0);
+          Animated.timing(shake, { toValue: 1, duration: 420, easing: Easing.linear, useNativeDriver: true }).start();
           knocked.setValue(0);
           Animated.timing(knocked, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }).start();
           setGhosts([]);
@@ -770,6 +780,10 @@ export default function IdleBattleView({
   const impactScale = impact.interpolate({ inputRange: [0, 0.06, 0.3, 1], outputRange: [1, 1.07, 1.065, 1] });
   const impactFlash = impact.interpolate({ inputRange: [0, 0.03, 0.12, 0.35], outputRange: [0, 0.85, 0.35, 0], extrapolate: "clamp" });
   const bossVignette = bossWarn.interpolate({ inputRange: [0, 0.1, 0.25, 0.4, 0.55, 0.7, 1], outputRange: [0, 0.8, 0.3, 0.8, 0.3, 0.6, 0] });
+  const staggerY = stagger.interpolate({ inputRange: [0, 1], outputRange: [0, dragonSize * 0.14] });
+  const staggerDeg = stagger.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-11deg"] });
+  const staggerScale = stagger.interpolate({ inputRange: [0, 1], outputRange: [1, 0.93] });
+  const staggerRed = stagger.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.32, 0.12] });
   const hurtX = hurt.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [0, -8, 3, 0] });
   const BG_REST = 1.08;
   // With a scrolling ground the far background only drifts a touch (parallax); without one it zooms.
@@ -987,7 +1001,7 @@ export default function IdleBattleView({
           styles.sprite,
           { left: laneCx - dragonSize / 2, bottom: groundHeight, width: dragonSize, height: dragonSize, zIndex: 3 },
           {
-            transform: [{ translateY: lungeY }, { translateX: lungeX }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { rotate: twistDeg }, { scale: dragonPop }, { scale: lungeScale }, { scale: glideScale }]
+            transform: [{ translateY: lungeY }, { translateX: lungeX }, { translateY: stepY }, { translateY: walkY }, { translateY: recoilY }, { translateX: twistX }, { translateX: hurtX }, { translateY: bobY }, { translateY: staggerY }, { rotate: twistDeg }, { rotate: staggerDeg }, { scale: dragonPop }, { scale: lungeScale }, { scale: glideScale }, { scale: staggerScale }]
           }
         ]}
       >
@@ -1093,6 +1107,8 @@ export default function IdleBattleView({
           <Text style={styles.stageBeatText}>Stage {stageShown}</Text>
         </Animated.View>
       ) : null}
+      {/* Knocked down: the fight goes red for a moment */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#8a0614", opacity: staggerRed, zIndex: 5 }]} />
       {/* Knocked back a stage */}
       <Animated.View pointerEvents="none" style={[styles.knock, banner.zone && styles.zoneBanner, { opacity: knockOpacity, transform: [{ scale: knockScale }] }]}>
         <Text style={[styles.knockTitle, banner.zone && styles.zoneTitle]}>{banner.title}</Text>

@@ -11,6 +11,7 @@ import { memo, useEffect, useState, type ComponentProps } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
+import KnockCard from "../idle/ui/KnockCard";
 
 /**
  * The fight, kept mounted (path, enemies and dragon stay loaded) while a tab's
@@ -235,6 +236,8 @@ export default function IdleScreen() {
             onClose={() => idle.dismissHint(hint.id)}
           />
         ) : null}
+        {/* Why the dragon was knocked back, and the upgrade that wins the stage back. Over the fight only, after any tip. */}
+        <KnockCard idle={idle} stageHeight={stageHeight} held={!!scene || !!hint || !!chapter || !!reading || !!idle.offlineReport || !!idle.state.relicOffer || choosingTemperament || !!question} />
         {question && quiet ? <FeedbackPrompt prompt={question} state={idle.state} bottom={72} onDone={() => setQuestion(null)} /> : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
