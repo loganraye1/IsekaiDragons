@@ -106,7 +106,8 @@ type CoinBurstInfo = { key: string; x: number; y: number; n: number };
 // d: how far up the lane (0 = front, 1 = the far end); heavy: a stage boss, Zone Guardian or Giant (stomps).
 // around: in the melee ring round the dragon, shooting from range just behind it, or still coming (null).
 // eta: ms until it reaches its spot by the dragon (walking in on the rules' schedule); ranged: a kind that shoots from range.
-type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean; d: number; heavy: boolean; around: "melee" | "ranged" | null; eta: number | null; ranged: boolean; crowd: boolean; boss: boolean };
+// dash: walks partway in, crouches, then dashes the rest (Swift elites and the quick kinds; same arrival time).
+type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook; hpRatio: number; elite: EliteTrait | null; inWave: boolean; d: number; heavy: boolean; around: "melee" | "ranged" | null; eta: number | null; ranged: boolean; crowd: boolean; boss: boolean; dash: boolean };
 
 // How each enemy moves on the march (pure look; the fight doesn't care).
 type Gait = "walk" | "hop" | "fly" | "stomp";
@@ -122,6 +123,16 @@ function jitter(key: string) {
   for (let k = 0; k < key.length; k += 1) h = (h * 31 + key.charCodeAt(k)) | 0;
   return 0.85 + ((h >>> 0) % 1000) / 1000 * 0.3;
 }
+// Enemy behaviour (pure look: the fight's numbers and arrival times don't change).
+// Quick kinds that walk partway in, crouch, then dash the rest (as do Swift elites).
+const CHARGERS = new Set(["cinder-hound", "gloom-hound", "quartz-stag", "briar-boar"]);
+// The dash: the crouch before it and the dash itself, in ms; it sets off from this share of the way in.
+const DASH_CROUCH_MS = 240;
+const DASH_MS = 280;
+const DASH_FROM = 0.5;
+// Ranged kinds hang back this far out (in melee-ring radii), shooting, until they're among the
+// ones a Tail Swipe reaches; then they step in, so the dragon's melee only ever hits enemies at it.
+const STANDOFF_R = 1.25;
 // One stride of the march clock (two steps of a walk, one hop, one stomp).
 const STRIDE_MS = 900;
 // Below this many seconds per kill, waves fall faster than anyone could walk in: they rush in instead.
@@ -212,12 +223,22 @@ export default function IdleBattleView({
     // the dragon all the way round, on its own side. The first eight in stand
     // closest, the rest press into the gaps just behind them (never queued back
     // up the path), stepping in as the ones ahead fall.
+    const bossI = stageKills(state.stage, state.depth, state.tier) - 1;
+    const tailN = fightL.tailTargets ?? IDLE_CONFIG.combat.tailTargets;
     const spotOf = (k: number) => {
       // One alone (the stage boss, a Giant, a Zone Guardian) comes straight down the middle and stands right in front of the dragon.
       if (wave.size === 1) return { cx: laneCx, feet: ringCy + dragonSize * 0.62, behind: false };
       const key = keyAt(state.stage, wave.start + k);
-      const ang = ((90 - crowdSide(k) * SWARM_ARC + (jitter(`${key}a`) - 1) * 30) * Math.PI) / 180;
       const rank = Math.max(0, k - front);
+      // A ranged kind keeps its distance, up the path on its own side, shooting, till it's
+      // near enough the front that the dragon's melee would reach it: then it steps in.
+      const i = wave.start + k;
+      if (!wave.guardian && rank >= tailN && RANGED_ENEMIES.has(enemyFor(floor, state.stage, i, state.tier, i === bossI).key)) {
+        const back = ((90 - crowdSide(k) * 70 + (jitter(`${key}a`) - 1) * 40) * Math.PI) / 180;
+        const r = STANDOFF_R + (jitter(`${key}r`) - 1) * 0.6;
+        return { cx: laneCx + ringRx * 0.8 * r * Math.cos(back), feet: ringCy + ringRy * 1.9 * r * Math.sin(back), behind: true };
+      }
+      const ang = ((90 - crowdSide(k) * SWARM_ARC + (jitter(`${key}a`) - 1) * 30) * Math.PI) / 180;
       const ringNo = rank < 8 ? 0 : rank < 16 ? 1 : 2;
       const r = 0.55 + ringNo * 0.2 + (jitter(`${key}r`) - 1) * 0.4;
       return { cx: laneCx + ringRx * 0.72 * r * Math.cos(ang), feet: ringCy + ringRy * 1.9 * r * Math.sin(ang) + (jitter(`${key}y`) - 1) * dragonSize * 0.2, behind: false };
@@ -225,7 +246,6 @@ export default function IdleBattleView({
     // The stage's last enemy (its boss, or a Zone Guardian or Giant in its place)
     // comes in last and on its own: it isn't seen till its turn, then comes
     // straight down the middle to the dragon.
-    const bossI = stageKills(state.stage, state.depth, state.tier) - 1;
     const bossK = bossI - wave.start;
     const bossHold = (k: number) => k === bossK && k > front;
     const holdD = 0.3;
@@ -238,7 +258,7 @@ export default function IdleBattleView({
         continue;
       }
       const { cx, feet, behind } = spotOf(k);
-      spots.push({ i, cx, feet, around: behind ? "ranged" : "melee", d: 0, eta: null, stage: state.stage, crowd: true });
+      spots.push({ i, cx, feet, around: behind ? "ranged" : "melee", d: 0, eta: null, stage: state.stage, crowd: !behind });
     }
     // On the way: the crowd being fought charges the last stretch, each reaching
     // its spot right when the rules have it arrive.
@@ -332,6 +352,7 @@ export default function IdleBattleView({
         around: near,
         eta,
         ranged: RANGED_ENEMIES.has(look.key) && !w.guardian,
+        dash: inWave && !w.guardian && !look.stageEnd && (w.trait === "swift" || CHARGERS.has(look.key)),
         crowd: !!crowd,
         boss: !!look.stageEnd,
         heavy: !!(w.guardian || w.trait === "giant" || look.stageEnd)
@@ -1170,13 +1191,14 @@ function LaneEnemy({
   const dust = useRef(new Animated.Value(0)).current;
   const lunge = useRef(new Animated.Value(0)).current;
   const mounted = useRef(false);
-  // Its walk, kept here too so the parent can ask where it is now (linear, so this matches the animation).
-  const motion = useRef({ from: { x: spawn.x, y: spawn.y, s: spawn.s }, to: { x: spawn.x, y: spawn.y, s: spawn.s }, t0: Date.now(), dur: 0 });
-  const where = (): Walk => {
-    const m = motion.current;
-    const p = m.dur <= 0 ? 1 : Math.max(0, Math.min(1, (Date.now() - m.t0) / m.dur));
-    return { x: m.from.x + (m.to.x - m.from.x) * p, y: m.from.y + (m.to.y - m.from.y) * p, s: m.from.s + (m.to.s - m.from.s) * p };
-  };
+  const dashFx = useRef(new Animated.Value(0)).current;
+  // Which way its dash goes on screen (radians; 0 = right, + = down), for the lean and the streaks behind it.
+  const dashAng = useRef(Math.PI / 2);
+  // Its walk, in legs (a dash is three: walk, crouch, dash), kept here too so the
+  // parent can ask where it is now (linear legs, so this matches the animation).
+  const still = { x: spawn.x, y: spawn.y, s: spawn.s };
+  const motion = useRef<Leg[]>([{ from: still, to: still, t0: Date.now(), dur: 0 }]);
+  const where = (): Walk => walkAt(motion.current, Date.now());
   useEffect(() => {
     walkers.set(slot.key, where);
     // Gone (it fell): leave where it was, for the fall.
@@ -1232,18 +1254,52 @@ function LaneEnemy({
     const delay = first ? Math.max(0, (j - 0.85) * 500, enterAfter - Date.now()) : 0;
     // On its way in, it still reaches the dragon right when the fight says it does.
     const dur = slot.eta !== null ? Math.max(120, slot.eta - delay) : Math.max(160, Math.min(5000, (dist / pace) * 1000));
-    motion.current = { from: now, to: target, t0: Date.now() + delay, dur };
+    // A charger with the time for it walks to partway, crouches, and dashes the rest (arriving just when it would have).
+    // (Already crouched or dashing when its spot moved: it just goes straight there.)
+    const midDash = motion.current.length > 1 && Date.now() >= motion.current[1].t0;
+    const dashing = slot.dash && slot.eta !== null && !rush && !midDash && dur > DASH_CROUCH_MS + DASH_MS + 400;
+    if (dashing) dashAng.current = Math.atan2(target.y - now.y, target.x - now.x);
+    const t0 = Date.now() + delay;
+    let legs: Leg[];
+    if (dashing) {
+      const mid = { x: now.x + (target.x - now.x) * DASH_FROM, y: now.y + (target.y - now.y) * DASH_FROM, s: now.s + (target.s - now.s) * DASH_FROM };
+      const walkDur = dur - DASH_CROUCH_MS - DASH_MS;
+      legs = [
+        { from: now, to: mid, t0, dur: walkDur },
+        { from: mid, to: mid, t0: t0 + walkDur, dur: DASH_CROUCH_MS },
+        { from: mid, to: target, t0: t0 + walkDur + DASH_CROUCH_MS, dur: DASH_MS }
+      ];
+    } else legs = [{ from: now, to: target, t0, dur }];
+    motion.current = legs;
     x.stopAnimation();
     y.stopAnimation();
     sc.stopAnimation();
+    dashFx.stopAnimation();
+    dashFx.setValue(0);
     x.setValue(now.x);
     y.setValue(now.y);
     sc.setValue(now.s);
-    const go = Animated.parallel([
-      Animated.timing(x, { toValue: target.x, duration: dur, easing: Easing.linear, useNativeDriver: true }),
-      Animated.timing(y, { toValue: target.y, duration: dur, easing: Easing.linear, useNativeDriver: true }),
-      Animated.timing(sc, { toValue: target.s, duration: dur, easing: Easing.linear, useNativeDriver: true })
-    ]);
+    const leg = (l: Leg) =>
+      l.from === l.to
+        ? Animated.delay(l.dur)
+        : Animated.parallel([
+            Animated.timing(x, { toValue: l.to.x, duration: l.dur, easing: Easing.linear, useNativeDriver: true }),
+            Animated.timing(y, { toValue: l.to.y, duration: l.dur, easing: Easing.linear, useNativeDriver: true }),
+            Animated.timing(sc, { toValue: l.to.s, duration: l.dur, easing: Easing.linear, useNativeDriver: true })
+          ]);
+    // dashFx: 0 walking, up to 1 crouched (squashed down), 2 dashing (stretched, streaks), back to 0 on arrival.
+    const go = dashing
+      ? Animated.parallel([
+          Animated.sequence(legs.map(leg)),
+          Animated.sequence([
+            Animated.delay(legs[1].t0 - t0),
+            Animated.timing(dashFx, { toValue: 1, duration: DASH_CROUCH_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(dashFx, { toValue: 2, duration: 70, useNativeDriver: true }),
+            Animated.delay(DASH_MS - 70),
+            Animated.timing(dashFx, { toValue: 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true })
+          ])
+        ])
+      : leg(legs[0]);
     if (first) {
       Animated.sequence([Animated.delay(delay), Animated.parallel([go, Animated.timing(fadeIn, { toValue: 1, duration: 450, useNativeDriver: true })])]).start();
     } else go.start();
@@ -1303,6 +1359,13 @@ function LaneEnemy({
   const opacity = slot.inWave ? fadeIn : Animated.multiply(fadeIn, 0.92);
   const dustOpacity = dust.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.75, 0] });
   const dustScale = dust.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] });
+  // The dash: squash down in the crouch, stretch and lean into the dash, streaks trailing it.
+  const lean = Math.cos(dashAng.current) >= 0 ? 1 : -1;
+  const dashSx = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1.16, 0.9] });
+  const dashSy = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.78, 1.1] });
+  const crouchY = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [0, size * 0.1, 0] });
+  const dashLean = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: ["0deg", `${-lean * 6}deg`, `${lean * 16}deg`] });
+  const streakOpacity = dashFx.interpolate({ inputRange: [0, 1, 1.4, 2], outputRange: [0, 0, 0.9, 0.9] });
 
   return (
     <Animated.View
@@ -1313,6 +1376,13 @@ function LaneEnemy({
         { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
       ]}
     >
+      {slot.dash ? (
+        <Animated.View style={[styles.dashStreaks, { width: size, height: size, opacity: streakOpacity, transform: [{ rotate: `${dashAng.current}rad` }] }]}>
+          {[-0.18, 0, 0.18].map((k) => (
+            <View key={k} style={[styles.dashStreak, { width: size * (k === 0 ? 0.75 : 0.5), top: size * (0.5 + k), right: size * 0.62 }]} />
+          ))}
+        </Animated.View>
+      ) : null}
       {/* A soft shadow on the ground under it (it stays down while the body moves) */}
       <View style={[styles.groundShadow, { width: size * 0.62, height: size * 0.12, borderRadius: size * 0.31 }]} />
       {menace ? (
@@ -1321,7 +1391,7 @@ function LaneEnemy({
       {slot.heavy ? (
         <Animated.View style={[styles.dust, { width: size * 0.9, height: size * 0.2, borderRadius: size * 0.45, opacity: dustOpacity, transform: [{ scaleX: dustScale }] }]} />
       ) : null}
-      <Animated.View style={[styles.fill, { transform: [{ translateY: g.lift }, { rotate: g.sway }, { scaleX: g.sx }, { scaleY: g.sy }] }]}>
+      <Animated.View style={[styles.fill, { transform: [{ translateY: crouchY }, { rotate: dashLean }, { scaleX: dashSx }, { scaleY: dashSy }, { translateY: g.lift }, { rotate: g.sway }, { scaleX: g.sx }, { scaleY: g.sy }] }]}>
       {/* Elite: a ring in the trait's color under the enemy; Shielded adds a bubble until broken */}
       {slot.elite && slot.inWave ? (
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
@@ -1406,6 +1476,20 @@ function RangedShot({ seed, from, to, color }: { seed: string; from: { x: number
 
 /** Where an enemy is drawn: its transform x/y and scale. */
 type Walk = { x: number; y: number; s: number };
+/** One straight, steady stretch of an enemy's walk (from == to: standing still). */
+type Leg = { from: Walk; to: Walk; t0: number; dur: number };
+
+/** Where a walk made of legs (in order) has got to at time `now`. */
+function walkAt(legs: Leg[], now: number): Walk {
+  let at = legs[0].from;
+  for (const l of legs) {
+    if (now < l.t0) return at;
+    const p = l.dur <= 0 ? 1 : Math.min(1, (now - l.t0) / l.dur);
+    at = { x: l.from.x + (l.to.x - l.from.x) * p, y: l.from.y + (l.to.y - l.from.y) * p, s: l.from.s + (l.to.s - l.from.s) * p };
+    if (p < 1) return at;
+  }
+  return at;
+}
 
 /** The body's motion over one stride, for each gait (amp: the enemy's size, already toned down when planted). */
 function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, amp: number) {
@@ -1975,6 +2059,8 @@ const styles = StyleSheet.create({
   miniFillBoss: { backgroundColor: "#ff3d5e" },
   groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   dust: { position: "absolute", bottom: "-2%", alignSelf: "center", backgroundColor: "rgba(214,196,160,0.55)" },
+  dashStreaks: { position: "absolute", left: 0, top: 0 },
+  dashStreak: { position: "absolute", height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.7)" },
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
   hurtText: { fontSize: 17 },
   goldFloat: { position: "absolute", zIndex: 6, flexDirection: "row", alignItems: "center", gap: 5 },
