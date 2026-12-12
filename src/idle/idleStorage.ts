@@ -3,6 +3,7 @@ import { seedEnemiesMet } from "./idleRoster";
 import type { Treasure } from "./idleTreasure";
 import { cleanTalents } from "./idleTalents";
 import { cleanArena, readSnapshot } from "./idlePvp";
+import { cleanDungeons } from "./idleDungeon";
 import { cleanCosmetics, cleanEvent } from "./idleEvents";
 import { rotationLength } from "./idleCombat";
 import { IDLE_CONFIG, MAX_TIER, type RelicId } from "./idleConfig";
@@ -174,6 +175,9 @@ export function parseSave(raw: unknown): IdleState | null {
     const arena = cleanArena(parsed.arena, Date.now());
     if (arena) loaded.arena = arena;
     else delete loaded.arena;
+    const dungeon = cleanDungeons(parsed.dungeon);
+    if (dungeon) loaded.dungeon = dungeon;
+    else delete loaded.dungeon;
     // Never more spent than earned (a hand-edited save): drop the Hoard if so.
     if (hoardSpent(loaded) > loaded.starscale) loaded.hoard = {};
     const daily = (parsed.daily ?? {}) as { claimed?: unknown; lastDay?: unknown };

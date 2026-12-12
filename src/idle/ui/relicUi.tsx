@@ -27,7 +27,17 @@ const RELIC_ICON: Record<RelicId, IconName> = {
   phoenixTalon: "soulfire",
   kindlingCore: "soulfire",
   nightshadeVial: "eye",
-  reapersMark: "skull"
+  reapersMark: "skull",
+  dawnLantern: "coin",
+  spireHalo: "eye",
+  grottoPearl: "heart",
+  coralCrown: "claws",
+  rootbarkCharm: "heart",
+  heartstone: "claws",
+  forgeEmber: "skull",
+  phoenixPlume: "quickening",
+  umbralCrown: "eye",
+  nightsEdge: "soulfire"
 };
 
 export const FLOOR_COLOR: Record<VaultFloor, string> = {

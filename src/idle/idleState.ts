@@ -25,6 +25,7 @@ import { signatureMods, signatureStrength } from "./idleElements";
 import { guardianReward, isGuardianStage, landmarkGoal, zoneKey, zoneLength, zoneOf } from "./idleZones";
 import type { BountySlot } from "./idleBounties";
 import type { ArenaState } from "./idlePvp";
+import type { DungeonState } from "./idleDungeon";
 import type { StoryState } from "./idleStory";
 import { arrivedBy, biters, breathConeOf, tailTargetsOf, sumOf, rotationLength, shieldBreakAttack, waveHurt, waveHurtEnd, waveHurtFloor, attackKind, strike, waveAttacks, waveSeconds, type AttackKind, type Loadout } from "./idleCombat";
 import { defaultPath, formId, formStatBonus, validFormChoice } from "./idleForms";
@@ -136,6 +137,7 @@ export type IdleState = {
   companions: Partial<Record<IdleElement, number>>; // spirit levels, kept forever
   spiritEssence: number; // spendable spirit essence (fractional)
   arena?: ArenaState; // the Arena record (trophies, glory, fights); kept forever
+  dungeon?: DungeonState; // landmark dungeons: keys, clears and the run in progress (idleDungeon); kept forever
   event?: EventState; // this month's seasonal event (idleEvents); kept through resets
   cosmetics?: { auras: string[]; aura: string }; // event (and destiny) auras owned and the one worn; kept forever
   shop?: ShopState; // Dragonstones, daily shop limits and purchases (idleShopState); kept forever
@@ -274,7 +276,7 @@ export function ferocityMultiplier(state: Pick<IdleState, "upgrades">) {
 }
 
 function damageMultiplier(state: IdleState) {
-  return ferocityMultiplier(state) * eggBoostMultiplier(state, "might") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * critMultiplier(state);
+  return ferocityMultiplier(state) * eggBoostMultiplier(state, "might") * (1 + statBonus(state, "damage")) * starscaleDamageMultiplier(state.starscale) * hoardPower(state, "dragonMight") * dungeonBlessing(state, "damage") * critMultiplier(state);
 }
 
 /** Bonus to one attack from the evolution form (Flame Drake: Breath, and so on). */
@@ -599,7 +601,13 @@ export function goldMultiplier(state: IdleState) {
   const starscale = starscaleMultiplier(state.starscale);
   const rush = abilityActive(state, "goldRush") ? IDLE_CONFIG.abilities.list.goldRush.power : 1;
   const hoard = hoardPower(state, "deepPockets");
-  return plunder * eggBoostMultiplier(state, "fortune") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * achievementMultiplier(state) * rush * shopGoldMultiplier(state);
+  return plunder * eggBoostMultiplier(state, "fortune") * soulfireMultiplier(state.soulfire) * relics * starscale * hoard * dungeonBlessing(state, "gold") * achievementMultiplier(state) * rush * shopGoldMultiplier(state);
+}
+
+/** The landmark dungeons' blessing: + a share of damage or gold per dungeon whose boss has been beaten (additive). */
+export function dungeonBlessing(state: Pick<IdleState, "dungeon">, kind: "damage" | "gold") {
+  const n = Object.values(state.dungeon?.cleared ?? {}).filter((c) => c > 0).length;
+  return 1 + n * (kind === "damage" ? IDLE_CONFIG.dungeon.blessingDamage : IDLE_CONFIG.dungeon.blessingGold);
 }
 
 /** Gold bonus from achievements earned: +goldPerAchievement each, additive. */
@@ -1274,6 +1282,7 @@ export function evolve(state: IdleState, rng: () => number = Math.random, choice
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
     arena: state.arena,
+    dungeon: state.dungeon,
     event: state.event,
     cosmetics: state.cosmetics,
     // Dragonstones and purchases are kept forever; an Evolve pays some.
@@ -1361,6 +1370,7 @@ export function rebirth(state: IdleState, rng: () => number = Math.random): Idle
     companions: state.companions ?? {},
     spiritEssence: state.spiritEssence ?? 0,
     arena: state.arena,
+    dungeon: state.dungeon,
     event: state.event,
     cosmetics: state.cosmetics,
     // Dragonstones and purchases are kept forever; a Rebirth pays some.
@@ -1526,9 +1536,14 @@ export function relicFloorIndex(id: RelicId) {
 }
 
 /** Relics from floors up to `maxFloorIndex` that aren't at max level yet. */
+/** A dungeon relic: found only in its floor's landmark dungeons. */
+export function relicIsDungeon(id: RelicId) {
+  return "dungeon" in IDLE_CONFIG.relics.list[id];
+}
+
 export function relicPool(state: IdleState, maxFloorIndex: number) {
   return IDLE_CONFIG.relics.order.filter(
-    (id) => relicFloorIndex(id) <= maxFloorIndex && relicLevel(state, id) < IDLE_CONFIG.relics.maxLevel
+    (id) => !relicIsDungeon(id) && relicFloorIndex(id) <= maxFloorIndex && relicLevel(state, id) < IDLE_CONFIG.relics.maxLevel
   );
 }
 

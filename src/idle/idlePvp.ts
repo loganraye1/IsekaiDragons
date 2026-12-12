@@ -96,7 +96,7 @@ export function snapshotOf(state: IdleState, name?: string): DragonSnapshot | nu
 }
 
 /** Average damage per attack over one rotation (before crits). */
-function rotationAverage(d: Pick<DragonSnapshot, "claw" | "tail" | "breath" | "assist">) {
+export function rotationAverage(d: Pick<DragonSnapshot, "claw" | "tail" | "breath" | "assist">) {
   const { breathEvery, tailEvery } = A();
   const len = (breathEvery * tailEvery) / gcd(breathEvery, tailEvery);
   let sum = 0;
@@ -234,15 +234,16 @@ export function speedFactors(a: DragonSnapshot, b: DragonSnapshot): [number, num
  * (never the opening blow). A combo strikes twice in one turn. Crits, combos
  * and dodges are rolled from the seed; attack speed makes turns hit harder.
  * After maxTurns each, the dragon with more of its HP left wins; the defender
- * wins exact ties.
+ * wins exact ties. `startHp` starts either side hurt (a dungeon run carries HP
+ * from room to room); left out, both start full.
  */
-export function simulateBattle(attacker: DragonSnapshot, defender: DragonSnapshot, seed: number): BattleResult {
+export function simulateBattle(attacker: DragonSnapshot, defender: DragonSnapshot, seed: number, startHp?: [number, number]): BattleResult {
   const rng = seededRandom(seed);
   const side = [attacker, defender] as const;
   const edge = [matchup(attacker, defender), matchup(defender, attacker)] as const;
   const speed = speedFactors(attacker, defender);
   const pace = fightPace(attacker, defender, speed, edge);
-  const hp: [number, number] = [attacker.hp, defender.hp];
+  const hp: [number, number] = startHp ? [Math.min(attacker.hp, startHp[0]), Math.min(defender.hp, startHp[1])] : [attacker.hp, defender.hp];
   const count = [0, 0];
   const events: BattleEvent[] = [];
   const coin = rng();

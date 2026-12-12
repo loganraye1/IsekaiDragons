@@ -28,6 +28,16 @@ export type RelicId =
   | "bloodstone"
   | "titanKnuckle"
   | "phoenixTalon"
+  | "dawnLantern"
+  | "spireHalo"
+  | "grottoPearl"
+  | "coralCrown"
+  | "rootbarkCharm"
+  | "heartstone"
+  | "forgeEmber"
+  | "phoenixPlume"
+  | "umbralCrown"
+  | "nightsEdge"
   | "kindlingCore"
   | "nightshadeVial"
   | "reapersMark";
@@ -68,7 +78,8 @@ export type RelicStat =
   | "hp"
   | CombatStat;
 
-type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number };
+// dungeon: found only in that floor's landmark dungeons, never offered on Evolve or Rebirth.
+type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLevel: number; dungeon?: true };
 
 export const IDLE_CONFIG = {
   dragon: {
@@ -432,6 +443,47 @@ export const IDLE_CONFIG = {
     }
   },
 
+  // Landmark dungeons (idleDungeon.ts, ui/DungeonsTab.tsx): each zone guardian's
+  // first clear opens that landmark's dungeon (six per floor, 30 in all). A run
+  // costs a key: rooms of fights, treasure, shrines and rests, then the boss.
+  // Fights are the Arena's turn-based auto-battle against monsters built from
+  // the dragon's own numbers (so a dungeon is a fair test at any form); the
+  // build of run-only skills picked along the way decides it. HP carries from
+  // room to room.
+  dungeon: {
+    rooms: 12, // before the boss room
+    forkRooms: [3, 7, 10], // rooms that offer a choice of two doors
+    roomWeights: { fight: 50, elite: 12, treasure: 12, shrine: 14, rest: 12 },
+    eliteFrom: 3, // first room an elite can be in
+    restFrom: 4,
+    // Monster strength (HP and damage, x the dragon's own): base + perDungeon x
+    // the dungeon's index (0..29), x (1 + perRoom x room); elites and the boss more.
+    // Tuned in tests/idle/dungeon-tests.js: random skill picks clear the first dungeon
+    // about 70% of the time, the middle 60%, the last 20% (good picks 95/90/40).
+    strength: { base: 0.37, perDungeon: 0.0035, perRoom: 0.035, elite: 1.3, boss: 1.55 },
+    bossBreath: 2.5, // the boss breathes for this x its bite every breathEvery-th turn
+    rest: 0.35, // a rest heals this share of max HP
+    keys: { daily: 3, max: 5, adPerDay: 2, stoneCost: 30 },
+    skillOffer: 3,
+    skillMaxLevel: 3,
+    // Loot per room (x (1 + lootPerDungeon x index)); gold as seconds of the idle gold rate.
+    loot: {
+      fight: { ore: 3, shards: 1, essence: 0, goldSeconds: 0 },
+      elite: { ore: 8, shards: 3, essence: 1, goldSeconds: 60 },
+      treasure: { ore: 6, shards: 2, essence: 0, goldSeconds: 240 },
+      boss: { ore: 30, shards: 14, essence: 3, goldSeconds: 600 }
+    },
+    lootPerDungeon: 0.08,
+    bossJewels: 2,
+    firstClearStones: 15,
+    // A boss relic: guaranteed on the first clear of the floor's 3rd and 6th dungeons, else this chance.
+    relicChance: 0.15,
+    relicZones: [2, 5],
+    // Each dungeon cleared once: +blessingDamage damage and +blessingGold gold, forever (additive).
+    blessingDamage: 0.02,
+    blessingGold: 0.02
+  },
+
   arena: {
     // Off for v1.0 (the Arena needs a crowd of players to feel alive, and its
     // server and name moderation would need review): the tab is hidden. The
@@ -650,7 +702,18 @@ export const IDLE_CONFIG = {
       phoenixTalon: { name: "Phoenix Talon", floor: "fire", stat: "critDamage", effectPerLevel: 0.15 },
       kindlingCore: { name: "Kindling Core", floor: "fire", stat: "element", effectPerLevel: 0.25 },
       nightshadeVial: { name: "Nightshade Vial", floor: "dark", stat: "element", effectPerLevel: 0.3 },
-      reapersMark: { name: "Reaper's Mark", floor: "dark", stat: "critChance", effectPerLevel: 0.04 }
+      reapersMark: { name: "Reaper's Mark", floor: "dark", stat: "critChance", effectPerLevel: 0.04 },
+      // Dungeon relics: two per floor, only from its landmark dungeons (idleDungeon).
+      dawnLantern: { name: "Dawn Lantern", floor: "light", stat: "gold", effectPerLevel: 0.12, dungeon: true },
+      spireHalo: { name: "Spire Halo", floor: "light", stat: "critChance", effectPerLevel: 0.03, dungeon: true },
+      grottoPearl: { name: "Grotto Pearl", floor: "water", stat: "hp", effectPerLevel: 0.25, dungeon: true },
+      coralCrown: { name: "Coral Crown", floor: "water", stat: "doubleStrike", effectPerLevel: 0.03, dungeon: true },
+      rootbarkCharm: { name: "Rootbark Charm", floor: "earth", stat: "lifesteal", effectPerLevel: 0.012, dungeon: true },
+      heartstone: { name: "Heartstone", floor: "earth", stat: "damage", effectPerLevel: 0.2, dungeon: true },
+      forgeEmber: { name: "Forge Ember", floor: "fire", stat: "bossDamage", effectPerLevel: 0.12, dungeon: true },
+      phoenixPlume: { name: "Phoenix Plume", floor: "fire", stat: "speed", effectPerLevel: 0.06, dungeon: true },
+      umbralCrown: { name: "Umbral Crown", floor: "dark", stat: "depthGold", effectPerLevel: 0.15, dungeon: true },
+      nightsEdge: { name: "Night's Edge", floor: "dark", stat: "critDamage", effectPerLevel: 0.2, dungeon: true }
     } satisfies Record<RelicId, RelicDef>,
     order: [
       "sunstoneFang",
@@ -674,7 +737,17 @@ export const IDLE_CONFIG = {
       "phoenixTalon",
       "kindlingCore",
       "nightshadeVial",
-      "reapersMark"
+      "reapersMark",
+      "dawnLantern",
+      "spireHalo",
+      "grottoPearl",
+      "coralCrown",
+      "rootbarkCharm",
+      "heartstone",
+      "forgeEmber",
+      "phoenixPlume",
+      "umbralCrown",
+      "nightsEdge"
     ] as RelicId[]
   },
 
