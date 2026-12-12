@@ -89,3 +89,19 @@ export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" 
   fire: { image: require("../../assets/backgrounds/scroll/fire-ground.png"), fill: "#33221d", horizon: require("../../assets/backgrounds/scroll/fire-horizon.jpg") },
   dark: { image: require("../../assets/backgrounds/scroll/dark-ground.png"), fill: "#1b1429", horizon: require("../../assets/backgrounds/scroll/dark-horizon.jpg") }
 };
+
+/**
+ * Parallax scenery round the lane (src/idle/ui/LaneScenery.tsx), per floor. All optional:
+ * sky: the far backdrop (about 16:9, opaque, no landmark in the middle: assets/backgrounds/scenery/<floor>-sky.jpg);
+ *   without it the floor's horizon painting stands in.
+ * landmarks: one per zone, in zone order, repeating (cut-out squares, the base near the
+ *   bottom: assets/backgrounds/scenery/<floor>-landmark-<n>.png). The dragon walks toward it
+ *   through the zone and reaches it at the Zone Guardian.
+ * flanks: hills and trees on both sides with an empty middle for the path (a wide cut-out PNG,
+ *   aspect = width / height), passing by on every stage.
+ */
+export const laneSceneryArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", {
+  sky?: ImageSourcePropType;
+  landmarks?: ImageSourcePropType[];
+  flanks?: { image: ImageSourcePropType; aspect: number };
+}>> = {};

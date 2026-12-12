@@ -67,6 +67,7 @@ import GameIcon from "./ui/GameIcon";
 import { BreathFx, ClawFx, TailFx, fxPalette } from "./ui/AttackFx";
 import SpriteSheet from "./ui/SpriteSheet";
 import EnemyDeath, { type DeathStyle, type EnemyDeathInfo } from "./ui/EnemyDeath";
+import { SceneryBack, SceneryFlanks, sceneryArt } from "./ui/LaneScenery";
 import { dragonSheets, enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
@@ -840,10 +841,9 @@ export default function IdleBattleView({
       </Animated.View>
       {ground ? (
         <>
-          {/* The floor's painting behind the whole fight, the far end of the path at its crest; the ground's far edge and soft sides fade into it. */}
-          {ground.horizon ? (
-            <Horizon key={`hz${floor}`} image={ground.horizon} bottom={0} />
-          ) : null}
+          {/* The floor's scenery behind the whole fight (sky, the zone's landmark ahead),
+              coming closer through the zone; the ground's far edge and soft sides fade into it. */}
+          <SceneryBack key={`sc${floor}`} floor={floor} stage={state.stage} width={width} height={height} laneCx={laneCx} horizonY={height - groundTop} />
           {/* The ground, tilted back into the distance; it scrolls toward the camera when the dragon walks on. */}
           <GroundPlane
             key={floor}
@@ -859,6 +859,7 @@ export default function IdleBattleView({
             top={groundTop}
             scroll={groundScroll}
           />
+          <SceneryFlanks key={`fl${floor}`} floor={floor} width={width} height={height} laneCx={laneCx} horizonY={height - groundTop} advance={advance} />
           {ground.props?.length ? (
             <Landmarks
               key={`lm${floor}`}
@@ -1667,18 +1668,6 @@ function Landmarks({ props, width, height, laneCx, stripW, tileH, planeH, perspe
 const loadedArt = new Set<ImageSourcePropType>();
 
 /** The far end of the path: shown once loaded (faded in the first time), never half drawn. */
-function Horizon({ image, bottom }: { image: ImageSourcePropType; bottom: number }) {
-  const known = loadedArt.has(image);
-  const shown = useRef(new Animated.Value(known ? 1 : 0)).current;
-  const onLoad = () => {
-    loadedArt.add(image);
-    Animated.timing(shown, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-  };
-  return (
-    <Animated.Image source={image} onLoad={known ? undefined : onLoad} resizeMode="cover" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom, opacity: shown }} />
-  );
-}
-
 /** Every floor's ground and horizon, fetched once ahead of need, so a new floor's path is ready when the dragon gets there. */
 let groundPreloaded = false;
 function preloadGround() {
@@ -1688,6 +1677,7 @@ function preloadGround() {
   // sprite sheet (so nothing's first frames show blank).
   const sources = [
     ...Object.values(laneGroundArt).flatMap((g) => [g?.image, g?.horizon]),
+    ...sceneryArt(),
     ...Object.values(laneEnemyArt),
     ...Object.values(laneDragonArt),
     ...Object.values(enemySheets).map((sh) => sh?.image),

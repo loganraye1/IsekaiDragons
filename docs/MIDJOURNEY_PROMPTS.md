@@ -660,6 +660,56 @@ seamless tileable texture, view straight down from directly above, an old broken
 the far end of an old broken cobblestone path climbing over a low hill crest into the distance, seen from behind and above, the path entering from the bottom center and narrowing to the crest in the middle of the image, murky violet bog water, dead twisted roots, pale glowing mushrooms and drifting purple fog on both sides, night sky with a huge pale moon, distant ruined castle towers and dead trees in silhouette in the top half, the bottom edge plain path ground, strong depth and perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 9:5 --style raw --v 7 --no text, characters, creatures, people, frame
 ```
 
+## 4d. Scenery layers: walking toward each zone's landmark
+
+The fight's background is built from layers that move like a real view (`src/idle/ui/LaneScenery.tsx`).
+Each zone has a landmark straight ahead: small on the horizon at the zone's first stage, towering
+by its Zone Guardian. On to the next zone, it slides past and the next one shows in the
+distance. Hills and trees beside the path pass by on every stage. All optional: until a floor
+has them, its horizon painting slowly pushes in instead. Files go in `assets/backgrounds/scenery/`:
+
+- `<floor>-sky.jpg`: the far backdrop, 16:9, then Upscale (Subtle). **Nothing in the middle**
+  (the landmark stands there). Low horizon line.
+- `<floor>-landmark-<1-6>.png`: one per zone, in zone order. Square cut-out on white, the
+  whole landmark in frame with its base near the bottom.
+- `<floor>-flanks.png`: trees and rocks on both sides with an empty middle for the path.
+  Cut-out on white, 2:1.
+
+Do one floor's set first (sky, flanks, landmark 1) so we can tune the look, then the rest.
+
+**Sky** (swap in the floor's line below):
+```
+wide landscape view at ground level, <SKY>, wide open empty plain in the middle with nothing standing in it, low horizon line in the lower third of the image, strong depth and atmospheric perspective, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, game battle background --ar 16:9 --style raw --v 7 --no text, characters, creatures, people, frame, buildings, towers, path
+```
+- light: `golden morning sky with soft clouds, rolling green meadow hills fading into the far distance`
+- water: `bright sky over a sparkling calm ocean, sea stacks and misty islands far away on both sides`
+- earth: `hazy sky over deep green forested valleys, granite mountains far away on both sides`
+- fire: `smoky red-orange sky, black volcanic plains with glowing lava cracks, distant ash-grey peaks on both sides`
+- dark: `deep violet night sky with a huge pale moon, black marshland and dead forests fading into mist on both sides`
+
+**Flanks** (swap in the floor's line):
+```
+<FLANKS> standing on the far left and far right edges of the image, a wide empty gap in the middle third, seen at ground level, framing a path, full height of each clump in frame, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 2:1 --style raw --v 7 --no text, characters, creatures, people, frame, sky, path, ground in the middle
+```
+- light: `two clumps of flowering trees, white standing stones and tall grass`
+- water: `two clusters of sea-worn rocks with seagrass, shells and small palm trees`
+- earth: `two clumps of huge mossy trees with twisting roots, ferns and boulders`
+- fire: `two clusters of jagged black basalt rocks with glowing lava cracks and charred dead trees`
+- dark: `two clumps of crooked dead trees with hanging moss, broken gravestones and violet mist` (on white is fine: they're dark)
+
+**Landmarks** (one prompt, swap in the landmark):
+```
+<LANDMARK>, a single landmark seen from the ground straight ahead, the whole structure in frame, centered, standing on a small patch of ground at the bottom, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, characters, creatures, people, frame, sky, scenery
+```
+
+| Floor | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Light | Sunlit Meadow: `a colossal ancient oak tree covered in golden blossoms` | Dawn Ruins: `a ruined white marble archway with broken columns, lit by sunrise` | Glimmer Wood: `a towering tree made of glowing crystal leaves` | Radiant Shrine: `a golden domed shrine on a stepped stone platform, beams of light` | Prism Falls: `a tall waterfall pouring over cliffs, rainbow prisms in the spray` | Halo Spire: `a tall slender white spire with a glowing ring of light floating around its tip` |
+| Water | Tide Pools: `a ruined coral-pink lighthouse on a rocky islet` | Coral Reach: `a giant arch of bright coral rising out of shallow water` | Sunken Halls: `a half-sunken temple colonnade with green copper domes` | Kelp Labyrinth: `a towering stone gate wrapped in giant kelp` | Pearl Grotto: `a huge open clam shell holding a glowing pearl, in a sea cave mouth` | Abyssal Trench: `the colossal skeleton of a sea serpent arching out of dark water` |
+| Earth | Mossy Hollow: `a gigantic hollow tree stump with a glowing doorway` | Granite Pass: `two towering granite cliffs forming a narrow mountain pass` | Crystal Caves: `a cave mouth in a rock hill bristling with huge purple crystals` | Root Warrens: `an enormous dome of tangled giant roots` | Quarry of Giants: `a giant half-carved stone statue of a kneeling warrior in a quarry` | Heartstone Deep: `a tall standing monolith with a glowing red heart-shaped stone at its center` |
+| Fire | Ember Fields: `a smoking volcano with glowing lava streams` | Cinder Wastes: `a charred broken stone watchtower, embers drifting` | Magma Rivers: `a black basalt bridge over a falls of glowing lava` | Ashen Forge: `a colossal dwarven forge chimney belching fire and smoke` | Phoenix Roost: `a tall rock pinnacle crowned with a blazing nest` | Caldera Throne: `a giant throne carved into the rim of a volcanic crater, lava glowing behind it` |
+| Dark | Gloom Marsh: `a huge crooked dead tree hung with glowing lanterns` | Shade Woods: `a gate of twisted black thorns between dark trees` | Wraith Halls: `a ruined gothic cathedral with broken spires and ghostly windows` | Void Rift: `floating broken rocks around a glowing purple rift in the air` | Umbral Keep: `a spiky black castle keep with violet lit windows` | Night's End: `a colossal black citadel under a huge pale moon` |
+
 ## 5. Effects
 
 Ask for a black background: effects are used as glows, so black removes cleanly (or is added as "screen" blend).
