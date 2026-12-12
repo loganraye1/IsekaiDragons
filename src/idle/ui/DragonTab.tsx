@@ -46,11 +46,18 @@ import GameIcon, { type IconName } from "./GameIcon";
 import FightStats from "./FightStats";
 import { TalentCard, TalentTreeModal } from "./TalentTree";
 import { EggStatsCard, EggStatsModal } from "./EggStats";
+import CoachMark from "./CoachMark";
+import KindleSays from "./KindleSays";
+import { buyModesShown, coachOn, type CoachStep } from "../idleCoach";
+import { elementTheme } from "../../content";
 import { talentsOpen as talentsUnlocked } from "../idleUnlocks";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
 import CurrencyGuide from "./CurrencyGuide";
 import { bestBuy } from "../idleAdvice";
+
+// Controls a new player doesn't need yet (idleCoach) are hidden, not dimmed.
+const HIDDEN = { display: "none" as const };
 
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
@@ -93,13 +100,16 @@ export default function DragonTab({
   idle,
   mode,
   onMode,
-  view = "upgrades"
+  view = "upgrades",
+  coach = null
 }: {
   idle: IdleLoop;
   mode: BuyMode;
   onMode: (m: BuyMode) => void;
   // The Companions tab shares this header (stats, gold, buy mode) and swaps the list.
   view?: "upgrades" | "companions";
+  // Kindle's guided first taps (idleCoach): what to point at, with a line.
+  coach?: CoachStep | null;
 }) {
   const { state } = idle;
   const evolveReady = canEvolve(state);
@@ -126,7 +136,7 @@ export default function DragonTab({
           <Stat icon={<GameIcon name="quickening" size={15} />} value={attacksPerSecond(state).toFixed(2)} label="atk/s" />
           <Stat icon={<GoldIcon size={15} />} value={formatNumber(killReward(state))} label="gold/kill" />
         </View>
-        <View style={styles.modes}>
+        <View style={[styles.modes, !buyModesShown(state) && HIDDEN]}>
           {BUY_MODES.map((m) => (
             <Pressable key={String(m)} onPress={() => onMode(m)} style={[styles.mode, mode === m && styles.modeActive]}>
               <Text style={[styles.modeText, mode === m && styles.modeTextActive]}>{m === "max" ? "Max" : `x${m}`}</Text>
@@ -144,7 +154,7 @@ export default function DragonTab({
           </Text>
         </View>
         <View style={styles.currencyRight}>
-          <View style={styles.inline}>
+          <View style={[styles.inline, state.soulfire === 0 && coachOn(state) && HIDDEN]}>
             <GameIcon name="soulfire" size={18} />
             <Text style={styles.soulfire} numberOfLines={1}>
               {state.soulfire} soulfire · gold ×{formatNumber(soulfireMultiplier(state.soulfire))}
@@ -171,12 +181,17 @@ export default function DragonTab({
           <CompanionList idle={idle} mode={mode} />
         ) : (
           <>
+            {coach ? (
+              <KindleSays mood={coach.mood} color={state.element ? elementTheme[state.element].primary : undefined}>
+                {coach.line}
+              </KindleSays>
+            ) : null}
             {evolveReady ? <EvolveChoice state={state} onEvolve={idle.evolve} /> : null}
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
             {eggStatsOpen(state) ? <EggStatsCard state={state} onOpen={() => setEggOpen(true)} /> : null}
             {talentsUnlocked(state) ? <TalentCard state={state} onOpen={() => setTalentsOpen(true)} /> : null}
             {IDLE_CONFIG.upgradeOrder.map((id) => (
-              <UpgradeRow key={id} id={id} state={state} mode={mode} best={best?.id === id ? best.wall : null} onBuy={() => idle.buy(id, mode)} />
+              <UpgradeRow key={id} id={id} state={state} mode={mode} best={best?.id === id ? best.wall : null} onBuy={() => idle.buy(id, mode)} pointed={coach?.target.kind === "upgrade" && coach.target.id === id} />
             ))}
             <FightStats state={state} />
           </>
@@ -283,7 +298,7 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
 }
 
 // best: the stage it helps toward, when this row is the best buy.
-function UpgradeRow({ id, state, mode, best, onBuy }: { id: UpgradeId; state: IdleState; mode: BuyMode; best: number | null; onBuy: () => void }) {
+function UpgradeRow({ id, state, mode, best, onBuy, pointed = false }: { id: UpgradeId; state: IdleState; mode: BuyMode; best: number | null; onBuy: () => void; pointed?: boolean }) {
   const u = IDLE_CONFIG.upgrades[id];
   const level = state.upgrades[id];
   const discount = costDiscount(state);
@@ -309,6 +324,7 @@ function UpgradeRow({ id, state, mode, best, onBuy }: { id: UpgradeId; state: Id
         </View>
         <Text style={styles.rowEffect}>{upgradeEffect(id, level, state)}</Text>
       </View>
+      <CoachMark on={pointed} radius={12}>
       <Pressable disabled={!canBuy} onPress={onBuy} style={[styles.costButton, !canBuy && styles.costButtonDisabled]}>
         <Text style={styles.costCount}>{mode === "max" ? `Max ${affordableMax}` : `x${count}`}</Text>
         <View style={styles.inline}>
@@ -316,6 +332,7 @@ function UpgradeRow({ id, state, mode, best, onBuy }: { id: UpgradeId; state: Id
           <Text style={styles.costValue}>{formatNumber(cost)}</Text>
         </View>
       </Pressable>
+      </CoachMark>
     </View>
   );
 }

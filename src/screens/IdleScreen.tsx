@@ -34,7 +34,8 @@ import AbilityBar from "../idle/ui/AbilityBar";
 import { claimableBounties } from "../idle/idleBounties";
 import { dailyReady, dayKey } from "../idle/idleDaily";
 import { formatNumber } from "../idle/formatNumber";
-import { offlineCapMs, offlineRate } from "../idle/idleState";
+import { offlineCapMs, offlineRate, temperamentDue } from "../idle/idleState";
+import { coachStep } from "../idle/idleCoach";
 import { dueHint } from "../idle/idleHints";
 import HintBanner from "../idle/ui/HintBanner";
 import { initFeedback } from "../idle/feedback";
@@ -113,7 +114,7 @@ export default function IdleScreen() {
   }, [idle.lastAchievements?.id]);
   // One tip at a time, and never on top of the away report or a relic choice.
   // Also waits while the temperament prompt is up (after a Rebirth, or once for older saves).
-  const choosingTemperament = idle.state.phase === "fight" && !idle.state.temperament;
+  const choosingTemperament = temperamentDue(idle.state);
   // A story chapter plays when reached (after the away report and a relic pick); tips and the temperament prompt wait for it.
   const chapter = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueChapter(idle.state) : null;
   const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueHint(idle.state) : null;
@@ -123,6 +124,8 @@ export default function IdleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hint?.id]);
   const [mode, setMode] = useState<BuyMode>(1);
+  // Kindle's guided first taps (first life only); a tip on screen goes first.
+  const coach = idle.ready && !hint && !chapter && !idle.offlineReport && !idle.state.relicOffer ? coachStep(idle.state) : null;
   const { width, height } = useWindowDimensions();
 
   // Feedback questions: one at a time, only when nothing else is asking for attention.
@@ -188,7 +191,7 @@ export default function IdleScreen() {
           {scene ? <View style={StyleSheet.absoluteFill}>{scene}</View> : null}
         </View>
         {/* Ability buttons: a column down the right edge, under the next-floor badge (clear of the toast). Battle only. */}
-        {scene ? null : <AbilityBar idle={idle} top={58} />}
+        {scene ? null : <AbilityBar idle={idle} top={58} coach={coach?.target.kind === "ability" ? coach.target.id : null} />}
         <View style={styles.body}>
           {tab === "settings" ? (
             <IdleSettingsPanel
@@ -220,11 +223,11 @@ export default function IdleScreen() {
           ) : (
             <>
               {tab === "dragon" ? <EventBanner state={idle.state} onOpen={() => setTab("event")} /> : null}
-              <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} />
+              <DragonTab idle={idle} mode={mode} onMode={setMode} view={tab === "companions" ? "companions" : "upgrades"} coach={tab === "dragon" ? coach : null} />
             </>
           )}
         </View>
-        <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} />
+        <IdleTabBar tab={tab} onTab={setTab} state={idle.state} dots={dots} point={hint?.tab && hint.tab !== tab ? hint.tab : null} />
         {/* Toast sits under the stage line, clear of the HP bar and the companions; below a tip if one is up. */}
         <AchievementToast batch={idle.lastAchievements} top={hint ? stageHeight - 64 : scene ? 50 : Math.round(stageHeight * 0.3) + 18} />
         {hint ? (

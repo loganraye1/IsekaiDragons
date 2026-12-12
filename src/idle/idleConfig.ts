@@ -635,6 +635,9 @@ export const IDLE_CONFIG = {
     statsOpenStage: 10,
     // Taps on the chosen egg to crack it open (the first screen of a game).
     hatchTaps: 6,
+    // Gold in hand at the hatch: the first Claws level, so Kindle's first
+    // pointer (idleCoach) has something to buy right away.
+    startGold: 10,
     // Each egg stat has 3 levels; the cost of each level (essence).
     levelCosts: [60, 150, 300],
     // They last the whole game. Might and Fortune multiply damage and gold;

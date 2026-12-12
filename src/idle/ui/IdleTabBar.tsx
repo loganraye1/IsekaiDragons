@@ -11,6 +11,7 @@ import { arenaUnlocked } from "../idlePvp";
 import { anyDungeonUnlocked } from "../idleDungeon";
 import { arenaInBuild, gearOpen, relicsTabOpen } from "../idleUnlocks";
 import GameIcon, { type IconName } from "./GameIcon";
+import CoachMark from "./CoachMark";
 import { dragonElement, dragonLook, tierArt } from "../idleVisuals";
 
 // "event" (the seasonal event) opens from the Dragon tab's banner, not the bar.
@@ -32,13 +33,16 @@ export default function IdleTabBar({
   tab,
   onTab,
   state,
-  dots = []
+  dots = [],
+  point = null
 }: {
   tab: IdleTab;
   onTab: (tab: IdleTab) => void;
   state: IdleState;
   // Tabs with something new a tip pointed at, not visited yet.
   dots?: IdleTab[];
+  // The tab a tip on screen is about: Kindle points at it.
+  point?: IdleTab | null;
 }) {
   return (
     <View style={styles.bar}>
@@ -55,6 +59,8 @@ export default function IdleTabBar({
                   : tabDef.key === "dungeons"
                     ? !anyDungeonUnlocked(state)
                     : false;
+        // Tabs appear as they open, one at a time, instead of a row of padlocks.
+        if (locked) return null;
         const t = { ...tabDef, locked };
         const active = t.key === tab;
         return (
@@ -67,7 +73,7 @@ export default function IdleTabBar({
             accessibilityState={{ selected: active, disabled: t.locked }}
             accessibilityLabel={t.locked ? `${t.label}, locked` : t.label}
           >
-            <View style={styles.iconBox}>
+            <CoachMark on={point === t.key} from="above" style={styles.iconBox} radius={10}>
               {t.key === "dragon" ? (
                 <DragonImage
                   element={dragonElement(state.element)}
@@ -85,7 +91,7 @@ export default function IdleTabBar({
                   <GameIcon name="lock" size={13} />
                 </View>
               ) : null}
-            </View>
+            </CoachMark>
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {t.label}
             </Text>

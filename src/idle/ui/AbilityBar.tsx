@@ -8,6 +8,7 @@ import { IDLE_CONFIG, type AbilityId } from "../idleConfig";
 import { abilityActive, abilityReadyIn, abilityTimeLeft, abilityUnlocked } from "../idleState";
 import type { IdleLoop } from "../useIdleLoop";
 import GameIcon, { type IconName } from "./GameIcon";
+import CoachMark from "./CoachMark";
 
 export const ABILITY_LOOK: Record<AbilityId, { icon: IconName; color: string }> = {
   frenzy: { icon: "quickening", color: "#8ff7ff" },
@@ -21,21 +22,22 @@ function clock(seconds: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export default function AbilityBar({ idle, top }: { idle: IdleLoop; top: number }) {
+export default function AbilityBar({ idle, top, coach = null }: { idle: IdleLoop; top: number; coach?: AbilityId | null }) {
   const { state } = idle;
   const ids = IDLE_CONFIG.abilities.order.filter((id) => abilityUnlocked(state, id));
   if (state.phase !== "fight" || ids.length === 0) return null;
   return (
     <View style={[styles.bar, { top }]} pointerEvents="box-none">
       {ids.map((id) => (
+        <CoachMark key={id} on={coach === id} radius={30}>
         <AbilityButton
-          key={id}
           id={id}
           active={abilityActive(state, id)}
           timeLeft={abilityTimeLeft(state, id)}
           readyIn={abilityReadyIn(state, id)}
           onPress={() => idle.triggerAbility(id)}
         />
+        </CoachMark>
       ))}
     </View>
   );

@@ -49,7 +49,7 @@ const dragon = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", elemen
   ok(S.setTemperament(h, "guardian") === h, "once hatched, it can't be swapped mid-life");
   // The new start: hatch straight away, shape the egg later, temperament at the first Evolve
   const quick = S.hatch(S.chooseEgg(S.createIdleState(0), "earth"));
-  ok(quick.phase === "fight" && quick.temperament === null && quick.essence === E.budget, "an egg hatches with no setup; its essence waits");
+  ok(quick.phase === "fight" && quick.temperament === null && quick.essence === E.budget && quick.gold === E.startGold, "an egg hatches with no setup and a little gold; its essence waits");
   ok(!S.eggStatsOpen(quick) && S.buyEggBoost(quick, "might") === quick, "egg stats stay shut for a brand-new Hatchling");
   ok(!S.temperamentDue(quick), "a Hatchling isn't asked for a temperament");
   const grown = { ...quick, stats: { ...quick.stats, bestStage: E.statsOpenStage } };

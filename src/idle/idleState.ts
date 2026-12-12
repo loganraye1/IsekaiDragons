@@ -1695,7 +1695,7 @@ export function buyEggBoost(state: IdleState, id: EggBoostId): IdleState {
 /** Hatch: the fight starts fresh at stage 1 as a Hatchling. The egg essence waits for the egg stats to open. */
 export function hatch(state: IdleState): IdleState {
   if (!canHatch(state)) return state;
-  return { ...state, phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, wavePhase: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
+  return { ...state, gold: Math.max(state.gold, IDLE_CONFIG.egg.startGold), phase: "fight", tier: 0, stage: 1, killsInStage: 0, waveDamage: freshWave(), waveAttacks: 0, wavePhase: 0, attackTimer: 0, dragonDamage: 0, retreated: false };
 }
 
 // ---------- Talents ----------
