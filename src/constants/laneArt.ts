@@ -40,7 +40,8 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "earth-hatchling": require("../../assets/dragons/lane/earth-hatchling.png"),
   "light-hatchling": require("../../assets/dragons/lane/light-hatchling.png"),
   "dark-hatchling": require("../../assets/dragons/lane/dark-hatchling.png"),
-  "fire-drake": require("../../assets/dragons/lane/fire-drake.png")
+  "fire-drake": require("../../assets/dragons/lane/fire-drake.png"),
+  "water-drake": require("../../assets/dragons/lane/water-drake.png")
 };
 
 /**
