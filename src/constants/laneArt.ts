@@ -93,7 +93,8 @@ export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" 
 /**
  * Parallax scenery round the lane (src/idle/ui/LaneScenery.tsx), per floor. All optional:
  * sky: the far backdrop (about 16:9, opaque, no landmark in the middle: assets/backgrounds/scenery/<floor>-sky.jpg);
- *   without it the floor's horizon painting stands in.
+ *   without it the floor's horizon painting stands in. skyAspect: its width / height;
+ *   skyHorizon: how far down the picture its horizon line is (0..1), lined up with the far end of the path.
  * landmarks: one per zone, in zone order, repeating (cut-out squares, the base near the
  *   bottom: assets/backgrounds/scenery/<floor>-landmark-<n>.png). The dragon walks toward it
  *   through the zone and reaches it at the Zone Guardian.
@@ -102,6 +103,17 @@ export const laneGroundArt: Partial<Record<"light" | "water" | "earth" | "fire" 
  */
 export const laneSceneryArt: Partial<Record<"light" | "water" | "earth" | "fire" | "dark", {
   sky?: ImageSourcePropType;
+  /** The sky picture's width / height, and how far down it its horizon line is (0..1). */
+  skyAspect?: number;
+  skyHorizon?: number;
   landmarks?: ImageSourcePropType[];
   flanks?: { image: ImageSourcePropType; aspect: number };
-}>> = {};
+}>> = {
+  water: {
+    sky: require("../../assets/backgrounds/scenery/water-sky.jpg"),
+    skyAspect: 1.784,
+    skyHorizon: 0.8,
+    landmarks: [require("../../assets/backgrounds/scenery/water-landmark-1.png")],
+    flanks: { image: require("../../assets/backgrounds/scenery/water-flanks.png"), aspect: 2.6 }
+  }
+};

@@ -95,12 +95,24 @@ export function SceneryBack({ floor, stage, width, height, laneCx, horizonY }: P
   // The landmark's picture: square, its base near the bottom, standing on the horizon.
   const L = height * 0.14;
   const lmBox = { left: laneCx - L / 2, top: horizonY - L * 0.92, w: L, h: L };
-  const skyBox = { left: 0, top: 0, w: width, h: height };
+  // A real sky lines its own horizon up with the far end of the path, big enough to
+  // cover the screen above and below it; the horizon painting stand-in just covers the screen.
+  const skyBox = (() => {
+    if (!art?.sky) return { left: 0, top: 0, w: width, h: height };
+    const aspect = art.skyAspect ?? 16 / 9;
+    const hf = art.skyHorizon ?? 0.75;
+    const h = Math.max(width / aspect, horizonY / hf, (height - horizonY) / (1 - hf), (width / 2 + Math.abs(width / 2 - laneCx)) * 2 / aspect);
+    return { left: laneCx - (h * aspect) / 2, top: horizonY - h * hf, w: h * aspect, h };
+  })();
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {views.map((v) => (
         <Animated.View key={v.key} style={[StyleSheet.absoluteFill, { opacity: v.o }]}>
-          <Animated.Image source={sky} resizeMode="cover" style={[StyleSheet.absoluteFill, { transform: perspective(v.t, skyZ, skyBox, laneCx, horizonY) }]} />
+          <Animated.Image
+            source={sky}
+            resizeMode="cover"
+            style={{ position: "absolute", left: skyBox.left, top: skyBox.top, width: skyBox.w, height: skyBox.h, transform: perspective(v.t, skyZ, skyBox, laneCx, horizonY) }}
+          />
           {landmarks.length > 0 ? (
             <Animated.Image
               source={landmarks[v.zone % landmarks.length]}
