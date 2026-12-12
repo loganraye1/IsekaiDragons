@@ -878,3 +878,24 @@ Poses to ask for, per frame:
 - **Dragon breath (4):** `seen from behind, head pulled back, chest swelling`, `... chest
   full, head rising`, `... head thrust forward, mouth wide open (no fire)`, `... head lowering`.
   The game draws the flames, so ask for **no fire** in these.
+
+## 9. Title key art (the opening screen)
+
+One portrait painting behind the logo on the title screen (`ui/IntroFlow.tsx`,
+`TITLE_ART`; until it lands, comic panel 2 stands in). The logo sits in the
+upper middle and the buttons in the lower third, so keep the upper middle
+open and the bottom dark. It is drawn full screen and drifts slowly, so leave
+some margin on every side.
+
+```
+epic fantasy mobile game title illustration, a single glowing dragon egg resting on an ancient stone pedestal deep inside a vast dark vault cavern, a huge shadowy elder dragon coiled in the darkness high above watching over it, soft violet and warm gold light spilling from fine cracks in the egg, floating embers and dust motes, tall stone arches with faintly glowing runes, wide open dark space in the upper middle of the image, darker foreground at the bottom, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, cinematic lighting --ar 9:16 --style raw --v 7 --no text, letters, logo, watermark, people, frame
+```
+
+Variant (the five eggs instead of one):
+
+```
+epic fantasy mobile game title illustration, five dragon eggs on ancient stone pedestals in a half circle deep inside a vast dark vault cavern, one egg of fire, one of water, one of moss and stone, one of pale gold light, one of shadow and violet crystal, each glowing softly in its own color, a huge shadowy elder dragon coiled in the darkness high above watching over them, floating embers and dust motes, wide open dark space in the upper middle of the image, darker foreground at the bottom, stylized painterly fantasy mobile game art, rich saturated colors, soft cel shading, cinematic lighting --ar 9:16 --style raw --v 7 --no text, letters, logo, watermark, people, frame
+```
+
+Upload it as is (no cutting needed); it becomes `assets/title/title-art.jpg`
+(about 1200 px wide, JPEG).
