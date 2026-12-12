@@ -123,6 +123,20 @@ export const laneSceneryArt: Partial<Record<"light" | "water" | "earth" | "fire"
     ],
     flanks: { image: require("../../assets/backgrounds/scenery/light-flanks.png"), aspect: 2.6 }
   },
+  earth: {
+    sky: require("../../assets/backgrounds/scenery/earth-sky.jpg"),
+    skyAspect: 1.784,
+    skyHorizon: 0.82,
+    landmarks: [
+      require("../../assets/backgrounds/scenery/earth-landmark-1.png"),
+      require("../../assets/backgrounds/scenery/earth-landmark-2.png"),
+      require("../../assets/backgrounds/scenery/earth-landmark-3.png"),
+      require("../../assets/backgrounds/scenery/earth-landmark-4.png"),
+      require("../../assets/backgrounds/scenery/earth-landmark-5.png"),
+      require("../../assets/backgrounds/scenery/earth-landmark-6.png")
+    ],
+    flanks: { image: require("../../assets/backgrounds/scenery/earth-flanks.png"), aspect: 2.6 }
+  },
   water: {
     sky: require("../../assets/backgrounds/scenery/water-sky.jpg"),
     skyAspect: 1.784,
