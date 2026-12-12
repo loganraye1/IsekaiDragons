@@ -417,22 +417,56 @@ the hollow silhouette of a lost adventurer with a backpack, outlined in faint vi
 
 ## 3. The dragon, seen from behind
 
-15 files, `assets/dragons/lane/<element>-<stage>.png`, 768 px. Upload the matching current
-dragon art and add `--oref <URL> --ow 150` so it stays the same dragon. Swap in the element
-and stage:
+Files go in `assets/dragons/lane/`, 768 px or larger. Most specific first, the game looks for:
 
-- `<element>`: fire, water, earth, light, dark
-- `<stage>`: `hatchling` (small, chubby and young), `drake` (lean, half-grown), `young` (big, powerful young dragon)
+1. `<element>-young-<elemental|physical>-<guardian|raider|mystic>.png`: one Young form's own (Young, Dragon and Ancient all use it)
+2. `<element>-<stage>-<guardian|raider|mystic>.png`: one drake form's own
+3. `<element>-<stage>.png`: the stage's shared one
 
-```
-the same <element> dragon <stage> from the reference, seen from behind and slightly above, rear three-quarter view, sitting on its haunches facing away from the camera up a path, head turned slightly to the side so its face shows in profile, wings half spread, tail curled forward at the bottom of the frame, full body, centered, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
-```
+Done: every hatchling, every drake form (water's three share one), and all six water Young forms.
 
-Optional attack poses (same file name plus a suffix): swap the pose for one of these:
+### The method that works: edit the front art
 
-- `-claw`: `rearing up and slashing forward up the path with one claw, seen from behind`
-- `-tail`: `mid tail-sweep, tail swinging wide across the bottom of the frame, seen from behind`
-- `-breath`: `head thrown forward, mouth open breathing <element> breath up the path away from the camera, seen from behind`
+Prompting "from behind" from scratch keeps giving the front. Editing the front art doesn't:
+
+1. Open the dragon's front art (the file in the table below) in Midjourney's editor.
+2. Edit prompt: `from behind --ar 1:1`. If a wing goes missing: `this but with both wings`.
+3. Dark or black dragons: add `on a plain white background` (black on black can't be cut out).
+
+Fallback: drag a back-view image in as the Image Prompt, the front art as Omni Reference at
+strength about 40, and use `--iw 2 --v 7`.
+
+### Young forms still to do (24)
+
+Front art is `assets/dragons/<element>/young/<elemental|physical>-<form>.png`; save the edit
+as `<element>-young-<elemental|physical>-<form>.png`.
+
+| Element | Form | Elemental | Physical |
+|---|---|---|---|
+| Fire | raider (Flame) | Inferno | Volcanic |
+| Fire | mystic (Smoke) | Ashen | Cinderfang |
+| Fire | guardian (Magma) | Lava | Obsidian |
+| Earth | guardian (Stone) | Ironhide | Mountain |
+| Earth | raider (Thorn) | Briar | Venomroot |
+| Earth | mystic (Crystal) | Gem | Prism |
+| Light | mystic (Radiant) | Guardian | Solar |
+| Light | raider (Stormlight) | Star | Tempest |
+| Light | guardian (Sacred) | Judgment | Seraph |
+| Dark | raider (Shadow) | Night | Voidstep |
+| Dark | guardian (Blood) | Bloodfang | Vampiric |
+| Dark | mystic (Curse) | Hex | Reaper |
+
+Short on time? One shared `<element>-young.png` per element covers every form that has no file of its own.
+
+Optional: water's drake forms each get their own like the others
+(`water-drake-guardian.png`, `water-drake-raider.png`, `water-drake-mystic.png`, from
+`assets/dragons/water/drake/<form>.png`).
+
+Optional attack poses (same file name plus a suffix): edit with one of these:
+
+- `-claw`: `from behind, rearing up and slashing forward with one claw`
+- `-tail`: `from behind, mid tail-sweep, tail swinging wide across the bottom`
+- `-breath`: `from behind, head thrown forward, breathing <element> breath away from the camera`
 
 ## 4. Lane backgrounds
 
