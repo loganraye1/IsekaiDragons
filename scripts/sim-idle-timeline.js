@@ -218,7 +218,8 @@ function shapeEgg(state) {
 // not cleared yet (else the newest), taking the first door and the first skill.
 const DUNGEONS = process.env.SIM_DUNGEONS !== "0";
 const SIM_EPOCH = Date.UTC(2027, 0, 4, 0, 0, 0);
-const DUNGEON_LOG = { runs: 0, clears: 0 };
+const DUNGEON_LOG = { runs: 0, clears: 0, firstTries: 0, firstWins: 0 };
+const TRIED = new Set(); // dungeons tried this run (cleared at each seed)
 function runDungeons(state, clock, rng) {
   if (!DUNGEONS) return state;
   const now = SIM_EPOCH + clock * 1000;
@@ -229,15 +230,18 @@ function runDungeons(state, clock, rng) {
     if (!open.length) break;
     const fresh = open.filter((x) => !(d.cleared[x.id] > 0));
     const pick = (fresh.length ? fresh : open)[(fresh.length ? fresh : open).length - 1];
+    const first = !TRIED.has(pick.id);
+    TRIED.add(pick.id);
     const started = Dg.startRun(state, pick.id, now, Math.floor(rng() * 2 ** 31));
     if (!started) break;
     state = started;
     DUNGEON_LOG.runs += 1;
+    if (first) DUNGEON_LOG.firstTries += 1;
     for (let step = 0; step < 200; step += 1) {
       const run = state.dungeon.run;
       if (!run) break;
       if (run.result) {
-        if (run.result === "won") DUNGEON_LOG.clears += 1;
+        if (run.result === "won") { DUNGEON_LOG.clears += 1; if (first) DUNGEON_LOG.firstWins += 1; }
         state = Dg.endRun(state);
         break;
       }
@@ -257,6 +261,7 @@ function settle(state) {
 
 function run(seed) {
   const rng = seeded(seed);
+  TRIED.clear();
   let state = S.hatch({ ...S.chooseEgg(S.createIdleState(0), "fire"), essenceEarned: IDLE_CONFIG.egg.hatchEssence });
   let clock = START; // seconds since day 0, 00:00
   const milestones = [];
@@ -361,7 +366,7 @@ for (let seed = 1; seed <= SEEDS; seed += 1) { SPENT = {}; all.push(run(seed)); 
 const fmt = (d) => (d < 1 ? `${(d * 24).toFixed(1)}h` : `${d.toFixed(1)}d`);
 console.log(`routine: 1h first session, then 4 check-ins a day; offline ${Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% up to ${IDLE_CONFIG.offline.maxMs / 3600000}h; ${SEEDS} seed(s)`);
 console.log("milestone                      when (from hatching)   stage");
-if (DUNGEONS) console.log(`dungeons: ${DUNGEON_LOG.runs} runs, ${DUNGEON_LOG.clears} cleared (all seeds)`);
+if (DUNGEONS) console.log(`dungeons: ${DUNGEON_LOG.runs} runs, ${DUNGEON_LOG.clears} cleared; first tries ${DUNGEON_LOG.firstWins}/${DUNGEON_LOG.firstTries} (all seeds)`);
 const names = [...new Set(all.flatMap((r) => r.milestones.map((m) => m.what)))];
 for (const name of names) {
   const hits = all.map((r) => r.milestones.find((m) => m.what === name)).filter(Boolean);

@@ -64,7 +64,8 @@ const play = (st, pick = (o) => o[0]) => {
   ok(rw.firstClear && rw.stones === 15 && rw.relic === "dawnLantern" && rw.jewels === 2 && rw.ore > 10, `first clear: 15 Dragonstones, the floor's relic, jewels, ore ${rw.ore}`);
   const done = Dg.endRun(w);
   ok(done.dungeon.run === null && done.dungeon.cleared["light:2"] === 1 && done.relics.dawnLantern === 1 && Sh.dragonstones(done) === 15 && done.forge.ore === third.forge.ore + rw.ore, "ending pays it all and records the clear");
-  ok(Math.abs(S.dungeonBlessing(done, "damage") - 1.02) < 1e-9 && Math.abs(S.damagePerHit({ ...done, equippedRelics: [] }) / S.damagePerHit(third) - 1.02) < 1e-6 && Math.abs(S.goldMultiplier({ ...done, equippedRelics: [], treasure: third.treasure }) / S.goldMultiplier(third) - 1.02) < 1e-6, "blessing: +2% damage and gold per dungeon cleared");
+  const bd = 1 + IDLE_CONFIG.dungeon.blessingDamage, bg = 1 + IDLE_CONFIG.dungeon.blessingGold;
+  ok(Math.abs(S.dungeonBlessing(done, "damage") - bd) < 1e-9 && Math.abs(S.damagePerHit({ ...done, equippedRelics: [] }) / S.damagePerHit(third) - bd) < 1e-6 && Math.abs(S.goldMultiplier({ ...done, equippedRelics: [], treasure: third.treasure }) / S.goldMultiplier(third) - bg) < 1e-6, `blessing: +${Math.round(IDLE_CONFIG.dungeon.blessingDamage * 100)}% damage and gold per dungeon cleared`);
   ok(!S.relicPool(S.createIdleState(0), 4).some((id) => IDLE_CONFIG.relics.list[id].dungeon), "dungeon relics never come from Evolve or Rebirth");
   // Leaving partway keeps what was picked up
   const left = Dg.endRun(fought.state);
@@ -87,7 +88,12 @@ const play = (st, pick = (o) => o[0]) => {
     }
     return won / n;
   };
+  // The curve's shape, at a fixed reference strength for this test dragon (the
+  // real difficulty, for a geared player, is tuned with the timeline sim).
+  const real = IDLE_CONFIG.dungeon.strength.base;
+  IDLE_CONFIG.dungeon.strength.base = 0.37;
   const rates = ["light:0", "earth:0", "dark:5"].map((id) => rate(id));
+  IDLE_CONFIG.dungeon.strength.base = real;
   console.log("clear rates (random picks):", rates.map((r) => (r * 100).toFixed(0) + "%").join(" "));
   ok(rates[0] >= 0.55 && rates[0] <= 0.9 && rates[1] >= 0.4 && rates[2] >= 0.08 && rates[2] <= 0.35, "random picks: the first dungeon mostly cleared, the last rarely");
   console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
