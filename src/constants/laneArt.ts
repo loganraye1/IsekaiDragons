@@ -113,7 +113,14 @@ export const laneSceneryArt: Partial<Record<"light" | "water" | "earth" | "fire"
     sky: require("../../assets/backgrounds/scenery/water-sky.jpg"),
     skyAspect: 1.784,
     skyHorizon: 0.8,
-    landmarks: [require("../../assets/backgrounds/scenery/water-landmark-1.png")],
+    landmarks: [
+      require("../../assets/backgrounds/scenery/water-landmark-1.png"),
+      require("../../assets/backgrounds/scenery/water-landmark-2.png"),
+      require("../../assets/backgrounds/scenery/water-landmark-3.png"),
+      require("../../assets/backgrounds/scenery/water-landmark-4.png"),
+      require("../../assets/backgrounds/scenery/water-landmark-5.png"),
+      require("../../assets/backgrounds/scenery/water-landmark-6.png")
+    ],
     flanks: { image: require("../../assets/backgrounds/scenery/water-flanks.png"), aspect: 2.6 }
   }
 };

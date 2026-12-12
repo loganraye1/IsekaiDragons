@@ -677,7 +677,7 @@ has them, its horizon painting slowly pushes in instead. Files go in `assets/bac
 
 Do one floor's set first (sky, flanks, landmark 1) so we can tune the look, then the rest.
 
-Done: water sky, flanks and landmark 1 (Tide Pools). Until a zone has its own landmark the floor's first one stands in. The flanks image is cut at the gap between its two clumps and the halves moved apart, so the middle stays clear for the path.
+Done: the whole water set (sky, flanks, all six landmarks). Until a zone has its own landmark the floor's first one stands in. The flanks image is cut at the gap between its two clumps and the halves moved apart, so the middle stays clear for the path.
 
 **Sky** (swap in the floor's line below):
 ```
