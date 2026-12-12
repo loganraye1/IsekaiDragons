@@ -1,15 +1,32 @@
-// A story chapter, played over the game: the chapter's floor art behind a
-// dialogue box, one line per tap (Kindle and the story's people speak; the
+// A story chapter, played over the game: the chapter's own art, full and
+// slowly drifting, behind a dialogue box, one line per tap (Kindle and the story's people speak; the
 // narrator has no portrait). "Two Offers" ends with the destiny choice the
 // first time. Playing or skipping files the chapter in the Journal.
 
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { sceneImages } from "../../constants/assets";
 import { uiTheme } from "../../constants/theme";
 import { elementTheme } from "../../content";
 import { IDLE_CONFIG, type DestinyId } from "../idleConfig";
 import { CHAPTERS, SPEAKER_NAME, canChooseDestiny, chapterLines, chooseDestiny, contextOf, destinyReply, markChapterSeen, storyOf, type ChapterId, type Line } from "../idleStory";
-import { floorBackground } from "../idleVisuals";
+
+// Each chapter's art (the chapter paintings, the opening comic, the title art).
+const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
+  shell: sceneImages.vaultStone,
+  gate: sceneImages.chapter2Light,
+  drake: sceneImages.chapter3Water,
+  remember: sceneImages.chapter5Earth,
+  rises: sceneImages.chapter7Fire,
+  offers: sceneImages.chapter9Dark,
+  memory: sceneImages.lightMeadow,
+  heralds: sceneImages.chapter4Water,
+  voidnest: sceneImages.chapter10Dark,
+  nightmare: sceneImages.boss,
+  choice: require("../../../assets/comic/ComicIntroPanel3.png"),
+  epilogue: require("../../../assets/title/title-art.jpg")
+};
 import type { IdleLoop } from "../useIdleLoop";
 import StoryPortrait, { SPEAKER_COLOR } from "./StoryPortrait";
 
@@ -22,6 +39,18 @@ export default function StoryScene({ idle, chapter, replay = false, onClose }: {
   const [i, setI] = useState(0);
   const [reply, setReply] = useState<Line | null>(null);
   const fade = useRef(new Animated.Value(0)).current;
+  const drift = useRef(new Animated.Value(0)).current;
+  const { width, height } = useWindowDimensions();
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drift, { toValue: 1, duration: 16000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(drift, { toValue: 0, duration: 16000, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [drift]);
   const offerChoice = chapter === "offers" && !replay && storyOf(state).destiny === null && canChooseDestiny(state);
   const choosing = offerChoice && i >= lines.length && !reply;
   const line: Line | null = reply ?? (i < lines.length ? lines[i] : null);
@@ -55,8 +84,13 @@ export default function StoryScene({ idle, chapter, replay = false, onClose }: {
 
   return (
     <View style={styles.overlay}>
-      <Image source={floorBackground(info.floor)} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} resizeMode="cover" blurRadius={1} />
-      <View style={styles.shade} />
+      <Animated.Image
+        source={CHAPTER_ART[chapter]}
+        resizeMode="cover"
+        style={{ position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }}
+      />
+      {/* Dark only where the words are: the title up top, the dialogue below. */}
+      <LinearGradient colors={["rgba(7,5,13,0.75)", "rgba(7,5,13,0)", "rgba(7,5,13,0)", "rgba(7,5,13,0.85)"]} locations={[0, 0.22, 0.55, 0.9]} style={StyleSheet.absoluteFill} />
       <View style={styles.top}>
         <View>
           <Text style={styles.kicker}>CHAPTER {index + 1}</Text>
@@ -118,7 +152,6 @@ const BONUS_NAME: Record<string, string> = { hp: "HP", dodge: "dodge", gold: "go
 const c = uiTheme.colors;
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 40, backgroundColor: "#07050d" },
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(7,5,13,0.35)" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", padding: 16, paddingTop: 22 },
   kicker: { color: "#cdb6ff", fontSize: 11, fontWeight: "900", letterSpacing: 2 },
   title: { color: "#fff", fontSize: 24, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 8 },
