@@ -43,6 +43,7 @@ const B = loadTs("idleBounties");
 const D = loadTs("idleDaily");
 const Gr = loadTs("idleGear");
 const F = loadTs("idleForms");
+const Dg = loadTs("idleDungeon");
 
 // SIM_SET='{"evolve.thresholds":[9000,1e6,1e8,1e10],"gear.ore.boss":0.05}' overrides
 // config values for a run (dotted paths into IDLE_CONFIG), to try numbers fast.
@@ -199,6 +200,55 @@ function useForge(state, rng) {
   }
 }
 
+// ---------- Egg stats, temperament, dungeons ----------
+
+// The egg essence, spent as a player focused on damage would: Might 3, then Fortune 2, then a level of each other stat.
+const EGG_PLAN = ["might", "might", "might", "fortune", "fortune", "vitality", "swiftness", "instinct"];
+function shapeEgg(state) {
+  if (state.temperament === null && S.temperamentDue(state)) state = S.setTemperament(state, "striker");
+  if (!S.eggStatsOpen(state)) return state;
+  for (const id of EGG_PLAN) {
+    const next = S.buyEggBoost(state, id);
+    if (next !== state) state = next;
+  }
+  return state;
+}
+
+// Dungeons (SIM_DUNGEONS=0 to leave them out): every key, on the newest dungeon
+// not cleared yet (else the newest), taking the first door and the first skill.
+const DUNGEONS = process.env.SIM_DUNGEONS !== "0";
+const SIM_EPOCH = Date.UTC(2027, 0, 4, 0, 0, 0);
+const DUNGEON_LOG = { runs: 0, clears: 0 };
+function runDungeons(state, clock, rng) {
+  if (!DUNGEONS) return state;
+  const now = SIM_EPOCH + clock * 1000;
+  for (let k = 0; k < 10; k += 1) {
+    const d = Dg.dungeonNow(state, now);
+    if (d.keys < 1) break;
+    const open = Dg.allDungeons().filter((x) => Dg.dungeonUnlocked(state, x.id));
+    if (!open.length) break;
+    const fresh = open.filter((x) => !(d.cleared[x.id] > 0));
+    const pick = (fresh.length ? fresh : open)[(fresh.length ? fresh : open).length - 1];
+    const started = Dg.startRun(state, pick.id, now, Math.floor(rng() * 2 ** 31));
+    if (!started) break;
+    state = started;
+    DUNGEON_LOG.runs += 1;
+    for (let step = 0; step < 200; step += 1) {
+      const run = state.dungeon.run;
+      if (!run) break;
+      if (run.result) {
+        if (run.result === "won") DUNGEON_LOG.clears += 1;
+        state = Dg.endRun(state);
+        break;
+      }
+      if (run.offer) { state = Dg.pickSkill(state, run.offer[0]); continue; }
+      const room = Dg.currentRoom(run);
+      state = Array.isArray(room) ? Dg.chooseDoor(state, 0) : Dg.enterRoom(state).state;
+    }
+  }
+  return state;
+}
+
 // ---------- The routine ----------
 
 function settle(state) {
@@ -207,7 +257,7 @@ function settle(state) {
 
 function run(seed) {
   const rng = seeded(seed);
-  let state = S.hatch({ ...S.createIdleState(0), element: "fire", essenceEarned: IDLE_CONFIG.egg.hatchEssence });
+  let state = S.hatch({ ...S.chooseEgg(S.createIdleState(0), "fire"), essenceEarned: IDLE_CONFIG.egg.hatchEssence });
   let clock = START; // seconds since day 0, 00:00
   const milestones = [];
   const daily = [];
@@ -218,6 +268,8 @@ function run(seed) {
     if (D.dailyReady(state, today)) state = D.claimDaily(state, today);
     for (let i = 0; i < (state.bounties ?? []).length; i += 1) state = B.claimBounty(state, i);
     state = useForge(state, rng);
+    state = shapeEgg(state);
+    state = runDungeons(state, clock, rng);
     for (let guard = 0; guard < 6; guard += 1) {
       if (S.canEvolve(state)) {
         const midRun = state;
@@ -240,7 +292,7 @@ function run(seed) {
   // Plays `seconds` with the game open, buying as gold comes in.
   const playOpen = (seconds, every) => {
     for (let t = 0; t < seconds; t += every) {
-      state = settle(S.advance(buyAll(state), every).state);
+      state = settle(S.advance(buyAll(shapeEgg(state)), every).state);
       clock += every;
       if (TRACE && seconds === FIRST_SESSION && (t + every) % 60 === 0) {
         const u = state.upgrades;
@@ -309,6 +361,7 @@ for (let seed = 1; seed <= SEEDS; seed += 1) { SPENT = {}; all.push(run(seed)); 
 const fmt = (d) => (d < 1 ? `${(d * 24).toFixed(1)}h` : `${d.toFixed(1)}d`);
 console.log(`routine: 1h first session, then 4 check-ins a day; offline ${Math.round(IDLE_CONFIG.offline.rateMultiplier * 100)}% up to ${IDLE_CONFIG.offline.maxMs / 3600000}h; ${SEEDS} seed(s)`);
 console.log("milestone                      when (from hatching)   stage");
+if (DUNGEONS) console.log(`dungeons: ${DUNGEON_LOG.runs} runs, ${DUNGEON_LOG.clears} cleared (all seeds)`);
 const names = [...new Set(all.flatMap((r) => r.milestones.map((m) => m.what)))];
 for (const name of names) {
   const hits = all.map((r) => r.milestones.find((m) => m.what === name)).filter(Boolean);
