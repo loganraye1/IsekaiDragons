@@ -3,7 +3,7 @@
 // it's available; at Ancient, Rebirth takes its place). Reads state and calls
 // actions only; all math is in idleState.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import DragonImage from "../../components/DragonImage";
 import { IDLE_CONFIG, MAX_TIER, type UpgradeId } from "../idleConfig";
@@ -48,6 +48,8 @@ import { TalentCard, TalentTreeModal } from "./TalentTree";
 import { talentsOpen as talentsUnlocked } from "../idleUnlocks";
 import GoldIcon from "./GoldIcon";
 import CompanionList from "./CompanionList";
+import CurrencyGuide from "./CurrencyGuide";
+import { bestBuy } from "../idleAdvice";
 
 export type BuyMode = 1 | 5 | 10 | "max";
 const BUY_MODES: BuyMode[] = [1, 5, 10, "max"];
@@ -102,6 +104,16 @@ export default function DragonTab({
   const evolveReady = canEvolve(state);
   const rebirthReady = canRebirth(state);
   const [talentsOpen, setTalentsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  // What to buy next: recomputed when anything the fight reads could have
+  // moved (upgrades, stage, form), and every few seconds for the rest (gear,
+  // spirits, talents). Only on the upgrade list.
+  const bucket = Math.floor(Date.now() / 5000);
+  const best = useMemo(
+    () => (view === "upgrades" ? bestBuy(state) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, state.stage, state.tier, state.depth, JSON.stringify(state.upgrades), bucket]
+  );
 
   return (
     <View style={styles.root}>
@@ -122,7 +134,7 @@ export default function DragonTab({
       </View>
 
       {/* 3. Currency row */}
-      <View style={styles.currency}>
+      <Pressable style={styles.currency} onPress={() => setGuideOpen(true)} accessibilityRole="button" accessibilityLabel="What is each currency for?">
         <View style={styles.inline}>
           <GoldIcon size={22} />
           <Text style={styles.goldAmount} numberOfLines={1}>
@@ -145,7 +157,10 @@ export default function DragonTab({
             </View>
           ) : null}
         </View>
-      </View>
+        <View style={styles.guideDot}>
+          <Text style={styles.guideDotText}>?</Text>
+        </View>
+      </Pressable>
       <EvolveProgress state={state} />
 
       {/* 4. Upgrade list */}
@@ -158,12 +173,13 @@ export default function DragonTab({
             {rebirthReady ? <RebirthRow state={state} onRebirth={idle.rebirth} /> : null}
             {talentsUnlocked(state) ? <TalentCard state={state} onOpen={() => setTalentsOpen(true)} /> : null}
             {IDLE_CONFIG.upgradeOrder.map((id) => (
-              <UpgradeRow key={id} id={id} state={state} mode={mode} onBuy={() => idle.buy(id, mode)} />
+              <UpgradeRow key={id} id={id} state={state} mode={mode} best={best?.id === id ? best.wall : null} onBuy={() => idle.buy(id, mode)} />
             ))}
             <FightStats state={state} />
           </>
         )}
       </ScrollView>
+      <CurrencyGuide state={state} visible={guideOpen} onClose={() => setGuideOpen(false)} />
       <TalentTreeModal state={state} visible={talentsOpen} onClose={() => setTalentsOpen(false)} onLearn={idle.learnTalent} onRespec={idle.respecTalents} />
     </View>
   );
@@ -272,7 +288,8 @@ function RebirthRow({ state, onRebirth }: { state: IdleState; onRebirth: () => v
   );
 }
 
-function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleState; mode: BuyMode; onBuy: () => void }) {
+// best: the stage it helps toward, when this row is the best buy.
+function UpgradeRow({ id, state, mode, best, onBuy }: { id: UpgradeId; state: IdleState; mode: BuyMode; best: number | null; onBuy: () => void }) {
   const u = IDLE_CONFIG.upgrades[id];
   const level = state.upgrades[id];
   const discount = costDiscount(state);
@@ -281,14 +298,21 @@ function UpgradeRow({ id, state, mode, onBuy }: { id: UpgradeId; state: IdleStat
   const cost = bulkCost(id, level, count, discount, upgradeScale(state, id));
   const canBuy = mode === "max" ? affordableMax > 0 : state.gold >= cost;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, best !== null && styles.bestRow]}>
       <View style={styles.iconFrame}>
         <GameIcon name={UPGRADE_ICON[id]} size={32} />
       </View>
       <View style={styles.rowBody}>
-        <Text style={styles.rowName}>
-          {u.name} <Text style={styles.rowLevel}>Lv {level}</Text>
-        </Text>
+        <View style={styles.nameLine}>
+          <Text style={styles.rowName}>
+            {u.name} <Text style={styles.rowLevel}>Lv {level}</Text>
+          </Text>
+          {best !== null ? (
+            <View style={styles.bestTag} accessible accessibilityLabel={`Best buy: does the most toward stage ${best} for the gold`}>
+              <Text style={styles.bestTagText}>BEST BUY</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.rowEffect}>{upgradeEffect(id, level, state)}</Text>
       </View>
       <Pressable disabled={!canBuy} onPress={onBuy} style={[styles.costButton, !canBuy && styles.costButtonDisabled]}>

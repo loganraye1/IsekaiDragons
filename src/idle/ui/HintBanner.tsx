@@ -61,7 +61,7 @@ function hintText(id: HintId, state: IdleState): HintText {
     case "firstFight":
       return {
         title: "Your dragon fights on its own",
-        body: "Every kill pays gold. Spend it on upgrades below to hit harder and faster. Each stage ends with a tougher foe.",
+        body: "Every kill pays gold. Spend it on upgrades below: the one tagged BEST BUY helps most for the gold. Each stage ends with a tougher foe.",
         icon: "claws"
       };
     case "companion0":

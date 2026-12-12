@@ -113,7 +113,7 @@ function CompanionRow({ element, state, mode, onBuy }: { element: IdleElement; s
   const affordableMax = companionMaxAffordable(state, element);
   const count = mode === "max" ? Math.max(1, affordableMax) : mode;
   const cost = companionBulkCost(state, element, count);
-  const canBuy = mode === "max" ? affordableMax > 0 : state.gold >= cost;
+  const canBuy = mode === "max" ? affordableMax > 0 : (state.spiritEssence ?? 0) >= cost; // spirit levels cost essence, not gold
   const bonded = companionBonded(state, element);
   const color = FLOOR_COLOR[element];
   const beats = IDLE_CONFIG.spirits.beats[element];
