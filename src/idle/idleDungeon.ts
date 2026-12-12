@@ -247,19 +247,27 @@ export function monsterStrength(index: number, room: number, kind: RoomKind) {
   return (s.base + s.perDungeon * index) * (1 + s.perRoom * room) * k;
 }
 
-/** A room's monster, built from the dragon's own numbers (without the run's skills). */
+/**
+ * A room's monster, built from the dragon's own numbers (without the run's
+ * skills). Its HP and bite match the dragon's effective damage and toughness,
+ * extras included (crits and combo; dodge, Freeze and lifesteal), so a
+ * dungeon is as hard for a fresh Hatchling as for a Dragon full of crits:
+ * the difficulty comes from the dungeon and the room, not the dragon's form.
+ */
 export function runMonster(state: IdleState, run: DungeonRun, kind: RoomKind): DragonSnapshot | null {
   const base = snapshotOf(state);
   const info = dungeonInfo(run.id);
   if (!base || !info) return null;
   const m = monsterStrength(info.index, run.room, kind);
-  const bite = rotationAverage(base) * m;
+  const hits = (1 + base.critChance * base.critBonus) * (1 + base.combo);
+  const tough = (1 + base.lifesteal) / ((1 - Math.min(0.9, base.dodge)) * (1 - Math.min(0.9, base.freeze)));
+  const bite = rotationAverage(base) * m * tough;
   return {
     ...base,
     name: kind === "boss" ? "Boss" : kind === "elite" ? "Elite" : "Monster",
     element: info.floor as IdleElement,
     spirits: {},
-    hp: base.hp * m,
+    hp: base.hp * m * hits,
     claw: bite,
     tail: 0,
     breath: kind === "boss" ? bite * D().bossBreath : 0,

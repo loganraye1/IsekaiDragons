@@ -1788,7 +1788,10 @@ function GroundPlane({ image, full, wide, width, laneCx, stripW, tileH, perspect
         const copies = wide > 1 ? 1 : full ? 2 * Math.ceil((width / 2 + Math.abs(width / 2 - laneCx)) / (stripW * kx) + 0.5) + 1 : 1;
         const cols = [full ? { x0: 0, x1: width } : { x0: laneCx - hw, x1: laneCx + hw }];
         return (
-          <Animated.View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH, opacity, transform: [{ translateX: bandBend(bendScroll, ym, bendLoop, geom) }] }}>
+          // A solid slice reaches 1 px into the one above (the same strip carries on there,
+          // so it can't be seen): when the screen shakes by part of a pixel, the joins
+          // would otherwise open into thin lines. Fading slices don't (doubled alpha shows).
+          <Animated.View key={i} style={{ position: "absolute", left: 0, right: 0, bottom: Ya, height: bandH + (opacity >= 0.999 ? 1 : 0), opacity, transform: [{ translateX: bandBend(bendScroll, ym, bendLoop, geom) }] }}>
             {cols.map((c, j) => {
               const x0 = px(c.x0);
               const x1 = px(c.x1);

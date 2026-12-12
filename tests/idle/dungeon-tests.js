@@ -91,10 +91,10 @@ const play = (st, pick = (o) => o[0]) => {
   // The curve's shape, at a fixed reference strength for this test dragon (the
   // real difficulty, for a geared player, is tuned with the timeline sim).
   const real = IDLE_CONFIG.dungeon.strength.base;
-  IDLE_CONFIG.dungeon.strength.base = 0.37;
+  IDLE_CONFIG.dungeon.strength.base = 0.31;
   const rates = ["light:0", "earth:0", "dark:5"].map((id) => rate(id));
   IDLE_CONFIG.dungeon.strength.base = real;
   console.log("clear rates (random picks):", rates.map((r) => (r * 100).toFixed(0) + "%").join(" "));
-  ok(rates[0] >= 0.55 && rates[0] <= 0.9 && rates[1] >= 0.4 && rates[2] >= 0.08 && rates[2] <= 0.35, "random picks: the first dungeon mostly cleared, the last rarely");
+  ok(rates[0] >= 0.6 && rates[0] <= 0.98 && rates[1] >= 0.4 && rates[2] >= 0.08 && rates[2] <= 0.35, "random picks: the first dungeon mostly cleared, the last rarely");
   console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
 })();

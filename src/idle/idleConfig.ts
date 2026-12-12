@@ -460,7 +460,7 @@ export const IDLE_CONFIG = {
     // the dungeon's index (0..29), x (1 + perRoom x room); elites and the boss more.
     // Tuned in tests/idle/dungeon-tests.js: random skill picks clear the first dungeon
     // about 70% of the time, the middle 60%, the last 20% (good picks 95/90/40).
-    strength: { base: 0.6, perDungeon: 0.0035, perRoom: 0.035, elite: 1.3, boss: 1.55 },
+    strength: { base: 0.38, perDungeon: 0.006, perRoom: 0.035, elite: 1.3, boss: 1.55 },
     bossBreath: 2.5, // the boss breathes for this x its bite every breathEvery-th turn
     rest: 0.35, // a rest heals this share of max HP
     keys: { daily: 3, max: 5, adPerDay: 2, stoneCost: 30 },

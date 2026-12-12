@@ -242,6 +242,7 @@ function runDungeons(state, clock, rng) {
       if (!run) break;
       if (run.result) {
         if (run.result === "won") { DUNGEON_LOG.clears += 1; if (first) DUNGEON_LOG.firstWins += 1; }
+        if (first && process.argv.includes("--dungeons")) console.log(`  first try ${pick.id.padEnd(8)} tier ${state.tier} stage ${state.stage}: ${run.result} at room ${run.room + 1}/${run.rooms.length}, hp ${Math.round(run.hp * 100)}%`);
         state = Dg.endRun(state);
         break;
       }
@@ -325,6 +326,10 @@ function run(seed) {
     clock = next;
     if (clock / DAY > MAX_DAYS) break;
     // Check in.
+    if (process.argv.includes("--checkins")) {
+      const u = state.upgrades;
+      console.log(`day ${(clock / DAY - START / DAY).toFixed(2).padStart(6)}  tier ${state.tier}  stage ${String(state.stage).padStart(4)}  best ${String(state.stats.bestStage).padStart(4)}  gold ${state.gold.toExponential(1)}  claws ${u.claws} tail ${u.tail} breath ${u.breath} scales ${u.scales ?? 0}  defeats ${state.stats.defeats ?? 0}${state.retreated ? "  FARMING" : ""}`);
+    }
     if (doCheckIn()) break;
     if (playOpen(CHECKIN_SECONDS, 10)) break;
     if (doCheckIn()) break;
