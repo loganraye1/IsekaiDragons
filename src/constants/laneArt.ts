@@ -33,7 +33,7 @@ export const introArt: Partial<Record<string, ImageSourcePropType>> = {
   // "granite-brute": require("../../assets/enemies/intro/granite-brute.png"),
 };
 
-/** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young). */
+/** The dragon seen from behind, facing up the lane, by "<element>-<stage>" (stage: hatchling, drake, young), or "<element>-<stage>-<form>" for one form's own. */
 export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-hatchling": require("../../assets/dragons/lane/fire-hatchling.png"),
   "water-hatchling": require("../../assets/dragons/lane/water-hatchling.png"),
@@ -41,7 +41,13 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "light-hatchling": require("../../assets/dragons/lane/light-hatchling.png"),
   "dark-hatchling": require("../../assets/dragons/lane/dark-hatchling.png"),
   "fire-drake": require("../../assets/dragons/lane/fire-drake.png"),
-  "water-drake": require("../../assets/dragons/lane/water-drake.png")
+  "water-drake": require("../../assets/dragons/lane/water-drake.png"),
+  // Per form (guardian, raider, mystic); a form without one uses its stage's.
+  "fire-drake-guardian": require("../../assets/dragons/lane/fire-drake-guardian.png"),
+  "fire-drake-raider": require("../../assets/dragons/lane/fire-drake-raider.png"),
+  "fire-drake-mystic": require("../../assets/dragons/lane/fire-drake-mystic.png"),
+  "dark-drake-guardian": require("../../assets/dragons/lane/dark-drake-guardian.png"),
+  "dark-drake-raider": require("../../assets/dragons/lane/dark-drake-raider.png")
 };
 
 /**
