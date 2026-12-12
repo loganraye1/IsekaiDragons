@@ -47,7 +47,13 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "fire-drake-raider": require("../../assets/dragons/lane/fire-drake-raider.png"),
   "fire-drake-mystic": require("../../assets/dragons/lane/fire-drake-mystic.png"),
   "dark-drake-guardian": require("../../assets/dragons/lane/dark-drake-guardian.png"),
-  "dark-drake-raider": require("../../assets/dragons/lane/dark-drake-raider.png")
+  "dark-drake-raider": require("../../assets/dragons/lane/dark-drake-raider.png"),
+  "earth-drake-guardian": require("../../assets/dragons/lane/earth-drake-guardian.png"),
+  "earth-drake-raider": require("../../assets/dragons/lane/earth-drake-raider.png"),
+  "earth-drake-mystic": require("../../assets/dragons/lane/earth-drake-mystic.png"),
+  "light-drake-guardian": require("../../assets/dragons/lane/light-drake-guardian.png"),
+  "light-drake-raider": require("../../assets/dragons/lane/light-drake-raider.png"),
+  "light-drake-mystic": require("../../assets/dragons/lane/light-drake-mystic.png")
 };
 
 /**
