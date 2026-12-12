@@ -113,9 +113,9 @@ export function SceneryBack({ floor, stage, width, height, laneCx, horizonY }: P
             resizeMode="cover"
             style={{ position: "absolute", left: skyBox.left, top: skyBox.top, width: skyBox.w, height: skyBox.h, transform: perspective(v.t, skyZ, skyBox, laneCx, horizonY) }}
           />
-          {landmarks.length > 0 ? (
+          {landmarks.length > 0 && landmarks[v.zone % landmarks.length] ? (
             <Animated.Image
-              source={landmarks[v.zone % landmarks.length]}
+              source={landmarks[v.zone % landmarks.length] as ImageSourcePropType}
               resizeMode="contain"
               style={{ position: "absolute", left: lmBox.left, top: lmBox.top, width: L, height: L, transform: perspective(v.t, LANDMARK_Z, lmBox, laneCx, horizonY) }}
             />
