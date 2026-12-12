@@ -163,6 +163,9 @@ function RunPanel({ idle, run, fighting, fightKey }: { idle: IdleLoop; run: Dung
   const [leaving, setLeaving] = useState(false);
   const room = currentRoom(run);
   const reward = runReward(state);
+  // While a fight replays, show the HP it started with, not how it ended.
+  const replay = useReplay();
+  const hp = fighting && replay?.startHp ? replay.startHp[0] / replay.me.hp : run.hp;
 
   const enter = () => {
     let out: RoomOutcome | null = null;
@@ -207,9 +210,9 @@ function RunPanel({ idle, run, fighting, fightKey }: { idle: IdleLoop; run: Dung
           </Text>
         </View>
         <View style={styles.track}>
-          <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, run.hp)) * 100}%`, backgroundColor: run.hp > 0.5 ? "#6fe39a" : run.hp > 0.25 ? "#ffd25e" : "#ff6b7d" }]} />
+          <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, hp)) * 100}%`, backgroundColor: hp > 0.5 ? "#6fe39a" : hp > 0.25 ? "#ffd25e" : "#ff6b7d" }]} />
         </View>
-        <Text style={styles.muted}>HP {Math.round(run.hp * 100)}%</Text>
+        <Text style={styles.muted}>HP {Math.round(hp * 100)}%</Text>
         {Object.keys(run.skills).length ? (
           <View style={styles.chips}>
             {(Object.entries(run.skills) as [keyof typeof SKILLS, number][]).map(([id, lv]) => (
