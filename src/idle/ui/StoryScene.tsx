@@ -27,7 +27,7 @@ const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
   offers: sceneImages.chapter9Dark,
   memory: sceneImages.lightMeadow,
   heralds: dungeonBackdrop("water"),
-  voidnest: sceneImages.chapter10Dark,
+  voidnest: require("../../../assets/story/chapters/voidnest.jpg"),
   nightmare: dungeonBackdrop("dark"),
   choice: require("../../../assets/story/chapters/choice.jpg"),
   epilogue: require("../../../assets/story/chapters/epilogue.jpg")
