@@ -26,11 +26,46 @@ const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
   rises: sceneImages.chapter7Fire,
   offers: sceneImages.chapter9Dark,
   memory: sceneImages.lightMeadow,
-  heralds: sceneImages.chapter4Water,
+  heralds: dungeonBackdrop("water"),
   voidnest: sceneImages.chapter10Dark,
-  nightmare: sceneImages.boss,
-  choice: require("../../../assets/comic/ComicIntroPanel3.png"),
-  epilogue: require("../../../assets/title/title-art.jpg")
+  nightmare: dungeonBackdrop("dark"),
+  choice: require("../../../assets/story/chapters/choice.jpg"),
+  epilogue: require("../../../assets/story/chapters/epilogue.jpg")
+};
+// A cut-out painting shown over a chapter's backdrop.
+const CHAPTER_SUBJECT: Partial<Record<ChapterId, ImageSourcePropType>> = {
+  memory: require("../../../assets/story/chapters/memory.png"),
+  heralds: require("../../../assets/story/chapters/heralds.png"),
+  nightmare: require("../../../assets/story/chapters/nightmare.png"),
+  // Wide: both roads in full (the island cut out), over the painting zoomed in.
+  choice: require("../../../assets/story/chapters/choice-island.png")
+};
+
+// A beat's own art: a full painting (bg; null = plain dark), or a cut-out
+// (subject) over the floor's sky. "<beat>:<destiny>" picks by the road chosen.
+// Beats without one show their landmark over the floor's sky.
+type BeatArt = { bg?: ImageSourcePropType | null; subject?: ImageSourcePropType };
+const STALL = require("../../../assets/story/beats/grizzle-stall.png");
+const CAMP = require("../../../assets/story/beats/dawn-camp.jpg");
+const VESPER = require("../../../assets/story/beats/vesper.jpg");
+const HERALD = require("../../../assets/story/beats/herald-watching.jpg");
+const OLD_LIFE = require("../../../assets/story/beats/old-life.png");
+const BEAT_ART: Record<string, BeatArt> = {
+  "tide-grizzle": { subject: STALL },
+  "earth-grizzle": { subject: STALL },
+  "fire-forge": { subject: STALL },
+  "dark-grizzle": { subject: STALL },
+  "earth-maren": { bg: CAMP },
+  "fire-maren": { bg: CAMP },
+  "dark-ally:hero": { bg: CAMP },
+  "fire-voice": { bg: VESPER },
+  "dark-ally:demon": { bg: VESPER },
+  "fire-formation": { bg: HERALD },
+  "dark-bow": { bg: HERALD },
+  "tide-freed": { bg: require("../../../assets/story/beats/guardian-falls.jpg") },
+  "dark-crack": { bg: require("../../../assets/story/beats/rift-crack.jpg") },
+  "earth-flash": { bg: null, subject: OLD_LIFE },
+  "fire-flash": { bg: null, subject: OLD_LIFE }
 };
 import type { IdleLoop } from "../useIdleLoop";
 import StoryPortrait, { SPEAKER_COLOR } from "./StoryPortrait";
@@ -42,7 +77,12 @@ export default function StoryScene({ idle, chapter, beat, replay = false, onClos
   const info = index >= 0 ? CHAPTERS[index] : null;
   // The script is fixed when the scene opens (a destiny chosen mid-scene doesn't rewrite it).
   const [lines] = useState(() => (b ? b.lines(contextOf(state)) : chapter ? chapterLines(chapter, contextOf(state)) : []));
-  const landmark = b ? landmarkArt(b.floor, b.zone) : null;
+  const [destiny] = useState(() => storyOf(state).destiny);
+  const beatArt = b ? (BEAT_ART[`${b.id}:${destiny}`] ?? BEAT_ART[b.id] ?? null) : null;
+  const backdrop = b ? (beatArt && "bg" in beatArt ? beatArt.bg ?? null : dungeonBackdrop(b.floor)) : CHAPTER_ART[chapter ?? "shell"];
+  // A cut-out over the backdrop: the beat's own, else its landmark (smaller, on the horizon); a chapter's painting.
+  const subject = b ? (beatArt ? beatArt.subject ?? null : landmarkArt(b.floor, b.zone)) : chapter ? CHAPTER_SUBJECT[chapter] ?? null : null;
+  const big = !b || !!beatArt;
   const [i, setI] = useState(0);
   const [reply, setReply] = useState<Line | null>(null);
   const fade = useRef(new Animated.Value(0)).current;
@@ -91,16 +131,22 @@ export default function StoryScene({ idle, chapter, beat, replay = false, onClos
 
   return (
     <View style={styles.overlay}>
-      <Animated.Image
-        source={b ? dungeonBackdrop(b.floor) : CHAPTER_ART[chapter ?? "shell"]}
-        resizeMode="cover"
-        style={{ position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }}
-      />
-      {landmark ? (
+      {backdrop ? (
         <Animated.Image
-          source={landmark}
+          source={backdrop}
+          resizeMode="cover"
+          style={{ position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }}
+        />
+      ) : null}
+      {subject ? (
+        <Animated.Image
+          source={subject}
           resizeMode="contain"
-          style={{ position: "absolute", left: width * 0.1, top: height * 0.3, width: width * 0.8, height: height * 0.42, transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }}
+          style={
+            big
+              ? { position: "absolute", left: width * 0.03, top: height * 0.15, width: width * 0.94, height: height * 0.56, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }
+              : { position: "absolute", left: width * 0.1, top: height * 0.3, width: width * 0.8, height: height * 0.42, transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }
+          }
         />
       ) : null}
       {/* Dark only where the words are: the title up top, the dialogue below. */}
