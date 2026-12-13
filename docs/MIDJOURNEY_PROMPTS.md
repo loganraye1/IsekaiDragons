@@ -438,6 +438,8 @@ strength about 40, and use `--iw 2 --v 7`.
 
 ### Young forms still to do (24)
 
+A step-by-step checklist with the exact file to open, prompt and save name for each: `docs/YOUNG_BACK_VIEWS.md`.
+
 Front art is `assets/dragons/<element>/young/<elemental|physical>-<form>.png`; save the edit
 as `<element>-young-<elemental|physical>-<form>.png`.
 
