@@ -75,6 +75,7 @@ import StoryScene from "../idle/ui/StoryScene";
 import EvolveCeremony, { type EvolveForm } from "../idle/ui/EvolveCeremony";
 import { SIGNATURE } from "../idle/idleElements";
 import { dueChapter, type ChapterId } from "../idle/idleStory";
+import { beatInfo, dueBeat } from "../idle/idleBeats";
 import CloudConflict from "../idle/ui/CloudConflict";
 import EnemyIntroHost from "../idle/ui/EnemyIntro";
 
@@ -88,7 +89,8 @@ export default function IdleScreen() {
   const [replayIntro, setReplayIntro] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
   // A chapter read again from the Journal.
-  const [reading, setReading] = useState<ChapterId | null>(null);
+  // A chapter or story beat id.
+  const [reading, setReading] = useState<string | null>(null);
   // An Evolve plays full screen (EvolveCeremony): spotted as the form going up
   // one step in the same life, its path one longer (a load or Rebirth isn't one).
   const [evolving, setEvolving] = useState<{ from: EvolveForm; to: EvolveForm } | null>(null);
@@ -134,7 +136,9 @@ export default function IdleScreen() {
   const choosingTemperament = temperamentDue(idle.state);
   // A story chapter plays when reached (after the away report and a relic pick); tips and the temperament prompt wait for it.
   const chapter = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer ? dueChapter(idle.state) : null;
-  const hint = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueHint(idle.state) : null;
+  // A story beat (a short moment between chapters) plays the same way, when no chapter is waiting.
+  const beat = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueBeat(idle.state) : null;
+  const hint = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !beat ? dueHint(idle.state) : null;
   useEffect(() => {
     const t = hint?.tab;
     if (t && t !== tab) setDots((d) => (d.includes(t) ? d : [...d, t]));
@@ -142,14 +146,14 @@ export default function IdleScreen() {
   }, [hint?.id]);
   const [mode, setMode] = useState<BuyMode>(1);
   // Kindle's guided first taps (first life only); a tip on screen goes first.
-  const coach = idle.ready && !hint && !chapter && !idle.offlineReport && !idle.state.relicOffer ? coachStep(idle.state) : null;
+  const coach = idle.ready && !hint && !chapter && !beat && !idle.offlineReport && !idle.state.relicOffer ? coachStep(idle.state) : null;
   const { width, height } = useWindowDimensions();
 
   // Feedback questions: one at a time, only when nothing else is asking for attention.
   const [openedAt] = useState(() => Date.now());
   const [question, setQuestion] = useState<FeedbackQuestion | null>(null);
   useEffect(() => void flushFeedback(), []);
-  const quiet = idle.ready && !evolving && prefsLoaded && prefs.feedbackPrompts && !hint && !chapter && !reading && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !idle.cloud.conflict;
+  const quiet = idle.ready && !evolving && prefsLoaded && prefs.feedbackPrompts && !hint && !chapter && !beat && !reading && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !idle.cloud.conflict;
   const dueQuestion = quiet && !question ? dueFeedback(idle.state, prefs.feedbackAsked, prefs.feedbackLastAt, openedAt, Date.now()) : null;
   useEffect(() => {
     if (!dueQuestion) return;
@@ -274,7 +278,7 @@ export default function IdleScreen() {
           />
         ) : null}
         {/* Why the dragon was knocked back, and the upgrade that wins the stage back. Over the fight only, after any tip. */}
-        <KnockCard idle={idle} stageHeight={stageHeight} held={!!scene || !!hint || !!chapter || !!reading || !!idle.offlineReport || !!idle.state.relicOffer || choosingTemperament || !!question} />
+        <KnockCard idle={idle} stageHeight={stageHeight} held={!!scene || !!hint || !!chapter || !!beat || !!reading || !!idle.offlineReport || !!idle.state.relicOffer || choosingTemperament || !!question} />
         {question && quiet ? <FeedbackPrompt prompt={question} state={idle.state} bottom={72} onDone={() => setQuestion(null)} /> : null}
         <OfflineReport idle={idle} />
         <RelicOffer idle={idle} />
@@ -282,8 +286,14 @@ export default function IdleScreen() {
         <CloudConflict idle={idle} />
       </View>
       {/* A new enemy's intro: only over the fight, and never on top of another prompt. */}
-      <EnemyIntroHost idle={idle} active={!evolving && !scene && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !reading && !idle.cloud.conflict} />
-      {reading ? <StoryScene key={`read-${reading}`} idle={idle} chapter={reading} replay onClose={() => setReading(null)} /> : chapter ? <StoryScene key={chapter.id} idle={idle} chapter={chapter.id} /> : null}
+      <EnemyIntroHost idle={idle} active={!evolving && !scene && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !beat && !reading && !idle.cloud.conflict} />
+      {reading ? (
+        <StoryScene key={`read-${reading}`} idle={idle} {...(beatInfo(reading) ? { beat: reading } : { chapter: reading as ChapterId })} replay onClose={() => setReading(null)} />
+      ) : chapter ? (
+        <StoryScene key={chapter.id} idle={idle} chapter={chapter.id} />
+      ) : beat ? (
+        <StoryScene key={beat.id} idle={idle} beat={beat.id} />
+      ) : null}
       {evolving ? <EvolveCeremony from={evolving.from} to={evolving.to} color={SIGNATURE[evolving.to.element ?? "fire"].color} onDone={() => setEvolving(null)} /> : null}
     </SafeAreaView>
   );

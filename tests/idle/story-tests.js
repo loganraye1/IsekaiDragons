@@ -95,6 +95,46 @@ const T = loadTs("idleStory"), H = loadTs("idleHints"), EV = loadTs("idleEvents"
   const lastLine = (id) => { const l = T.chapterLines(id, { element: "fire", temperament: null, destiny: null }); return l[l.length - 1]; };
   ok(lastLine("gate").who === "kindle" && lastLine("gate").text.includes("Uncommon") && lastLine("drake").text.includes("Rare") && lastLine("rises").text.includes("Legendary") && lastLine("memory").text.includes("Mythic"), "Kindle announces each new Forge rarity");
   ok(!lastLine("shell").text.includes("Forge") && !lastLine("offers").text.includes("Forge"), "other chapters don't");
+  // Story beats between the chapters
+  const B = loadTs("idleBeats");
+  const zoneNames = new Set(); let badB = 0;
+  for (const b of B.BEATS) {
+    zoneNames.add(b.id);
+    const ai = ids.indexOf(b.after), bi = ids.indexOf(b.before);
+    if (ai < 0 || bi <= ai || b.zone < 0 || b.zone >= IDLE_CONFIG.zones.landmarks || !IDLE_CONFIG.floors.includes(b.floor)) badB++;
+    for (const temperament of [null, ...IDLE_CONFIG.egg.temperamentOrder]) for (const destiny of [null, "hero", "demon"]) {
+      const l = b.lines({ element: "fire", temperament, destiny });
+      if (l.length < 2 || l.length > 5 || l.some((x) => !x.text || !(x.who in T.SPEAKER_NAME) || /undefined|${/.test(x.text))) badB++;
+    }
+  }
+  ok(badB === 0 && zoneNames.size === B.BEATS.length && B.BEATS.length >= 18, `${B.BEATS.length} story beats, each 2-5 lines, between two chapters, at a real landmark`);
+  const after = (ch) => ids.slice(0, ids.indexOf(ch) + 1);
+  const drakeBase = { ...dragon(), story: { seen: after("drake"), destiny: null, beats: [] }, stats: { ...dragon().stats, guardiansBeaten: ["light:0", "water:0"] } };
+  ok(B.dueBeat(drakeBase) === null, "no beat until its landmark's guardian falls");
+  const g1 = { ...drakeBase, stats: { ...drakeBase.stats, guardiansBeaten: [...drakeBase.stats.guardiansBeaten, "water:1"] } };
+  ok(B.dueBeat(g1)?.id === "tide-grizzle", "beating the Coral Reach guardian as a Drake: Grizzle turns up");
+  const g1s = B.markBeatSeen(g1, "tide-grizzle");
+  ok(B.dueBeat(g1s) === null && g1s.story.beats.join() === "tide-grizzle" && B.markBeatSeen(g1s, "tide-grizzle") === g1s, "a beat plays once");
+  const two = { ...g1, stats: { ...g1.stats, guardiansBeaten: [...g1.stats.guardiansBeaten, "water:3"] } };
+  ok(B.dueBeat(two).id === "tide-grizzle" && B.dueBeat(B.markBeatSeen(two, "tide-grizzle")).id === "tide-freed", "two at once play in story order");
+  ok(B.dueBeat({ ...g1, story: { ...g1.story, seen: after("remember") } }) === null, "a beat's moment passes once the next chapter has played");
+  ok(B.dueBeat({ ...g1, story: { ...g1.story, seen: after("gate") } }) === null, "and it never plays before its own chapter");
+  ok(B.dueBeat({ ...g1, phase: "egg" }) === null, "beats play in the fight only");
+  // A save from before beats: only the latest one, the rest filed
+  const preBeat = { ...two, story: { seen: after("drake"), destiny: null } };
+  ok(B.dueBeat(preBeat).id === "tide-freed", "an older save plays only the latest beat it has reached");
+  const oldDone = B.markBeatSeen(preBeat, "tide-freed");
+  ok(B.dueBeat(oldDone) === null && oldDone.story.beats.includes("tide-grizzle"), "...and files the ones before it");
+  ok(S.createIdleState(0).story.beats.length === 0, "new saves start with an empty beat list");
+  // Saved and cleaned
+  ok(JSON.stringify(T.cleanStory({ seen: ["shell"], destiny: null, beats: ["tide-grizzle", "nope", 3, "tide-grizzle"] }).beats) === JSON.stringify(["tide-grizzle"]) && T.cleanStory({ seen: [], destiny: null }).beats === undefined, "beat lists are cleaned on load");
+  // The destiny shapes the first beat in the dark
+  const ally = (d) => B.BEATS.find((b) => b.id === "dark-ally").lines({ element: "fire", temperament: null, destiny: d }).map((l) => l.who);
+  ok(ally("hero").includes("seraphine") && ally("demon").includes("vesper"), "your destiny's ally meets you in the dark");
+  // Vesper isn't named before Two Offers
+  const early = B.BEATS.filter((b) => ids.indexOf(b.before) <= ids.indexOf("offers"));
+  ok(!early.some((b) => b.lines({ element: "fire", temperament: null, destiny: null }).some((l) => l.who === "vesper" || /Vesper/.test(l.text))), "Vesper stays a voice in the dark until Two Offers");
+
   // Loadout Gear Score
   const Gr = loadTs("idleGear");
   let g = { ...dragon(), forge: { ...Gr.createForge(), ore: 100 } };

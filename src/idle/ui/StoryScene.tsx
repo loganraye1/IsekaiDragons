@@ -2,6 +2,8 @@
 // slowly drifting, behind a dialogue box, one line per tap (Kindle and the story's people speak; the
 // narrator has no portrait). "Two Offers" ends with the destiny choice the
 // first time. Playing or skipping files the chapter in the Journal.
+// A story beat (idleBeats) plays the same way, headed by its landmark's name,
+// over the floor's sky with the landmark in front.
 
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
@@ -11,6 +13,9 @@ import { uiTheme } from "../../constants/theme";
 import { elementTheme } from "../../content";
 import { IDLE_CONFIG, type DestinyId } from "../idleConfig";
 import { CHAPTERS, SPEAKER_NAME, canChooseDestiny, chapterLines, chooseDestiny, contextOf, destinyReply, markChapterSeen, storyOf, type ChapterId, type Line } from "../idleStory";
+import { beatInfo, markBeatSeen } from "../idleBeats";
+import { dungeonBackdrop, landmarkArt } from "../dungeonVisuals";
+import { zoneName } from "../idleZones";
 
 // Each chapter's art (the chapter paintings, the opening comic, the title art).
 const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
@@ -30,12 +35,14 @@ const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
 import type { IdleLoop } from "../useIdleLoop";
 import StoryPortrait, { SPEAKER_COLOR } from "./StoryPortrait";
 
-export default function StoryScene({ idle, chapter, replay = false, onClose }: { idle: IdleLoop; chapter: ChapterId; replay?: boolean; onClose?: () => void }) {
+export default function StoryScene({ idle, chapter, beat, replay = false, onClose }: { idle: IdleLoop; chapter?: ChapterId; beat?: string; replay?: boolean; onClose?: () => void }) {
   const { state } = idle;
-  const index = CHAPTERS.findIndex((c) => c.id === chapter);
-  const info = CHAPTERS[index];
+  const b = beat ? beatInfo(beat) : null;
+  const index = b ? -1 : CHAPTERS.findIndex((c) => c.id === chapter);
+  const info = index >= 0 ? CHAPTERS[index] : null;
   // The script is fixed when the scene opens (a destiny chosen mid-scene doesn't rewrite it).
-  const [lines] = useState(() => chapterLines(chapter, contextOf(state)));
+  const [lines] = useState(() => (b ? b.lines(contextOf(state)) : chapter ? chapterLines(chapter, contextOf(state)) : []));
+  const landmark = b ? landmarkArt(b.floor, b.zone) : null;
   const [i, setI] = useState(0);
   const [reply, setReply] = useState<Line | null>(null);
   const fade = useRef(new Animated.Value(0)).current;
@@ -51,7 +58,7 @@ export default function StoryScene({ idle, chapter, replay = false, onClose }: {
     loop.start();
     return () => loop.stop();
   }, [drift]);
-  const offerChoice = chapter === "offers" && !replay && storyOf(state).destiny === null && canChooseDestiny(state);
+  const offerChoice = !b && chapter === "offers" && !replay && storyOf(state).destiny === null && canChooseDestiny(state);
   const choosing = offerChoice && i >= lines.length && !reply;
   const line: Line | null = reply ?? (i < lines.length ? lines[i] : null);
 
@@ -61,7 +68,7 @@ export default function StoryScene({ idle, chapter, replay = false, onClose }: {
   }, [i, reply, fade]);
 
   const finish = () => {
-    if (!replay) idle.updateArena((s) => markChapterSeen(s, chapter));
+    if (!replay) idle.updateArena((s) => (b ? markBeatSeen(s, b.id) : chapter ? markChapterSeen(s, chapter) : s));
     onClose?.();
   };
   const next = () => {
@@ -85,16 +92,23 @@ export default function StoryScene({ idle, chapter, replay = false, onClose }: {
   return (
     <View style={styles.overlay}>
       <Animated.Image
-        source={CHAPTER_ART[chapter]}
+        source={b ? dungeonBackdrop(b.floor) : CHAPTER_ART[chapter ?? "shell"]}
         resizeMode="cover"
         style={{ position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }}
       />
+      {landmark ? (
+        <Animated.Image
+          source={landmark}
+          resizeMode="contain"
+          style={{ position: "absolute", left: width * 0.1, top: height * 0.3, width: width * 0.8, height: height * 0.42, transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }}
+        />
+      ) : null}
       {/* Dark only where the words are: the title up top, the dialogue below. */}
       <LinearGradient colors={["rgba(7,5,13,0.75)", "rgba(7,5,13,0)", "rgba(7,5,13,0)", "rgba(7,5,13,0.85)"]} locations={[0, 0.22, 0.55, 0.9]} style={StyleSheet.absoluteFill} />
       <View style={styles.top}>
         <View>
-          <Text style={styles.kicker}>CHAPTER {index + 1}</Text>
-          <Text style={styles.title}>{info.title}</Text>
+          <Text style={styles.kicker}>{b ? zoneName(b.floor, b.zone).toUpperCase() : `CHAPTER ${index + 1}`}</Text>
+          <Text style={styles.title}>{b ? b.title : info?.title}</Text>
         </View>
         {!choosing ? (
           <Pressable onPress={skip} hitSlop={12} accessibilityRole="button">

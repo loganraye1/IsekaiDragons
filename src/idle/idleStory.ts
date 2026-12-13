@@ -14,8 +14,10 @@ import { rarityUnlockedBy } from "./idleGear";
 import type { IdleState } from "./idleState";
 
 import { CHAPTERS, everAncient, type ChapterId } from "./idleChapters";
+import { BEATS } from "./idleBeats";
 export { CHAPTERS, type ChapterId };
-export type StoryState = { seen: ChapterId[]; destiny: DestinyId | null };
+// beats: story beats played (idleBeats); missing on saves from before them.
+export type StoryState = { seen: ChapterId[]; destiny: DestinyId | null; beats?: string[] };
 export type Speaker = "narrator" | "kindle" | "grizzle" | "maren" | "seraphine" | "vesper" | "herald" | "echo" | "nightmare";
 export type Mood = "happy" | "excited" | "surprised" | "thinking" | "wink" | "calm";
 export type Line = { who: Speaker; text: string; mood?: Mood };
@@ -90,7 +92,10 @@ export function cleanStory(raw: unknown): StoryState | undefined {
   const ids = CHAPTERS.map((c) => c.id);
   const seen = Array.isArray(o.seen) ? [...new Set(o.seen.filter((x): x is ChapterId => typeof x === "string" && ids.includes(x as ChapterId)))] : [];
   const destiny = typeof o.destiny === "string" && o.destiny in D() ? (o.destiny as DestinyId) : null;
-  return { seen, destiny };
+  if (!Array.isArray(o.beats)) return { seen, destiny };
+  const beatIds = BEATS.map((b) => b.id);
+  const beats = [...new Set(o.beats.filter((x): x is string => typeof x === "string" && beatIds.includes(x)))];
+  return { seen, destiny, beats };
 }
 
 /**

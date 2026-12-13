@@ -128,8 +128,18 @@ a spectral ancient female dragon made of soft lavender light curled protectively
 
 ## 3. Story beat vignettes (3:2, 1344 × 896)
 
-Small moments between the chapters (the new beats I'm adding). They show behind a few lines, so
-they can be simpler than the chapter paintings.
+Small moments between the chapters (`src/idle/idleBeats.ts`). They show behind a few lines, so
+they can be simpler than the chapter paintings. Until a beat has its own picture it shows its
+landmark over the floor's sky. Which picture goes with which beat:
+
+- Grizzle's stall: Following the Ore, Bad for Business, The Old Forge, Where There's Ore
+- Dawn Order camp: The Dawn Order, A Message from Seraphine, Your Road (Hero)
+- Vesper's shadow: A Voice in the Roots, The Same Warm Voice, Your Road (Demon Lord)
+- Herald watching: Something in the Trench, Friends, Waiting
+- A slime freed: What the Rift Took, Going Home, The Lost
+- The Rift's crack: Too Big for the Shell
+- A flash of the old life: Rain on a Window, Burnt Toast
+- A guardian falls: Where She Slept, Night's End (or the chapter 12 painting)
 
 | Save as | Moment | Prompt |
 |---|---|---|

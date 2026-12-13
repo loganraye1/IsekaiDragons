@@ -15,7 +15,6 @@ import AchievementList from "./AchievementList";
 import BountyList from "./BountyList";
 import CodexList from "./CodexList";
 import JournalList from "./JournalList";
-import type { ChapterId } from "../idleStory";
 import DailyCard from "./DailyCard";
 import { dailiesOpen } from "../idleUnlocks";
 
@@ -50,7 +49,7 @@ export default function StatsTab({
   onView: (v: StatsView) => void;
   onClaim: (index: number) => void;
   onClaimDaily: () => void;
-  onRead: (id: ChapterId) => void;
+  onRead: (id: string) => void; // a chapter or story beat id
 }) {
   return (
     <View style={styles.root}>
