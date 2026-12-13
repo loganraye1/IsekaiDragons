@@ -1,5 +1,6 @@
 // Settings > Cloud save: backup status, adding an email + password to keep the
-// save safe, and signing in on another device.
+// save safe, signing in on another device, and deleting the account (Apple
+// requires that in the app: it deletes the cloud save and starts over here).
 
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -23,6 +24,7 @@ export default function CloudSaveCard({ cloud }: { cloud: IdleLoop["cloud"] }) {
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { status } = cloud;
 
   if (!cloud.available) {
@@ -99,6 +101,37 @@ export default function CloudSaveCard({ cloud }: { cloud: IdleLoop["cloud"] }) {
         </View>
       )}
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+
+      {deleting ? (
+        <View style={styles.danger}>
+          <Text style={styles.dangerTitle}>Delete your account?</Text>
+          <Text style={styles.muted}>
+            This deletes your account{status.email ? ` (${status.email})` : ""} and your cloud save from our server, and starts a new game on this device. It can't be undone. Purchases stay with your Apple ID: "Restore Purchases" below brings back the one-time ones.
+          </Text>
+          <View style={styles.buttons}>
+            <Pressable
+              style={[styles.button, styles.dangerButton]}
+              disabled={status.busy}
+              accessibilityRole="button"
+              onPress={async () => {
+                setMsg(null);
+                const err = await cloud.deleteAccount();
+                setDeleting(false);
+                setMsg(err ?? "Your account and cloud save were deleted. You're starting fresh.");
+              }}
+            >
+              {status.busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.buttonText}>Delete everything</Text>}
+            </Pressable>
+            <Pressable style={styles.button} onPress={() => setDeleting(false)} accessibilityRole="button">
+              <Text style={styles.buttonText}>Keep my account</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => { setDeleting(true); setMode("none"); setMsg(null); }} accessibilityRole="button" style={styles.deleteLink}>
+          <Text style={styles.deleteText}>Delete account</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -121,6 +154,11 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: c.gold, borderColor: c.gold },
   primaryText: { color: "#1a1030", fontWeight: "900" },
   form: { gap: 8 },
+  danger: { gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 10 },
+  dangerTitle: { color: "#ff8f9c", fontSize: 15, fontWeight: "800" },
+  dangerButton: { backgroundColor: c.danger, borderColor: c.danger },
+  deleteLink: { alignSelf: "flex-start", paddingVertical: 4 },
+  deleteText: { color: "#ff8f9c", fontSize: 12, fontWeight: "700", textDecorationLine: "underline" },
   formTitle: { color: c.text, fontSize: 15, fontWeight: "800" },
   input: { color: c.text, fontSize: 15, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: "rgba(0,0,0,0.35)", borderWidth: 1, borderColor: c.border }
 });

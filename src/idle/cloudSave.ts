@@ -67,6 +67,15 @@ async function writeMeta(m: Meta) {
 }
 
 /** When this device last backed up (ms), if ever. */
+/** Forget what this device knows about its cloud save (after the account is deleted). */
+export async function forgetCloud() {
+  try {
+    await AsyncStorage.removeItem(META_KEY);
+  } catch {
+    // nothing kept
+  }
+}
+
 export async function lastBackupAt() {
   return (await readMeta())?.lastBackupAt ?? 0;
 }

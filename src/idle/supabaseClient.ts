@@ -140,6 +140,32 @@ export async function signInWithEmail(email: string, password: string) {
   }
 }
 
+/**
+ * Delete this player's account and everything stored with it on the server
+ * (supabase/delete-account.sql; Apple requires account deletion in the app),
+ * then forget the session on this device.
+ */
+export async function deleteAccount() {
+  try {
+    await rest("rpc/delete_my_account", { method: "POST", body: {} });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    throw new Error(/(404)/.test(msg) ? "Account deletion isn't set up on the server yet. Please try again later." : msg || "Couldn't delete the account");
+  }
+  await forgetSession();
+}
+
+/** Forget this device's session (the next server call starts a new guest). */
+export async function forgetSession() {
+  session = null;
+  try {
+    await AsyncStorage.removeItem(SESSION_KEY);
+  } catch {
+    // gone from memory anyway
+  }
+  listeners.forEach((l) => l());
+}
+
 /** A call to the database's web API as the signed-in player. */
 export async function rest<T>(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<T> {
   const s = await signedIn();

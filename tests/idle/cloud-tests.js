@@ -26,6 +26,14 @@ global.fetch = async (url, init = {}) => {
     if (srv.confirmEmail) return reply(200, { id: uid, email: "", new_email: body.email });
     srv.users[uid] = { email: body.email, password: body.password }; return reply(200, { id: uid, email: body.email });
   }
+  if (u.pathname === "/rest/v1/rpc/delete_my_account") {
+    if (srv.noDelete) return reply(404, { code: "PGRST202" });
+    if (!uid) return reply(401, {});
+    delete srv.users[uid]; delete srv.rows[uid];
+    for (const k of Object.keys(srv.tokens)) if (srv.tokens[k] === uid) delete srv.tokens[k];
+    for (const k of Object.keys(srv.refresh)) if (srv.refresh[k] === uid) delete srv.refresh[k];
+    return reply(204, undefined);
+  }
   if (u.pathname === "/rest/v1/cloud_saves") {
     if (!uid) return reply(401, {});
     const q = (k) => (u.searchParams.get(k) || "").replace(/^eq\./, "");
@@ -128,6 +136,20 @@ function device() {
   const E = device(); Object.assign(E.store, { "isekai-dragons/arena-session": JSON.stringify({ access: "x", refresh: "gone", expiresAt: 0, userId: uidA, email: "dragon@example.com" }) });
   err = null; try { await E.sb.signedIn(); } catch (e) { err = e.message; }
   ok(err && /sign in again/.test(err), "an email account with an expired session is asked to sign in, never replaced by a guest");
+
+  // Deleting the account (Apple requires it in the app)
+  const F = device();
+  await F.cloud.backup({ ...F.S.createIdleState(4e12), phase: "fight", element: "water", stage: 30, lastSeenAt: 4e12 });
+  const fUid = F.sb.currentAccount().userId;
+  srv.noDelete = true;
+  err = null; try { await F.sb.deleteAccount(); } catch (e) { err = e.message; }
+  ok(err && /isn't set up/.test(err) && srv.users[fUid] && F.sb.currentAccount(), "deletion not set up on the server: a clear message, nothing forgotten here");
+  srv.noDelete = false;
+  await F.sb.deleteAccount(); await F.cloud.forgetCloud();
+  ok(!srv.users[fUid] && !srv.rows[fUid], "deleting the account removes it and its cloud save from the server");
+  ok(!F.sb.currentAccount() && !F.store["isekai-dragons/arena-session"] && !F.store["isekai-dragons/cloud-meta"], "and this device forgets the session and the backup record");
+  r = await F.cloud.backup({ ...F.S.createIdleState(5e12), phase: "fight", element: "light", lastSeenAt: 5e12 });
+  ok(r.ok && F.sb.currentAccount().userId !== fUid, "the next backup starts a brand-new guest account");
 
   console.log(fails ? `${fails} FAILED` : "ALL PASS");
   process.exit(fails ? 1 : 0);

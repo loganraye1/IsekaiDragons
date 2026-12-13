@@ -35,8 +35,8 @@ import {
   type IdleState
 } from "./idleState";
 import { clearIdleState, loadIdleState, saveIdleState } from "./idleStorage";
-import { adoptCloud, backup, cloudAvailable, fetchCloud, lastBackupAt, startupChoice, type CloudRow } from "./cloudSave";
-import { addEmail, currentAccount, onAccountChange, signInWithEmail } from "./supabaseClient";
+import { adoptCloud, backup, cloudAvailable, fetchCloud, forgetCloud, lastBackupAt, startupChoice, type CloudRow } from "./cloudSave";
+import { addEmail, currentAccount, deleteAccount, onAccountChange, signInWithEmail } from "./supabaseClient";
 import { buildDevSave, type DevSaveId } from "./devSaves";
 import { cue } from "./feedback";
 import { dismissHint as markHintSeen, type HintId } from "./idleHints";
@@ -568,6 +568,26 @@ export function useIdleLoop() {
     persistNow();
   }, [commit, persistNow]);
 
+  /**
+   * Delete the account and its cloud save on the server, then start a new game
+   * here as a new guest. Returns an error message, or null when done.
+   */
+  const cloudDeleteAccount = useCallback(async () => {
+    setCloudStatus((c) => ({ ...c, busy: true, error: null }));
+    try {
+      await deleteAccount();
+      await forgetCloud();
+      setCloudConflict(null);
+      resetSave();
+      setCloudStatus({ lastBackupAt: 0, error: null, email: null, busy: false });
+      return null;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Couldn't delete the account";
+      setCloudStatus((c) => ({ ...c, busy: false, error: msg }));
+      return msg;
+    }
+  }, [resetSave]);
+
   return {
     state,
     ready,
@@ -579,7 +599,8 @@ export function useIdleLoop() {
       backupNow: () => cloudBackup(),
       resolve: resolveCloudConflict,
       addEmail: cloudAddEmail,
-      signIn: cloudSignIn
+      signIn: cloudSignIn,
+      deleteAccount: cloudDeleteAccount
     },
     dismissOfflineReport: () => {
       setOfflineReport(null);
