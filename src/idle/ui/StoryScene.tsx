@@ -44,7 +44,8 @@ const CHAPTER_SUBJECT: Partial<Record<ChapterId, ImageSourcePropType>> = {
 // A beat's own art: a full painting (bg; null = plain dark), or a cut-out
 // (subject) over the floor's sky. "<beat>:<destiny>" picks by the road chosen.
 // Beats without one show their landmark over the floor's sky.
-type BeatArt = { bg?: ImageSourcePropType | null; subject?: ImageSourcePropType };
+// focusX: where across a 3:2 bg to centre the tall screen's crop (default the middle).
+type BeatArt = { bg?: ImageSourcePropType | null; subject?: ImageSourcePropType; focusX?: number };
 const STALL = require("../../../assets/story/beats/grizzle-stall.png");
 const CAMP = require("../../../assets/story/beats/dawn-camp.jpg");
 const VESPER = require("../../../assets/story/beats/vesper.jpg");
@@ -64,6 +65,11 @@ const BEAT_ART: Record<string, BeatArt> = {
   "dark-bow": { bg: HERALD },
   "tide-freed": { bg: require("../../../assets/story/beats/guardian-falls.jpg") },
   "dark-crack": { bg: require("../../../assets/story/beats/rift-crack.jpg") },
+  // Off-centre in a wide painting: the crop centres on focusX (the Heartstone, the echo's head).
+  "earth-heart": { bg: require("../../../assets/story/beats/heartstone.jpg"), focusX: 0.33 },
+  "dark-glimpse": { bg: require("../../../assets/story/beats/nights-end.jpg"), focusX: 0.4 },
+  // Square, the hound small at the bottom: shown whole (soft edges) over itself zoomed.
+  "fire-hound": { bg: require("../../../assets/story/beats/going-home.jpg"), subject: require("../../../assets/story/beats/going-home-frame.png") },
   "earth-flash": { bg: null, subject: OLD_LIFE },
   "fire-flash": { bg: null, subject: OLD_LIFE }
 };
@@ -135,7 +141,11 @@ export default function StoryScene({ idle, chapter, beat, replay = false, onClos
         <Animated.Image
           source={backdrop}
           resizeMode="cover"
-          style={{ position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }}
+          style={
+            beatArt?.focusX !== undefined && height * 1.5 > width
+              ? { position: "absolute", top: 0, height, width: height * 1.5, left: Math.min(0, Math.max(width - height * 1.5, width / 2 - beatArt.focusX * height * 1.5)), transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }
+              : { position: "absolute", left: 0, top: 0, width, height, transform: [{ scale: drift.interpolate({ inputRange: [0, 1], outputRange: [1.05, 1.15] }) }] }
+          }
         />
       ) : null}
       {subject ? (
