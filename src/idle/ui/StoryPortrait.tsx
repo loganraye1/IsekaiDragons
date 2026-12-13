@@ -140,22 +140,32 @@ function Wyrm({ color, eye, glow }: { color: string; eye: string; glow?: boolean
   );
 }
 
-/** Painted portraits, by speaker (the rest are drawn below). */
-const PAINTED: Partial<Record<Speaker, number>> = {
-  grizzle: require("../../../assets/story/portraits/grizzle.png")
+/** Painted portraits, by speaker, with the face's spot in the picture (0..1) to centre in the frame. */
+const PAINTED: Partial<Record<Speaker, { src: number; fx: number; fy: number }>> = {
+  grizzle: { src: require("../../../assets/story/portraits/grizzle.png"), fx: 0.5, fy: 0.5 },
+  maren: { src: require("../../../assets/story/portraits/maren.png"), fx: 0.47, fy: 0.42 },
+  seraphine: { src: require("../../../assets/story/portraits/seraphine.png"), fx: 0.55, fy: 0.36 },
+  vesper: { src: require("../../../assets/story/portraits/vesper.png"), fx: 0.5, fy: 0.33 },
+  herald: { src: require("../../../assets/story/portraits/herald.png"), fx: 0.5, fy: 0.32 },
+  echo: { src: require("../../../assets/story/portraits/echo.png"), fx: 0.6, fy: 0.45 },
+  nightmare: { src: require("../../../assets/story/portraits/nightmare.png"), fx: 0.6, fy: 0.42 }
 };
+const ZOOM = 1.35;
+/** Offset that puts the focus point at the frame's centre without showing past the picture's edge. */
+const place = (size: number, focus: number) => Math.min(0, Math.max(size - size * ZOOM, size / 2 - focus * size * ZOOM));
 
 export default function StoryPortrait({ who, size = 64, mood = "happy", kindleColor, eyeColor }: { who: Speaker; size?: number; mood?: Mood; kindleColor?: string; eyeColor?: string }) {
   const color = who === "kindle" && kindleColor ? kindleColor : SPEAKER_COLOR[who];
   if (who === "narrator") return null;
+  const painted = PAINTED[who];
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color, backgroundColor: "rgba(10,6,20,0.9)", overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       {who === "kindle" ? (
         <Kindle size={size * 1.02} mood={mood} color={color} />
-      ) : PAINTED[who] ? (
+      ) : painted ? (
         <>
           <View style={{ position: "absolute", width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: 0.22 }} />
-          <Image source={PAINTED[who]} style={{ position: "absolute", width: size * 1.35, height: size * 1.35, left: -size * 0.175, top: size * 0.5 - size * 1.35 * 0.5 }} resizeMode="contain" />
+          <Image source={painted.src} style={{ position: "absolute", width: size * ZOOM, height: size * ZOOM, left: place(size, painted.fx), top: place(size, painted.fy) }} resizeMode="contain" />
         </>
       ) : (
         <Svg width={size} height={size} viewBox="0 0 100 100">
