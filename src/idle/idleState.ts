@@ -365,12 +365,12 @@ export function loadout(state: IdleState): Loadout {
     tail: tailDamage(state) * boss * sig.tail * vs,
     breath: breathDamage(state) * boss * sig.breath * vs,
     assist: assistDamage(state) * vs,
-    hp: enemyHp(state.stage, state.depth) * big,
+    hp: enemyHp(state.stage, state.depth) * big * lateEase(state.stage, state.tier),
     interval: 1 / attacksPerSecond(state),
     inferno: abilityActive(state, "inferno"),
     cone: breathConeOf(state.tier),
     tailTargets: tailTargetsOf(state.tier),
-    bite: enemyBite(state.stage, state.depth) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
+    bite: enemyBite(state.stage, state.depth) * lateEase(state.stage, state.tier) * (trait === "swift" ? swiftBite : 1) * bigBite * (1 - combatStat(state, "dodge")) * sig.bite * (1 - adv.bite),
     shielded: trait === "shielded",
     phase: state.wavePhase ?? 0,
     ranged: rangedMask(state, wave),
@@ -618,6 +618,12 @@ export function achievementMultiplier(state: IdleState) {
 // ---------- Enemies ----------
 
 /** Enemy HP at a stage; each depth (Rebirth) multiplies it. */
+/** A form's late-stretch ease (enemy.lateEase): x on enemies' HP and bite, 1 outside it. */
+export function lateEase(stage: number, tier: number) {
+  const e = IDLE_CONFIG.enemy.lateEase?.[tier];
+  return e && stage > e.from ? Math.pow(e.perStage, stage - e.from) : 1;
+}
+
 export function enemyHp(stage: number, depth = 0) {
   const { baseHp, hpGrowthPerStage } = IDLE_CONFIG.enemy;
   return baseHp * Math.pow(hpGrowthPerStage, stage - 1) * Math.pow(IDLE_CONFIG.rebirth.hpGrowthPerDepth, depth);

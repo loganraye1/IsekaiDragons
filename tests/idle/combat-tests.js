@@ -103,5 +103,10 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   const l = await store.loadIdleState();
   ok(l.waveDamage.join() === "0,0,12,0,0" && l.waveAttacks === 0 && l.upgrades.tail === 0 && l.upgrades.breath === 0 && !("enemyDamageTaken" in l), "old save migrates: " + l.waveDamage.join());
   ok(S.currentEnemyHp(l) === S.enemyHp(30) - 12, "front enemy keeps its damage");
-  console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
+  // The Drake's late stretch is eased (enemy.lateEase), and only the Drake's.
+{
+  const ez = IDLE_CONFIG.enemy.lateEase[1];
+  ok(S.lateEase(ez.from, 1) === 1 && Math.abs(S.lateEase(ez.from + 10, 1) - Math.pow(ez.perStage, 10)) < 1e-12 && S.lateEase(ez.from + 10, 2) === 1 && S.lateEase(ez.from + 10, 0) === 1, "late ease: the Drake's enemies soften past stage " + ez.from + ", no other form's");
+}
+console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
 })();

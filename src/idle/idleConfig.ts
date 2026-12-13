@@ -596,7 +596,11 @@ export const IDLE_CONFIG = {
     killsPerStage: 21,
     bossHp: 5,
     bossBite: 3,
-    bossGold: 5
+    bossGold: 5,
+    // Softens a form's last stretch so it keeps climbing instead of stalling
+    // for most of a day: by form (tier), from stage `from` on, enemies' HP and
+    // bite are x perStage for every stage past it (gold is unchanged).
+    lateEase: { 1: { from: 75, perStage: 0.97 } } as Partial<Record<number, { from: number; perStage: number }>>
   },
 
   evolve: {
