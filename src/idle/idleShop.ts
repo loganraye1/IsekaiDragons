@@ -5,7 +5,7 @@
 import { IDLE_CONFIG } from "./idleConfig";
 import type { IdleState } from "./idleState";
 import { idleGoldRate } from "./idleBounties";
-import { forgeCost, forgeRarity } from "./idleGear";
+import { forgeCost, forgeRarity, rarityOdds } from "./idleGear";
 import { gearOpen } from "./idleUnlocks";
 import { addGoldBoost, createShop, earnStones, shopOf, type ProductId, type ShopAuraId, type ShopItemId, type ShopState } from "./idleShopState";
 
@@ -89,7 +89,7 @@ export function doubleOfflineGold(state: IdleState, gold: number, day: string): 
   return addBonusGold({ ...state, shop: { ...s0, bought: { ...s0.bought, offlineDouble: (s0.bought.offlineDouble ?? 0) + 1 } } }, gold);
 }
 
-export type ForgeOdds = { rarity: { name: string; chance: number }; slots: Array<{ name: string; chance: number }>; extraTiers: Array<{ name: string; chance: number }>; extras: number };
+export type ForgeOdds = { rarities: Array<{ name: string; chance: number; extras: number }>; slots: Array<{ name: string; chance: number }>; extraTiers: Array<{ name: string; chance: number }>; extras: number };
 
 /**
  * What a Forge strike can make, as chances (0..1). Shown before Ore is bought
@@ -103,7 +103,9 @@ export function forgeOdds(state: IdleState): ForgeOdds {
   const total = tiers.reduce((a, [, w]) => a + w, 0);
   const tierName: Record<string, string> = { common: "Common", rare: "Rare", veryRare: "Very rare" };
   return {
-    rarity: { name: g.rarities[r].name, chance: 1 },
+    rarities: rarityOdds(state)
+      .map((chance, i) => ({ name: g.rarities[i].name, chance, extras: g.rarities[i].extras }))
+      .filter((x) => x.chance > 0),
     slots: slots.map((s) => ({ name: s.name, chance: 1 / slots.length })),
     extraTiers: tiers.map(([t, w]) => ({ name: tierName[t] ?? t, chance: w / total })),
     extras: g.rarities[r].extras

@@ -192,6 +192,11 @@ export const IDLE_CONFIG = {
     // unlocks at a chapter (idleChapters), and every piece is forged at the best
     // one unlocked. (fromLevel/weight above are no longer used for rarity.)
     rarityChapters: ["shell", "gate", "drake", "rises", "memory"] as const,
+    // Each piece's rarity rolls around that one (the Forge's usual rarity):
+    // one lower, one higher or two higher at these chances, the rest the usual
+    // (kept within Common..Mythic). A new dragon forges Common 80%, Uncommon 15%,
+    // Rare 5% (playtesters wanted finds of different rarities).
+    rarityRoll: { down: 0.3, up: 0.15, up2: 0.05 },
     // Each Forge level above 1 raises every forged roll by this much (Lv 20: +9.5%).
     levelRollBonus: 0.005,
     rarities: [

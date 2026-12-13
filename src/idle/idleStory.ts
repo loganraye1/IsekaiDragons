@@ -120,9 +120,9 @@ const S = (who: Speaker, text: string): Line => ({ who, text });
 
 // What Kindle says when a chapter raises the Forge's rarity.
 const FORGE_LINE: Record<number, string> = {
-  1: "Oh! All that fighting made your breath hotter. The Forge can make Uncommon gear now!",
-  2: "Your Drake fire burns hotter than ever. Rare gear at the Forge now!",
-  3: "A Dragon's breath can melt anything. The Forge makes Legendary gear now!",
+  1: "Oh! All that fighting made your breath hotter. The Forge makes Uncommon gear now, and better when you're lucky!",
+  2: "Your Drake fire burns hotter than ever. Rare gear at the Forge now, and better when you're lucky!",
+  3: "A Dragon's breath can melt anything. The Forge makes Legendary gear now, and Mythic when you're lucky!",
   4: "And something came back with you from your last life: breath hot enough for Mythic gear!"
 };
 

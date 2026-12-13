@@ -94,8 +94,8 @@ const DAY = "2027-03-01";
   // Forge odds (shown before any Ore is bought)
   const odds = Sh.forgeOdds(drake());
   const sum = (xs) => xs.reduce((t, x) => t + x.chance, 0);
-  ok(odds.rarity.chance === 1 && Math.abs(sum(odds.slots) - 1) < 1e-9 && Math.abs(sum(odds.extraTiers) - 1) < 1e-9, `Forge odds add up: ${odds.rarity.name}, ${odds.slots.length} slots, ${odds.extraTiers.map((t) => t.name + " " + t.chance).join(", ")}`);
-  ok(odds.rarity.name === IDLE_CONFIG.gear.rarities[G.forgeRarity(drake())].name, "the odds name the rarity the Forge actually makes");
+  ok(Math.abs(sum(odds.rarities) - 1) < 1e-9 && Math.abs(sum(odds.slots) - 1) < 1e-9 && Math.abs(sum(odds.extraTiers) - 1) < 1e-9, `Forge odds add up: ${odds.rarities.map((r) => r.name + " " + r.chance).join(", ")}, ${odds.slots.length} slots`);
+  ok(odds.rarities.every((r) => r.chance === G.rarityOdds(drake())[IDLE_CONFIG.gear.rarities.findIndex((x) => x.name === r.name)]), "the odds shown are the ones the Forge rolls");
 
   // Kept through Rebirth; saved and cleaned
   const rb = S.rebirth({ ...st, tier: 4, evolvePath: [0, 0, 0, 0], stage: 999, goldEarnedThisRun: 1e60, stage: 999 }, () => 0.3);

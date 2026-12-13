@@ -14,21 +14,17 @@ export function ForgeOddsTable({ state }: { state: IdleState }) {
   return (
     <View style={styles.box}>
       <Text style={styles.line}>
-        <Text style={styles.strong}>Rarity:</Text> {o.rarity.name} {pct(o.rarity.chance)} (the best your Forge has unlocked)
+        <Text style={styles.strong}>Rarity:</Text> {o.rarities.map((r) => `${r.name} ${pct(r.chance)}`).join(" · ")}
       </Text>
       <Text style={styles.line}>
         <Text style={styles.strong}>Slot:</Text> {o.slots.map((s) => `${s.name} ${pct(s.chance)}`).join(" · ")}
       </Text>
-      {o.extras > 0 ? (
-        <Text style={styles.line}>
-          <Text style={styles.strong}>
-            Each of {o.extras} extra {o.extras === 1 ? "stat" : "stats"}:
-          </Text>{" "}
-          {o.extraTiers.map((t) => `${t.name} ${pct(t.chance)}`).join(" · ")}
-        </Text>
-      ) : (
-        <Text style={styles.line}>No extra stats at this rarity.</Text>
-      )}
+      <Text style={styles.line}>
+        <Text style={styles.strong}>Extra stats:</Text> {o.rarities.map((r) => `${r.name} ${r.extras}`).join(" · ")}
+      </Text>
+      <Text style={styles.line}>
+        <Text style={styles.strong}>Each extra stat:</Text> {o.extraTiers.map((t) => `${t.name} ${pct(t.chance)}`).join(" · ")}
+      </Text>
       <Text style={styles.fine}>Better strikes in the Forge raise stat values, not these chances.</Text>
     </View>
   );

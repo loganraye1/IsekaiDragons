@@ -15,6 +15,7 @@ import {
   forgeCost,
   forgeLevelBonus,
   forgeRarity,
+  rarityOdds,
   loadoutGearScore,
   pieceGearScore,
   totalGearScore,
@@ -115,6 +116,8 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
   const to = forgeXpFor(level + 1);
   const rarity = forgeRarity(state);
   const next = nextForgeRarity(state);
+  const odds = rarityOdds(state);
+  const bestReach = odds.reduce((b, p, i) => (p > 0 ? i : b), rarity);
   const score = totalGearScore(state);
   const totals = (Object.keys(G.extras) as GearStat[]).map((s) => ({ stat: s, value: gearStat(state, s) })).filter((t) => t.value > 0);
   return (
@@ -134,15 +137,16 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
         </View>
         <View style={styles.ladder}>
           {G.rarities.map((r, i) => (
-            <View key={r.name} style={[styles.rung, i <= rarity && { borderColor: r.color }, i === rarity && { backgroundColor: `${r.color}26` }]}>
-              <Text style={[styles.rungText, { color: i <= rarity ? r.color : c.faint }]}>{i <= rarity ? r.name : "?"}</Text>
+            <View key={r.name} style={[styles.rung, i <= bestReach && { borderColor: r.color }, i === rarity && { backgroundColor: `${r.color}26` }]}>
+              <Text style={[styles.rungText, { color: i <= bestReach ? r.color : c.faint }]}>{i <= bestReach ? r.name : "?"}</Text>
+              {odds[i] > 0 ? <Text style={[styles.rungPct, { color: r.color }]}>{Math.round(odds[i] * 100)}%</Text> : null}
             </View>
           ))}
         </View>
         <Text style={styles.small}>
-          Forging <Text style={{ color: rarityColor(rarity), fontWeight: "900" }}>{rarityName(rarity)}</Text> pieces
+          Forging mostly <Text style={{ color: rarityColor(rarity), fontWeight: "900" }}>{rarityName(rarity)}</Text>, sometimes up to <Text style={{ color: rarityColor(bestReach), fontWeight: "900" }}>{rarityName(bestReach)}</Text>
           {level > 1 ? ` · Forge Lv ${level}: +${(forgeLevelBonus(level) * 100).toFixed(1).replace(/.0$/, "")}% to every roll` : ""}.
-          {next ? ` ${rarityName(next.rarity)} unlocks with Chapter ${next.number}, ${next.chapter.title} (${next.chapter.goal.toLowerCase()}).` : " The Forge has reached its peak."}
+          {next ? ` Chapter ${next.number}, ${next.chapter.title} (${next.chapter.goal.toLowerCase()}), makes ${rarityName(next.rarity)} the usual.` : " The Forge has reached its peak."}
         </Text>
         <View style={styles.scoreRow}>
           <Text style={styles.scoreLabel}>GEAR SCORE</Text>
@@ -470,6 +474,7 @@ const styles = StyleSheet.create({
   ladder: { flexDirection: "row", gap: 4 },
   rung: { flex: 1, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingVertical: 4, alignItems: "center" },
   rungText: { fontSize: 9.5, fontWeight: "900" },
+  rungPct: { fontSize: 9, fontWeight: "800", opacity: 0.85 },
   scoreRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   scoreLabel: { color: c.muted, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
   score: { color: c.gold, fontSize: 22, fontWeight: "900" },

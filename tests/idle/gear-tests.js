@@ -21,7 +21,12 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   // Rarity: climbs with the story
   const at = (over) => fight({ stats: { ...S.createIdleState(0).stats, ...(over.stats ?? {}) }, ...over, stats: { ...S.createIdleState(0).stats, ...(over.stats ?? {}) } });
   const hatchling = at({ tier: 0 });
-  ok(Gr.forgeRarity(hatchling) === 0 && Gr.rarityOdds(hatchling)[0] === 1, "a new dragon forges Common");
+  { const o = Gr.rarityOdds(hatchling); const near = (a, b) => Math.abs(a - b) < 1e-9;
+    ok(Gr.forgeRarity(hatchling) === 0 && near(o[0], 0.8) && near(o[1], 0.15) && near(o[2], 0.05) && o[3] === 0 && o[4] === 0, "a new dragon forges Common to Rare (80 / 15 / 5%)");
+    const top = Gr.rarityOdds(at({ depth: 1 })); ok(near(top.reduce((a, b) => a + b, 0), 1) && near(top[4], 0.7) && near(top[3], 0.3), "at the top the odds stay within Mythic and add up");
+    let n = [0, 0, 0, 0, 0]; let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 20000; i++) n[Gr.rollRarity(hatchling, rng)]++;
+    ok(Math.abs(n[0] / 20000 - 0.8) < 0.02 && Math.abs(n[2] / 20000 - 0.05) < 0.01 && n[3] === 0, `rolls follow the odds (${n.join(" / ")})`); }
   ok(Gr.forgeRarity(at({ tier: 0, stats: { guardiansBeaten: ["light:0"] } })) === 1, "The Warden's Gate (first Zone Guardian): Uncommon");
   ok(Gr.forgeRarity(at({ tier: 1 })) === 2 && Gr.forgeRarity(at({ tier: 2 })) === 2, "The Drake Wakes: Rare");
   ok(Gr.forgeRarity(at({ tier: 3 })) === 3 && Gr.forgeRarity(at({ tier: 4 })) === 3, "The Dragon Rises: Legendary");
@@ -33,7 +38,7 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   const early = at({ tier: 0, forge: { ...Gr.createForge(), ore: 50 } });
   ok(!Gr.canForge(early) && Gr.forgeGear(early, rng) === early && Gr.canForge(at({ tier: 1, forge: { ...Gr.createForge(), ore: 50 } })), "the Forge opens with the first Evolve: a Hatchling's Ore waits");
   let fresh = Gr.forgeGear(at({ tier: 3, forge: { ...Gr.createForge(), ore: 50 } }), rng);
-  ok(fresh.forge.offer.rarity === 3, "a Dragon forges Legendary");
+  ok(fresh.forge.offer.rarity >= 2 && Gr.forgeRarity(at({ tier: 3 })) === 3, `a Dragon forges around Legendary (got ${fresh.forge.offer.rarity})`);
   // Forge level: a small boost to every roll
   const seqv = () => { let i = 0; return () => [0.1, 0.5, 0.3, 0.7, 0.2, 0.9, 0.4, 0.6, 0.8][i++ % 9]; };
   const l1 = Gr.rollPiece(1, 1, seqv(), 0, 2), l20 = Gr.rollPiece(20, 1, seqv(), 0, 2);

@@ -116,7 +116,7 @@ export function forgeLevel(state: Pick<IdleState, "forge">) {
 
 type Reach = Parameters<typeof chapterReached>[0];
 
-/** The rarity every forged piece has: the best one the story has unlocked. */
+/** The Forge's usual rarity: the best one the story has unlocked (pieces roll around it, rarityOdds). */
 export function forgeRarity(state: Reach) {
   let best = 0;
   G().rarityChapters.forEach((ch, i) => {
@@ -125,10 +125,34 @@ export function forgeRarity(state: Reach) {
   return best;
 }
 
-/** Odds per rarity: all on the best unlocked one (every piece is the top quality the Forge can make). */
+/**
+ * Odds per rarity for the next piece: the usual rarity, or one lower, one
+ * higher or two higher (gear.rarityRoll), kept within Common..Mythic.
+ */
 export function rarityOdds(state: Reach): number[] {
   const best = forgeRarity(state);
-  return G().rarities.map((_, i) => (i === best ? 1 : 0));
+  const { down, up, up2 } = G().rarityRoll;
+  const top = G().rarities.length - 1;
+  const odds = G().rarities.map(() => 0);
+  const add = (r: number, p: number) => {
+    odds[Math.max(0, Math.min(top, r))] += p;
+  };
+  add(best - 1, down);
+  add(best + 1, up);
+  add(best + 2, up2);
+  add(best, 1 - down - up - up2);
+  return odds;
+}
+
+/** Roll a piece's rarity from rarityOdds. */
+export function rollRarity(state: Reach, rng: () => number) {
+  const odds = rarityOdds(state);
+  let r = rng();
+  for (let i = 0; i < odds.length; i += 1) {
+    r -= odds[i];
+    if (r < 0) return i;
+  }
+  return forgeRarity(state);
 }
 
 /** The next rarity the Forge unlocks, and the chapter that unlocks it (null at the top). */
@@ -309,7 +333,7 @@ export function forgeGear(state: IdleState, rng: () => number = Math.random, qua
   if (!canForge(state)) return state;
   const f = state.forge;
   const level = forgeLevel(state);
-  const piece = rollPiece(level, f.nextId, rng, quality, forgeRarity(state));
+  const piece = rollPiece(level, f.nextId, rng, quality, rollRarity(state, rng));
   return {
     ...state,
     forge: { ...f, ore: f.ore - forgeCost(), xp: f.xp + forgeCost(), offer: piece, nextId: f.nextId + 1 },
