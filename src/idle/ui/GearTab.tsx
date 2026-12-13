@@ -26,6 +26,8 @@ import {
   pieceInUse,
   nextForgeRarity,
   rollAt,
+  rollGrade,
+  rollQuality,
   salvageValue,
   slotLevel,
   upgradeCost,
@@ -34,6 +36,7 @@ import {
 import type { IdleLoop } from "../useIdleLoop";
 import GameIcon, { type IconName } from "./GameIcon";
 import ForgeOddsLink from "./ForgeOdds";
+import ForgeReveal from "./ForgeReveal";
 import { useAdReward } from "./useShopActions";
 import { buyItem, canBuyItem, leftToday } from "../idleShop";
 import { dayKey } from "../idleDaily";
@@ -169,6 +172,8 @@ export default function GearTab({ idle }: { idle: IdleLoop }) {
       {/* The piece just forged */}
       {f.offer ? (
         <OfferCard
+          key={f.offer.id}
+          forgeLv={level}
           offer={f.offer}
           current={state.gear[f.offer.slot] ?? null}
           level={slotLevel(state, f.offer.slot)}
@@ -307,22 +312,17 @@ function Rolls({ piece, compare }: { piece: GearPiece; compare?: GearPiece | nul
   );
 }
 
-function OfferCard({ offer, current, level, oldStays, bagFull, onEquip, onKeep, onSalvage }: { offer: GearPiece; current: GearPiece | null; level: number; oldStays: boolean; bagFull: boolean; onEquip: () => void; onKeep: () => void; onSalvage: () => void }) {
+function OfferCard({ offer, current, level, forgeLv, oldStays, bagFull, onEquip, onKeep, onSalvage }: { offer: GearPiece; current: GearPiece | null; level: number; forgeLv: number; oldStays: boolean; bagFull: boolean; onEquip: () => void; onKeep: () => void; onSalvage: () => void }) {
   // Show the new piece at the slot's level, the level it would have once equipped.
   const atLevel = { ...offer, level };
+  const grade = rollGrade(rollQuality(offer, forgeLv));
+  const better = !current || pieceGearScore(offer, level) > pieceGearScore(current, level);
   return (
     <View style={[styles.card, styles.offer, { borderColor: rarityColor(offer.rarity) }]}>
-      <View style={styles.row}>
-        <GameIcon name={SLOT_ICON[offer.slot]} size={26} />
-        <View style={styles.flex}>
-          <Text style={[styles.title, { color: rarityColor(offer.rarity) }]}>
-            New {rarityName(offer.rarity)} {G.slots[offer.slot].name}
-          </Text>
-          <Text style={styles.small}>
-            {current ? `Compared with your ${rarityName(current.rarity)} ${G.slots[offer.slot].name} (slot Lv ${level})` : `Your slot is empty (slot Lv ${level})`}
-          </Text>
-        </View>
-      </View>
+      <ForgeReveal icon={SLOT_ICON[offer.slot]} title={`New ${rarityName(offer.rarity)} ${G.slots[offer.slot].name}`} color={rarityColor(offer.rarity)} grade={grade.name} tier={grade.tier} better={better} />
+      <Text style={styles.small}>
+        {current ? `Compared with your ${rarityName(current.rarity)} ${G.slots[offer.slot].name} (slot Lv ${level})` : `Your slot is empty (slot Lv ${level})`}
+      </Text>
       <GsLine score={pieceGearScore(offer, level)} compare={current ? pieceGearScore(current, level) : 0} />
       <Rolls piece={atLevel} compare={current} />
       <Text style={styles.small}>

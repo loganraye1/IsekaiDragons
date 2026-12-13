@@ -192,6 +192,33 @@ export function rollPiece(level: number, id: number, rng: () => number, quality 
   return { id, slot, rarity, level: 1, main, extras: rolls };
 }
 
+/**
+ * How good a piece's rolls came out, 0..1: each roll's place between the
+ * lowest a plain heat can give and the highest a perfect strike can, averaged
+ * over the main stat and the extras. (Rarity is set by the story, so this is
+ * what makes one piece a better find than another.) `forgeLevel` is the
+ * level it was forged at; its bonus is taken out first.
+ */
+export function rollQuality(piece: GearPiece, forgeLevel: number) {
+  const { slots, extras, rarities, strikes } = G();
+  const mult = rarities[piece.rarity].statMultiplier * (1 + forgeLevelBonus(forgeLevel));
+  const place = (r: GearRoll, range: readonly [number, number]) => {
+    const [lo, hi] = range;
+    const top = hi * (1 + strikes.strikeBonus);
+    return Math.min(1, Math.max(0, (r.value / mult - lo) / Math.max(1e-9, top - lo)));
+  };
+  const all = [place(piece.main, slots[piece.slot].range), ...piece.extras.map((r) => place(r, extras[r.stat].range))];
+  return all.reduce((x, y) => x + y, 0) / all.length;
+}
+
+/** A word for rollQuality: the reveal gets grander for the better ones. */
+export function rollGrade(q: number): { name: string; tier: 0 | 1 | 2 | 3 } {
+  if (q >= 0.85) return { name: "Perfect roll", tier: 3 };
+  if (q >= 0.6) return { name: "Great roll", tier: 2 };
+  if (q >= 0.35) return { name: "Good roll", tier: 1 };
+  return { name: "Plain roll", tier: 0 };
+}
+
 // ---------- Values ----------
 
 /** A roll's value at a piece's level. */

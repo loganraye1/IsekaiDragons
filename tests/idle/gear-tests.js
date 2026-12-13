@@ -174,5 +174,13 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   stored = JSON.stringify({ ...kept, version: 2, gear: undefined, forge: undefined });
   const l3 = await store.loadIdleState();
   ok(JSON.stringify(l3.gear) === "{}" && l3.forge.ore === 0, "old save: empty gear, fresh Forge");
+  // Roll quality: how well a piece rolled, for the Forge's reveal
+  {
+    const low = Gr.rollPiece(7, 1, () => 0, 0, 2), high = Gr.rollPiece(7, 2, () => 0.9999, 1, 2);
+    const ql = Gr.rollQuality(low, 7), qh = Gr.rollQuality(high, 7);
+    ok(ql < 0.01 && qh > 0.99, `roll quality: lowest plain roll 0, best perfect strike 1 (${ql.toFixed(3)}, ${qh.toFixed(3)})`);
+    const mid = Gr.rollQuality(Gr.rollPiece(7, 3, () => 0.5, 0, 2), 7);
+    ok(mid > 0.3 && mid < 0.6 && Gr.rollGrade(qh).tier === 3 && Gr.rollGrade(ql).tier === 0 && Gr.rollGrade(mid).tier === 1, `a middling roll grades Good (${mid.toFixed(2)}); the extremes Perfect and Plain`);
+  }
   console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
 })();
