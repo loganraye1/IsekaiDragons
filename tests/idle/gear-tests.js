@@ -22,11 +22,11 @@ const piece = (slot, rarity, main, extras = [], level = 1) => ({ id: 1, slot, ra
   const at = (over) => fight({ stats: { ...S.createIdleState(0).stats, ...(over.stats ?? {}) }, ...over, stats: { ...S.createIdleState(0).stats, ...(over.stats ?? {}) } });
   const hatchling = at({ tier: 0 });
   { const o = Gr.rarityOdds(hatchling); const near = (a, b) => Math.abs(a - b) < 1e-9;
-    ok(Gr.forgeRarity(hatchling) === 0 && near(o[0], 0.8) && near(o[1], 0.15) && near(o[2], 0.05) && o[3] === 0 && o[4] === 0, "a new dragon forges Common to Rare (80 / 15 / 5%)");
+    ok(Gr.forgeRarity(hatchling) === 0 && near(o[0], 0.9) && near(o[1], 0.1) && o[2] === 0 && o[3] === 0 && o[4] === 0, "a new dragon forges only Common or Uncommon (90 / 10%)");
     const top = Gr.rarityOdds(at({ depth: 1 })); ok(near(top.reduce((a, b) => a + b, 0), 1) && near(top[4], 0.7) && near(top[3], 0.3), "at the top the odds stay within Mythic and add up");
     let n = [0, 0, 0, 0, 0]; let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 20000; i++) n[Gr.rollRarity(hatchling, rng)]++;
-    ok(Math.abs(n[0] / 20000 - 0.8) < 0.02 && Math.abs(n[2] / 20000 - 0.05) < 0.01 && n[3] === 0, `rolls follow the odds (${n.join(" / ")})`); }
+    ok(Math.abs(n[0] / 20000 - 0.9) < 0.02 && Math.abs(n[1] / 20000 - 0.1) < 0.02 && n[2] === 0, `rolls follow the odds (${n.join(" / ")})`); }
   ok(Gr.forgeRarity(at({ tier: 0, stats: { guardiansBeaten: ["light:0"] } })) === 1, "The Warden's Gate (first Zone Guardian): Uncommon");
   ok(Gr.forgeRarity(at({ tier: 1 })) === 2 && Gr.forgeRarity(at({ tier: 2 })) === 2, "The Drake Wakes: Rare");
   ok(Gr.forgeRarity(at({ tier: 3 })) === 3 && Gr.forgeRarity(at({ tier: 4 })) === 3, "The Dragon Rises: Legendary");

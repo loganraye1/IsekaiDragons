@@ -193,10 +193,12 @@ export const IDLE_CONFIG = {
     // one unlocked. (fromLevel/weight above are no longer used for rarity.)
     rarityChapters: ["shell", "gate", "drake", "rises", "memory"] as const,
     // Each piece's rarity rolls around that one (the Forge's usual rarity):
-    // one lower, one higher or two higher at these chances, the rest the usual
-    // (kept within Common..Mythic). A new dragon forges Common 80%, Uncommon 15%,
-    // Rare 5% (playtesters wanted finds of different rarities).
-    rarityRoll: { down: 0.3, up: 0.15, up2: 0.05 },
+    // one lower or one higher at these chances, the rest the usual (kept within
+    // Common..Mythic; up2, two higher, is off). So the Forge only ever reaches one
+    // rarity past what the story has unlocked: a new dragon forges Common 90%,
+    // Uncommon 10%; after the first Zone Guardian Rare becomes possible, and so on.
+    // (Playtesters wanted finds of different rarities.)
+    rarityRoll: { down: 0.3, up: 0.1, up2: 0 },
     // Each Forge level above 1 raises every forged roll by this much (Lv 20: +9.5%).
     levelRollBonus: 0.005,
     rarities: [
