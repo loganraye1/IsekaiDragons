@@ -2,7 +2,7 @@
   "expo": {
     "name": "Isekai Dragons",
     "slug": "isekai-dragons",
-    "version": "0.3.0",
+    "version": "1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
