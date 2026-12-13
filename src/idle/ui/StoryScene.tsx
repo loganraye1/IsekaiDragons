@@ -51,6 +51,9 @@ const CAMP = require("../../../assets/story/beats/dawn-camp.jpg");
 const VESPER = require("../../../assets/story/beats/vesper.jpg");
 const HERALD = require("../../../assets/story/beats/herald-watching.jpg");
 const OLD_LIFE = require("../../../assets/story/beats/old-life.png");
+const FALLS = require("../../../assets/story/beats/guardian-falls.jpg");
+const RIFT = require("../../../assets/story/beats/rift-crack.jpg");
+const ECHO = require("../../../assets/story/beats/nights-end.jpg");
 const BEAT_ART: Record<string, BeatArt> = {
   "tide-grizzle": { subject: STALL },
   "earth-grizzle": { subject: STALL },
@@ -63,13 +66,31 @@ const BEAT_ART: Record<string, BeatArt> = {
   "dark-ally:demon": { bg: VESPER },
   "fire-formation": { bg: HERALD },
   "dark-bow": { bg: HERALD },
-  "tide-freed": { bg: require("../../../assets/story/beats/guardian-falls.jpg") },
-  "dark-crack": { bg: require("../../../assets/story/beats/rift-crack.jpg") },
+  "tide-freed": { bg: FALLS },
+  "dark-crack": { bg: RIFT },
   // Off-centre in a wide painting: the crop centres on focusX (the Heartstone, the echo's head).
   "earth-heart": { bg: require("../../../assets/story/beats/heartstone.jpg"), focusX: 0.33 },
-  "dark-glimpse": { bg: require("../../../assets/story/beats/nights-end.jpg"), focusX: 0.4 },
+  "dark-glimpse": { bg: ECHO, focusX: 0.4 },
   // Square, the hound small at the bottom: shown whole (soft edges) over itself zoomed.
   "fire-hound": { bg: require("../../../assets/story/beats/going-home.jpg"), subject: require("../../../assets/story/beats/going-home-frame.png") },
+  // Later lives
+  "life2-grizzle": { subject: STALL },
+  "d2-cart": { subject: STALL },
+  "d6-blade": { subject: STALL },
+  "life2-records": { bg: CAMP },
+  "d4-ally:hero": { bg: CAMP },
+  "d4-ally:demon": { bg: VESPER },
+  "d8-after:hero": { bg: CAMP },
+  "d8-after:demon": { bg: VESPER },
+  "life2-flash": { bg: null, subject: OLD_LIFE },
+  "d10-name": { bg: null, subject: OLD_LIFE },
+  "life2-count": { bg: HERALD },
+  "d7-quiet": { bg: HERALD },
+  "d2-pull": { bg: ECHO, focusX: 0.4 },
+  "d5-whisper": { bg: ECHO, focusX: 0.4 },
+  "d11-near": { bg: ECHO, focusX: 0.4 },
+  "d3-hollow": { bg: RIFT },
+  "d9-wyrm-freed": { bg: FALLS },
   "earth-flash": { bg: null, subject: OLD_LIFE },
   "fire-flash": { bg: null, subject: OLD_LIFE }
 };

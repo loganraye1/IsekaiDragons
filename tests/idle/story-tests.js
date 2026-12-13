@@ -131,6 +131,18 @@ const T = loadTs("idleStory"), H = loadTs("idleHints"), EV = loadTs("idleEvents"
   // The destiny shapes the first beat in the dark
   const ally = (d) => B.BEATS.find((b) => b.id === "dark-ally").lines({ element: "fire", temperament: null, destiny: d }).map((l) => l.who);
   ok(ally("hero").includes("seraphine") && ally("demon").includes("vesper"), "your destiny's ally meets you in the dark");
+  // Later lives: beats on reaching a form at a depth (landmarks come round again)
+  const late = B.BEATS.filter((b) => b.reach);
+  ok(late.length >= 12 && late.every((b) => ids.indexOf(b.after) >= ids.indexOf("memory")), `${late.length} beats in later lives, all after the first Rebirth`);
+  const life2 = (over) => ({ ...dragon(), tier: 0, depth: 1, evolvePath: [], story: { seen: after("memory"), destiny: "hero", beats: [] }, stats: { ...dragon().stats, guardiansBeaten: [] }, ...over });
+  ok(B.dueBeat(life2()) === null, "a new life starts quiet");
+  ok(B.dueBeat(life2({ tier: 1, evolvePath: [0] }))?.id === "life2-grizzle", "a Drake again: Grizzle remembers you");
+  ok(B.dueBeat(life2({ tier: 1, evolvePath: [0], story: { seen: after("heralds"), destiny: "hero", beats: [] } })) === null, "...but not once the next chapter has played");
+  ok(B.dueBeat(life2({ tier: 1, evolvePath: [0], story: { seen: after("remember"), destiny: null, beats: [] } })) === null, "and never before the first Rebirth");
+  const d4 = (destiny) => B.BEATS.find((b) => b.id === "d4-ally").lines({ element: "fire", temperament: null, destiny }).map((l) => l.who);
+  ok(d4("hero").includes("seraphine") && d4("demon").includes("vesper"), "your destiny's ally warns you about the Nightmare Wyrm");
+  ok(B.dueBeat(life2({ depth: 9, tier: 3, story: { seen: after("choice"), destiny: "hero", beats: B.BEATS.filter((b) => b.after === "choice" && b.id !== "d9-wyrm-freed").map((b) => b.id) } }))?.id === "d9-wyrm-freed", "deep lives: a hollow wyrm comes back");
+
   // Vesper isn't named before Two Offers
   const early = B.BEATS.filter((b) => ids.indexOf(b.before) <= ids.indexOf("offers"));
   ok(!early.some((b) => b.lines({ element: "fire", temperament: null, destiny: null }).some((l) => l.who === "vesper" || /Vesper/.test(l.text))), "Vesper stays a voice in the dark until Two Offers");

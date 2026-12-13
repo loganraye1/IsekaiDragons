@@ -1,7 +1,8 @@
 // Story beats: short moments between the chapters, so the long stretches of a
 // form (days as a Young Dragon, weeks as a Dragon or Ancient) keep telling the
-// story. Each plays once, the first time a landmark's Zone Guardian falls, and
-// only between the two chapters it sits between (so a beat is never out of
+// story. In the first life each plays once, the first time a landmark's Zone
+// Guardian falls; in later lives (landmarks come round again) on reaching a
+// form at a depth (`reach`). Either way only between the two chapters it sits between (so a beat is never out of
 // order, and later lives don't replay the first life's beats). They carry the
 // threads the chapters pay off: Grizzle, the Dawn Order (Seraphine), a warm
 // voice in the dark (Vesper), the Herald, creatures freed from the Rift, and
@@ -22,9 +23,11 @@ export type Beat = {
   /** Plays after this chapter has been seen and before `before` has. */
   after: ChapterId;
   before: ChapterId;
-  /** The landmark whose Zone Guardian sets it off (its first defeat). */
+  /** The landmark whose Zone Guardian sets it off (its first defeat); with `reach`, just where it's set (its name and art). */
   floor: VaultFloor;
   zone: number;
+  /** Later lives: plays on reaching this form (tier) at this depth, or on going deeper. */
+  reach?: { depth: number; tier: number };
   lines: (ctx: ScriptContext) => Line[];
 };
 
@@ -221,6 +224,161 @@ export const BEATS: Beat[] = [
       K("Did you see her? No. It couldn't be.", "surprised"),
       K("...It's time, isn't it. Time to start again.", "calm")
     ]
+  },
+
+  // ---- The second life (depth 1) ----
+  {
+    id: "life2-grizzle", title: "Same Eyes", after: "memory", before: "heralds", floor: "earth", zone: 0, reach: { depth: 1, tier: 1 },
+    lines: () => [
+      S("grizzle", "Scaly? Is that you? You're smaller. A lot smaller."),
+      S("grizzle", "Same look in the eyes, though. Told you not to forget your old pal, and you didn't."),
+      S("grizzle", "First Ore's on the house. Don't tell anyone. Bad for business."),
+      K("He remembered us! Well. We remembered him. Same thing!", "excited")
+    ]
+  },
+  {
+    id: "life2-records", title: "Twice", after: "memory", before: "heralds", floor: "fire", zone: 0, reach: { depth: 1, tier: 2 },
+    lines: () => [
+      S("maren", "The Order keeps records. One of them says a dragon came out of the Vault and grew into a legend."),
+      S("maren", "Another, newer, says the same thing again. Same dragon. I'd stake my sword on it."),
+      K("We're in the history books! Both of them!", "excited")
+    ]
+  },
+  {
+    id: "life2-flash", title: "Late for Something", after: "memory", before: "heralds", floor: "dark", zone: 0, reach: { depth: 1, tier: 3 },
+    lines: () => [
+      N("Another flash: a bus stop in the rain. A phone buzzing. You were late for something. You always were."),
+      N("You're not late now."),
+      K("They come back faster this time, don't they? The memories.", "calm"),
+      K("That's the part the shell couldn't hold. It's getting bigger.", "thinking")
+    ]
+  },
+  {
+    id: "life2-count", title: "Counting", after: "memory", before: "heralds", floor: "light", zone: 0, reach: { depth: 1, tier: 4 },
+    lines: () => [
+      N("The Rift Heralds don't bow anymore. They stand on far hills and watch you, and their minions move in lines."),
+      K("They're not waiting now. They're counting. How strong you are, how fast you come back.", "thinking"),
+      K("I think they're building something. A net.", "surprised")
+    ]
+  },
+
+  // ---- Depth 2 ----
+  {
+    id: "d2-cart", title: "Directions", after: "heralds", before: "voidnest", floor: "dark", zone: 0, reach: { depth: 2, tier: 2 },
+    lines: () => [
+      S("grizzle", "Cart's in one piece this week. Small victories."),
+      S("grizzle", "Overheard two Heralds, if Heralds talk. All the lines lead one way: down, under the dark floor. A place they call the Nest."),
+      K("The Void Nest. That's where the Rift is thickest.", "thinking")
+    ]
+  },
+  {
+    id: "d2-pull", title: "The Pull", after: "heralds", before: "voidnest", floor: "water", zone: 0, reach: { depth: 2, tier: 4 },
+    lines: () => [
+      N("Deep in the tide caves you feel it: a pull, very faint, from somewhere below every floor at once."),
+      K("She's down there. Not her, exactly. But something of her.", "calm"),
+      K("Next life, we go deeper. Okay?", "thinking")
+    ]
+  },
+
+  // ---- Depths 3 and 4 ----
+  {
+    id: "d3-hollow", title: "Hollow Shapes", after: "voidnest", before: "nightmare", floor: "light", zone: 0, reach: { depth: 3, tier: 2 },
+    lines: () => [
+      N("On the horizon, shapes move against the sky: long necks, wide wings, all wrong. Holes where their eyes should be."),
+      K("Those were dragons once. Like you.", "thinking"),
+      K("The Rift took them, and kept the shape.", "calm")
+    ]
+  },
+  {
+    id: "d4-ally", title: "A Warning", after: "voidnest", before: "nightmare", floor: "light", zone: 0, reach: { depth: 4, tier: 1 },
+    lines: ({ destiny }) =>
+      destiny === "demon"
+        ? [
+            S("vesper", "Something in the Nest wears your shape. Don't pity it. Pity is a door, and it will walk through."),
+            S("vesper", "Beat it, and take what it was keeping."),
+            K("She's not wrong. I just wish she'd say it nicer.", "thinking")
+          ]
+        : [
+            S("seraphine", "Our scouts saw something in the Nest that wears your shape. It was a dragon, once."),
+            S("seraphine", "When you face it, remember: it's not you. It's what the Rift wanted you to be."),
+            K("We'll remember. Won't we?", "calm")
+          ]
+  },
+  {
+    id: "d4-promise", title: "Still Here", after: "voidnest", before: "nightmare", floor: "fire", zone: 0, reach: { depth: 4, tier: 4 },
+    lines: () => [
+      K("Can I say something? If you ever started to look like them, the hollow ones...", "thinking"),
+      K("I'd still be here. Right here. Being very annoying until you came back.", "calm"),
+      K("Okay! That's all. Back to work!", "happy")
+    ]
+  },
+
+  // ---- Depths 5 to 7 ----
+  {
+    id: "d5-whisper", title: "Her Voice", after: "nightmare", before: "choice", floor: "fire", zone: 0, reach: { depth: 5, tier: 3 },
+    lines: ({ destiny }) => [
+      N("In the heat over the lava, you hear her again: the Elder Wyrm's echo, very faint."),
+      S("echo", destiny === "demon" ? "The seam is yours to hold. Hold it." : destiny === "hero" ? "The thread is every life you've lived. Keep living them." : "Every life you live is a stitch."),
+      K("She's talking to you. She never talks to me. ...It's fine.", "wink")
+    ]
+  },
+  {
+    id: "d6-blade", title: "Retirement Plans", after: "nightmare", before: "choice", floor: "fire", zone: 0, reach: { depth: 6, tier: 2 },
+    lines: () => [
+      S("grizzle", "Still no Mythic blade, scaly. I'm starting to think you don't want me to retire."),
+      S("grizzle", "Truth is, I'd miss this. The running. The minions. You."),
+      K("Grizzle! That's the nicest thing you've ever said!", "excited"),
+      S("grizzle", "Don't get used to it.")
+    ]
+  },
+  {
+    id: "d7-quiet", title: "Too Quiet", after: "nightmare", before: "choice", floor: "water", zone: 0, reach: { depth: 7, tier: 4 },
+    lines: () => [
+      N("For a whole day, no Herald comes. No lines of minions. The sea is flat and still."),
+      K("I don't like this. When the Rift goes quiet, it's getting ready.", "thinking"),
+      K("Whatever it's getting ready for, it's for you.", "calm")
+    ]
+  },
+
+  // ---- Depths 8 to 11 ----
+  {
+    id: "d8-after", title: "After", after: "choice", before: "epilogue", floor: "light", zone: 0, reach: { depth: 8, tier: 2 },
+    lines: ({ destiny }) =>
+      destiny === "demon"
+        ? [
+            S("vesper", "The Heralds report to you now. The minions march where you point. The world holds its breath."),
+            S("vesper", "Three lives I walked this road. You did it in fewer. I'm almost jealous."),
+            K("Almost?", "wink")
+          ]
+        : [
+            S("maren", "The meadows are safe. Kids play by the Vault door now. They tell stories about you."),
+            S("maren", "Most of them get the details wrong. You're much bigger in the stories."),
+            K("I'm in the stories too, right? ...Right?", "surprised")
+          ]
+  },
+  {
+    id: "d9-wyrm-freed", title: "Flying Home", after: "choice", before: "epilogue", floor: "earth", zone: 0, reach: { depth: 9, tier: 3 },
+    lines: () => [
+      N("A hollow wyrm falls, and the dark drains out of it like water."),
+      N("Underneath is a young dragon, thin and blinking. It looks at you for a long moment, then spreads its wings and flies home."),
+      K("Did you see that? It came back. They can come back.", "excited")
+    ]
+  },
+  {
+    id: "d10-name", title: "Your Name", after: "choice", before: "epilogue", floor: "dark", zone: 0, reach: { depth: 10, tier: 4 },
+    lines: () => [
+      N("You remember your old name clearly now. The rain, the bus stop, the cold coffee. All of it."),
+      N("It doesn't hurt anymore. It's just yours."),
+      K("You don't have to choose between them, you know. Who you were and who you are. You can keep both.", "calm")
+    ]
+  },
+  {
+    id: "d11-near", title: "Close", after: "choice", before: "epilogue", floor: "light", zone: 0, reach: { depth: 11, tier: 4 },
+    lines: () => [
+      N("In the meadow light, something warm stands just out of sight, the way someone waits by a door."),
+      K("She's close. I can feel her waiting. For you, I think.", "calm"),
+      K("One more life. Then we'll see.", "thinking")
+    ]
   }
 ];
 
@@ -229,11 +387,12 @@ export type BeatId = string;
 const chapterIndex = (id: ChapterId) => CHAPTERS.findIndex((c) => c.id === id);
 
 /** Beats whose guardian has fallen and whose place in the story is now (not yet seen). */
-function candidates(state: Pick<IdleState, "stats" | "story">): Beat[] {
+function candidates(state: Pick<IdleState, "stats" | "story" | "tier" | "depth">): Beat[] {
   const seen = state.story?.seen ?? [];
   const played = state.story?.beats ?? [];
   const beaten = state.stats.guardiansBeaten ?? [];
-  return BEATS.filter((b) => !played.includes(b.id) && seen.includes(b.after) && !seen.includes(b.before) && beaten.includes(`${b.floor}:${b.zone}`));
+  const set = (b: Beat) => (b.reach ? state.depth > b.reach.depth || (state.depth === b.reach.depth && state.tier >= b.reach.tier) : beaten.includes(`${b.floor}:${b.zone}`));
+  return BEATS.filter((b) => !played.includes(b.id) && seen.includes(b.after) && !seen.includes(b.before) && set(b));
 }
 
 /**
