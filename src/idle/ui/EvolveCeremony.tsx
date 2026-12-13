@@ -81,7 +81,6 @@ export default function EvolveCeremony({ from, to, color, onDone }: { from: Evol
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fromName = currentFormName(from);
   const toName = currentFormName(to);
   const cx = width / 2;
   const cy = height * 0.44;
@@ -186,10 +185,10 @@ export default function EvolveCeremony({ from, to, color, onDone }: { from: Evol
 
       {/* Words: evolving, then the new name. */}
       <Animated.View style={[styles.words, { top: cy + size * 0.55, opacity: Animated.multiply(shade, gone) }]}>
-        <Text style={styles.small}>{fromName} is evolving...</Text>
+        <Text style={styles.small}>You are evolving...</Text>
       </Animated.View>
       <Animated.View style={[styles.words, { top: cy + size * 0.55, opacity: reveal.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}>
-        <Text style={styles.small}>It evolved into</Text>
+        <Text style={styles.small}>You evolved into</Text>
         <Text style={[styles.name, { color }]}>{toName}!</Text>
       </Animated.View>
 
