@@ -10,6 +10,7 @@
 
 import { useMemo } from "react";
 import { Animated, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import type { IdleElement } from "../idleConfig";
 
 export type FxPalette = { core: string; mid: string; edge: string };
@@ -124,59 +125,98 @@ export function BreathFx({ progress, from, length, angle, spread, palette }: { p
 
 // ---------- Claw ----------
 
+/** A crit's colours: gold whatever the element, so a big hit reads at a glance. */
+export const CRIT_PALETTE: FxPalette = { core: "#fffbe0", mid: "#ffe14d", edge: "#ff9d00" };
+
 /**
- * Three claw streaks raking diagonally across the target (each drawn on in a
- * flash, a beat apart) and a burst of sparks at the middle. `at` is the
- * target's middle; the dragon's lunge lands about a third of the way in.
+ * Three curved claw marks raking diagonally across the target (each tapered
+ * at both ends, with a glow in the element's colour, drawn on a beat apart),
+ * a ring punching out from the middle and a burst of sparks. A crit is
+ * bigger, gold, with a second ring and more sparks. `at` is the target's
+ * middle; the dragon's lunge lands about a quarter of the way in.
  */
-export function ClawFx({ progress, at, size, palette }: { progress: Animated.Value; at: { x: number; y: number }; size: number; palette: FxPalette }) {
-  const len = size * 1.15;
-  const gapPx = size * 0.2;
+export function ClawFx({ progress, at, size, palette, crit = false }: { progress: Animated.Value; at: { x: number; y: number }; size: number; palette: FxPalette; crit?: boolean }) {
+  const p = crit ? CRIT_PALETTE : palette;
+  const k = crit ? 1.35 : 1;
+  const len = size * 1.25 * k;
+  const thick = size * 0.32 * k;
+  const gapPx = size * 0.22 * k;
+  const sparks = crit ? 14 : 9;
+  const ring = (delay: number, grow: number, color: string, width: number) => {
+    const [a, b] = span(0.22 + delay, 0.62 + delay);
+    const r = size * 0.5 * k;
+    return (
+      <Animated.View
+        style={{
+          position: "absolute",
+          left: -r,
+          top: -r,
+          width: r * 2,
+          height: r * 2,
+          borderRadius: r,
+          borderWidth: width,
+          borderColor: color,
+          opacity: progress.interpolate({ inputRange: [0, a, a + (b - a) * 0.15, b, 1], outputRange: [0, 0, 0.95, 0, 0], extrapolate: "clamp" }),
+          transform: [{ scale: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0.2, 0.2, grow, grow], extrapolate: "clamp" }) }]
+        }}
+      />
+    );
+  };
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: at.x, bottom: at.y, width: 0, height: 0, zIndex: 5 }}>
-      {[-1, 0, 1].map((k) => {
-        const [a, b] = span(0.24 + (k + 1) * 0.04, 0.72 + (k + 1) * 0.04);
-        const drawn = a + (b - a) * 0.25;
+      {ring(0.02, 1.25, p.mid, Math.max(2, size * 0.035))}
+      {crit ? ring(0.08, 1.7, p.core, Math.max(2, size * 0.025)) : null}
+      {[-1, 0, 1].map((n) => {
+        const [a, b] = span(0.16 + (n + 1) * 0.05, 0.7 + (n + 1) * 0.05);
+        const drawn = a + (b - a) * 0.22;
         return (
           <Animated.View
-            key={k}
+            key={n}
             style={{
               position: "absolute",
               left: -len / 2,
-              top: -3,
+              top: -thick / 2,
               width: len,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: palette.core,
-              borderWidth: 1.5,
-              borderColor: palette.edge,
+              height: thick,
               opacity: progress.interpolate({ inputRange: [0, a, drawn, b, 1], outputRange: [0, 0, 1, 0, 0], extrapolate: "clamp" }),
               transform: [
                 { rotate: "-38deg" },
-                { translateY: k * gapPx },
+                { translateY: n * gapPx },
                 { translateX: progress.interpolate({ inputRange: [0, a, drawn, 1], outputRange: [-len / 2, -len / 2, 0, 0], extrapolate: "clamp" }) },
                 { scaleX: progress.interpolate({ inputRange: [0, a, drawn, 1], outputRange: [0.01, 0.01, 1, 1], extrapolate: "clamp" }) }
               ]
             }}
-          />
+          >
+            <Svg width={len} height={thick} viewBox="0 0 100 20" preserveAspectRatio="none">
+              <Path d={CLAW_MARK} fill={p.edge} stroke={p.edge} strokeWidth={3.2} strokeLinejoin="round" opacity={0.55} />
+              <Path d={CLAW_MARK} fill={p.mid} stroke={p.mid} strokeWidth={1.2} strokeLinejoin="round" />
+              <Path d={CLAW_CORE} fill={p.core} />
+            </Svg>
+          </Animated.View>
         );
       })}
-      {Array.from({ length: 7 }, (_, i) => {
-        const ang = (i / 7) * 360 + 20;
-        const [a, b] = span(0.3, 0.68);
+      {Array.from({ length: sparks }, (_, i) => {
+        const ang = (i / sparks) * 360 + 15 + rand(i, 7) * 20;
+        const far = size * (0.5 + rand(i, 3) * 0.35) * k;
+        const [a, b] = span(0.24 + rand(i, 5) * 0.06, 0.7 + rand(i, 9) * 0.1);
+        const w = size * (0.12 + rand(i, 11) * 0.1) * k;
         return (
           <Animated.View
             key={`s${i}`}
             style={{
               position: "absolute",
-              left: -size * 0.09,
-              top: -1.5,
-              width: size * 0.18,
-              height: 3,
+              left: -w / 2,
+              top: -2,
+              width: w,
+              height: 4,
               borderRadius: 2,
-              backgroundColor: i % 2 ? palette.mid : palette.core,
+              backgroundColor: i % 3 === 0 ? p.core : i % 3 === 1 ? p.mid : p.edge,
               opacity: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [0, 1, 0, 0], extrapolate: "clamp" }),
-              transform: [{ rotate: `${ang}deg` }, { translateX: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [size * 0.1, size * 0.1, size * 0.55, size * 0.55], extrapolate: "clamp" }) }]
+              transform: [
+                { rotate: `${ang}deg` },
+                { translateX: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [size * 0.1, size * 0.1, far, far], extrapolate: "clamp" }) },
+                { scaleX: progress.interpolate({ inputRange: [0, a, b, 1], outputRange: [1, 1, 0.3, 0.3], extrapolate: "clamp" }) }
+              ]
             }}
           />
         );
@@ -184,6 +224,11 @@ export function ClawFx({ progress, at, size, palette }: { progress: Animated.Val
     </View>
   );
 }
+
+// A claw mark in a 100x20 box: a crescent, thick in the middle and sharp at both ends.
+const CLAW_MARK = "M2 15 Q50 -5 98 15 Q50 5 2 15 Z";
+// Its hot inner line.
+const CLAW_CORE = "M14 13.4 Q50 -0.6 86 13.4 Q50 4.6 14 13.4 Z";
 
 // ---------- Tail Swipe ----------
 

@@ -424,7 +424,7 @@ export default function IdleBattleView({
     ]);
   }, [state.treasure]);
   const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
-  const [hit, setHit] = useState<{ id: number; kind: AttackKind } | null>(null);
+  const [hit, setHit] = useState<{ id: number; kind: AttackKind; crit: boolean } | null>(null);
   // The dragon's sprite sheet, if it has one: idle loops, each attack plays its run once.
   const dSheet = dragonSheet(state.element, state.tier);
   const [dragonAct, setDragonAct] = useState<{ kind: AttackKind | null; id: number }>({ kind: null, id: 0 });
@@ -491,10 +491,11 @@ export default function IdleBattleView({
     });
   }
 
-  function playAttack(kind: AttackKind, landed = true) {
+  /** Plays one attack; true when it's shown as a crit. */
+  function playAttack(kind: AttackKind, landed = true): boolean {
     const s = latest.current;
     // A Claw with nobody in reach yet (melee: the front enemy hasn't reached the dragon) is no swing at all.
-    if (kind === "claw" && !landed) return;
+    if (kind === "claw" && !landed) return false;
     cue(kind);
     const anim = kind === "breath" ? breathPulse : kind === "tail" ? twist : lunge;
     if (dSheet?.anims[kind]) setDragonAct((a) => ({ kind, id: a.id + 1 }));
@@ -519,6 +520,7 @@ export default function IdleBattleView({
       shake.setValue(0.55);
       Animated.timing(shake, { toValue: 1, duration: 160, easing: Easing.linear, useNativeDriver: true }).start();
     }
+    return crit;
   }
 
   // ---- React to attacks, kills and Evolve ----
@@ -644,8 +646,8 @@ export default function IdleBattleView({
         }
         if (lastKills.attacks > 0 && lastKills.lastAttack) {
           // A Claw only lands on an enemy that has reached the dragon (or the one it just felled).
-          playAttack(lastKills.lastAttack, lastKills.lastAttack !== "claw" || crowdAround(state) > 0 || lastKills.kills > 0);
-          setHit({ id: killId, kind: lastKills.lastAttack });
+          const crit = playAttack(lastKills.lastAttack, lastKills.lastAttack !== "claw" || crowdAround(state) > 0 || lastKills.kills > 0);
+          setHit({ id: killId, kind: lastKills.lastAttack, crit });
         }
         if (lastKills.kills > 0) {
           // A stage-end enemy fell (the stage moved on): coin chime. Otherwise a soft thump.
@@ -774,9 +776,10 @@ export default function IdleBattleView({
   // Toward the front enemy, wherever it stands round the dragon (a short leap, never past it).
   const clawDx = frontSlot?.around ? Math.max(-width * 0.18, Math.min(width * 0.18, (frontSlot.cx - laneCx) * 0.45)) : 0;
   const clawDy = frontSlot?.around ? Math.max(-height * 0.11, Math.min(height * 0.05, -(frontSlot.feet - ringCy) * 0.5)) : -height * 0.06;
-  const lungeY = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, clawDy, clawDy * 0.9, 0] });
-  const lungeX = lunge.interpolate({ inputRange: [0, 0.3, 0.45, 1], outputRange: [0, clawDx, clawDx * 0.9, 0] });
-  const lungeScale = lunge.interpolate({ inputRange: [0, 0.3, 1], outputRange: [1, 1.07, 1] });
+  // A quick wind-up (a pull back, crouching), then the leap, landing a little big, and back.
+  const lungeY = lunge.interpolate({ inputRange: [0, 0.1, 0.28, 0.45, 1], outputRange: [0, -clawDy * 0.15, clawDy, clawDy * 0.9, 0] });
+  const lungeX = lunge.interpolate({ inputRange: [0, 0.1, 0.28, 0.45, 1], outputRange: [0, -clawDx * 0.15, clawDx, clawDx * 0.9, 0] });
+  const lungeScale = lunge.interpolate({ inputRange: [0, 0.1, 0.28, 0.5, 1], outputRange: [1, 0.95, 1.12, 1.04, 1] });
   // Tail Swipe steps into the crowd as it turns.
   const stepY = twist.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -height * 0.03, 0] });
   const recoilY = breathPulse.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, height * 0.015, 0] });
@@ -976,6 +979,7 @@ export default function IdleBattleView({
           inFront={now < ringCy}
           hit={m.inWave && hit && ((hit.kind === "breath" && inBreathCone(front, m.i, fightL.cone) && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.breathReach * 1000))) || (hit.kind === "tail" && m.rank < tailReachN && (!!m.around || (m.eta !== null && m.eta <= IDLE_CONFIG.combat.crowd.tailReach * 1000))) || (m.rank === 0 && !!m.around)) ? hit.id : 0}
           hitKind={hit?.kind ?? "claw"}
+          hitTint={fx.mid}
           shield={shielded}
           enterAfter={flewAt.current + 650}
         />
@@ -1008,7 +1012,7 @@ export default function IdleBattleView({
       />
 
       {/* Claw: streaks raking across the front enemy (once it has reached the dragon) */}
-      {frontSlot?.around ? <ClawFx progress={lunge} at={{ x: frontSlot.cx, y: frontFeetY + frontSize * 0.5 }} size={frontSize} palette={fx} /> : null}
+      {frontSlot?.around ? <ClawFx progress={lunge} at={{ x: frontSlot.cx, y: frontFeetY + frontSize * 0.5 }} size={frontSize} palette={fx} crit={hit?.kind === "claw" && hit.crit} /> : null}
 
 
       {/* Dragon, at the foot of the lane (its art faces right, like BattleScreen) */}
@@ -1189,6 +1193,7 @@ function LaneEnemy({
   inFront,
   hit,
   hitKind,
+  hitTint,
   shield,
   enterAfter
 }: {
@@ -1204,6 +1209,8 @@ function LaneEnemy({
   inFront: boolean;
   hit: number;
   hitKind: AttackKind;
+  /** The dragon's element colour: a Breath hit lights the enemy up in it. */
+  hitTint: string;
   shield: boolean;
   enterAfter: number;
 }) {
@@ -1371,8 +1378,10 @@ function LaneEnemy({
   const flash = flinch.interpolate({ inputRange: [0, 0.1, 0.5, 1], outputRange: [0, 0.9, 0.3, 0] });
   const flashScale = flinch.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.3] });
   const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
-  const slashOpacity = flinch.interpolate({ inputRange: [0, 0.08, 0.5, 1], outputRange: [0, 1, 0.6, 0] });
-  const slashScale = flinch.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.2, 1, 1.05] });
+  // Every hit flashes the enemy's own shape (white, or the element's colour for Breath) and squashes it.
+  const hitFlash = flinch.interpolate({ inputRange: [0, 0.04, 0.3, 1], outputRange: [0, shownKind === "breath" ? 0.6 : 0.85, 0, 0], extrapolate: "clamp" });
+  const squashX = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: [1, 1.14, 0.95, 1.02, 1] });
+  const squashY = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: [1, 0.86, 1.06, 0.98, 1] });
   // The gait. Waiting ones march in place; the wave being fought plants its feet (smaller moves); flyers keep floating.
   const amp = size * jitter(slot.key) * (slot.inWave && gait !== "fly" ? 0.4 : 1);
   // Bouncing at the dragon: the body leaps up on each lunge and squashes as it lands.
@@ -1408,7 +1417,7 @@ function LaneEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: 0, width: size, height: size, zIndex: inFront ? 4 : 2, opacity },
-        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }] }
+        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }, { scaleX: squashX }, { scaleY: squashY }] }
       ]}
     >
       {slot.dash ? (
@@ -1432,6 +1441,9 @@ function LaneEnemy({
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
       {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
+      {!sheetAnim && slot.inWave ? (
+        <Animated.Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: shownKind === "breath" ? hitTint : "#ffffff", opacity: hitFlash }]} />
+      ) : null}
       </Animated.View>
       {slot.elite === "shielded" && shield && slot.inWave ? (
         <View style={[styles.shield, { width: size * 0.9, height: size * 0.9, borderRadius: size * 0.45 }]} />
@@ -1449,13 +1461,6 @@ function LaneEnemy({
               ]}
             />
           )}
-          {shownKind === "claw" ? (
-            <Animated.View style={[styles.impact, styles.slashBox, { width: size * 0.5, height: size * 0.5 }, { opacity: slashOpacity, transform: [{ scale: slashScale }] }]}>
-              {[-1, 0, 1].map((k) => (
-                <View key={k} style={[styles.slash, { height: size * 0.5, marginHorizontal: size * 0.025, transform: [{ translateY: k * size * 0.03 }, { rotate: "28deg" }] }]} />
-              ))}
-            </Animated.View>
-          ) : null}
           <View style={[styles.miniTrack, { width: size * 0.55 }]}>
             <View style={[styles.miniFill, { width: `${slot.hpRatio * 100}%` }, slot.look.stageEnd && styles.miniFillBoss]} />
           </View>
@@ -2068,8 +2073,6 @@ const styles = StyleSheet.create({
   sprite: { position: "absolute" },
   faceRight: { transform: [{ scaleX: -1 }] },
   burn: { top: "12%", backgroundColor: "rgba(255,120,40,0.75)", shadowColor: "#ff7a2a", shadowOpacity: 0.9, shadowRadius: 16 },
-  slashBox: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  slash: { width: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.95)", shadowColor: "#fff", shadowOpacity: 0.8, shadowRadius: 4 },
   impact: { position: "absolute", alignSelf: "center", top: "28%" },
   miniTrack: {
     position: "absolute",
