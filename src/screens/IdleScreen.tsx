@@ -7,7 +7,7 @@
 // All game math lives in src/idle/; screens only read state and call actions.
 
 import { StatusBar } from "expo-status-bar";
-import { memo, useEffect, useState, type ComponentProps } from "react";
+import { memo, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
@@ -72,6 +72,8 @@ import EventBanner from "../idle/ui/EventBanner";
 import TemperamentPrompt from "../idle/ui/TemperamentPrompt";
 import IntroFlow from "../idle/ui/IntroFlow";
 import StoryScene from "../idle/ui/StoryScene";
+import EvolveCeremony, { type EvolveForm } from "../idle/ui/EvolveCeremony";
+import { SIGNATURE } from "../idle/idleElements";
 import { dueChapter, type ChapterId } from "../idle/idleStory";
 import CloudConflict from "../idle/ui/CloudConflict";
 import EnemyIntroHost from "../idle/ui/EnemyIntro";
@@ -87,6 +89,19 @@ export default function IdleScreen() {
   const [signInOpen, setSignInOpen] = useState(false);
   // A chapter read again from the Journal.
   const [reading, setReading] = useState<ChapterId | null>(null);
+  // An Evolve plays full screen (EvolveCeremony): spotted as the form going up
+  // one step in the same life, its path one longer (a load or Rebirth isn't one).
+  const [evolving, setEvolving] = useState<{ from: EvolveForm; to: EvolveForm } | null>(null);
+  const lastForm = useRef<(EvolveForm & { depth: number }) | null>(null);
+  useEffect(() => {
+    if (!idle.ready) return;
+    const s = idle.state;
+    const now = { element: s.element, tier: s.tier, evolvePath: s.evolvePath ?? [], depth: s.depth };
+    const was = lastForm.current;
+    lastForm.current = now;
+    if (was && s.phase === "fight" && now.depth === was.depth && now.tier === was.tier + 1 && now.evolvePath.length === (was.evolvePath?.length ?? 0) + 1) setEvolving({ from: was, to: now });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idle.ready, idle.state.tier, idle.state.depth]);
   useEffect(() => initFeedback(), []);
   const [tab, setTabState] = useState<IdleTab>("dragon");
   // Tabs a tip pointed at that haven't been visited since (dot on the tab bar).
@@ -118,8 +133,8 @@ export default function IdleScreen() {
   // Also waits while the temperament prompt is up (after a Rebirth, or once for older saves).
   const choosingTemperament = temperamentDue(idle.state);
   // A story chapter plays when reached (after the away report and a relic pick); tips and the temperament prompt wait for it.
-  const chapter = idle.ready && !idle.offlineReport && !idle.state.relicOffer ? dueChapter(idle.state) : null;
-  const hint = idle.ready && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueHint(idle.state) : null;
+  const chapter = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer ? dueChapter(idle.state) : null;
+  const hint = idle.ready && !evolving && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter ? dueHint(idle.state) : null;
   useEffect(() => {
     const t = hint?.tab;
     if (t && t !== tab) setDots((d) => (d.includes(t) ? d : [...d, t]));
@@ -134,7 +149,7 @@ export default function IdleScreen() {
   const [openedAt] = useState(() => Date.now());
   const [question, setQuestion] = useState<FeedbackQuestion | null>(null);
   useEffect(() => void flushFeedback(), []);
-  const quiet = idle.ready && prefsLoaded && prefs.feedbackPrompts && !hint && !chapter && !reading && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !idle.cloud.conflict;
+  const quiet = idle.ready && !evolving && prefsLoaded && prefs.feedbackPrompts && !hint && !chapter && !reading && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !idle.cloud.conflict;
   const dueQuestion = quiet && !question ? dueFeedback(idle.state, prefs.feedbackAsked, prefs.feedbackLastAt, openedAt, Date.now()) : null;
   useEffect(() => {
     if (!dueQuestion) return;
@@ -267,8 +282,9 @@ export default function IdleScreen() {
         <CloudConflict idle={idle} />
       </View>
       {/* A new enemy's intro: only over the fight, and never on top of another prompt. */}
-      <EnemyIntroHost idle={idle} active={!scene && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !reading && !idle.cloud.conflict} />
+      <EnemyIntroHost idle={idle} active={!evolving && !scene && !idle.offlineReport && !idle.state.relicOffer && !choosingTemperament && !chapter && !reading && !idle.cloud.conflict} />
       {reading ? <StoryScene key={`read-${reading}`} idle={idle} chapter={reading} replay onClose={() => setReading(null)} /> : chapter ? <StoryScene key={chapter.id} idle={idle} chapter={chapter.id} /> : null}
+      {evolving ? <EvolveCeremony from={evolving.from} to={evolving.to} color={SIGNATURE[evolving.to.element ?? "fire"].color} onDone={() => setEvolving(null)} /> : null}
     </SafeAreaView>
   );
 }
