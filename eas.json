@@ -16,7 +16,8 @@
       "env": {
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_nTyvrXfZRaUXUmLCsfwMNnFwIIq",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://9292bc506c6c016d2f008b9aa2bcca49@o4512592788324352.ingest.us.sentry.io/4512592796057600"
+        "EXPO_PUBLIC_SENTRY_DSN": "https://9292bc506c6c016d2f008b9aa2bcca49@o4512592788324352.ingest.us.sentry.io/4512592796057600",
+        "EXPO_PUBLIC_ADMOB_REWARDED_IOS": "ca-app-pub-8366678048573049/3096906663"
       }
     },
     "production": {
@@ -24,7 +25,8 @@
       "env": {
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_nTyvrXfZRaUXUmLCsfwMNnFwIIq",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://9292bc506c6c016d2f008b9aa2bcca49@o4512592788324352.ingest.us.sentry.io/4512592796057600"
+        "EXPO_PUBLIC_SENTRY_DSN": "https://9292bc506c6c016d2f008b9aa2bcca49@o4512592788324352.ingest.us.sentry.io/4512592796057600",
+        "EXPO_PUBLIC_ADMOB_REWARDED_IOS": "ca-app-pub-8366678048573049/3096906663"
       }
     }
   },
