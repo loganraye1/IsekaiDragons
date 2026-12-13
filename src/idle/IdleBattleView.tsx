@@ -1984,7 +1984,8 @@ function KillRow({ state }: { state: IdleState }) {
   const eliteEnd = eliteW ? eliteW.start + eliteW.size : Infinity;
   const eliteColor = eliteW ? ELITE_LOOK[eliteW.trait as EliteTrait].color : undefined;
   return (
-    <View style={styles.killRow}>
+    // A big crowd packs its dots tighter, and they shrink rather than run off a narrow screen.
+    <View style={[styles.killRow, total > 10 && styles.killRowTight]}>
       {Array.from({ length: total }, (_, i) => {
         const isLast = i === total - 1;
         const done = i < state.killsInStage;
@@ -2002,7 +2003,7 @@ function KillRow({ state }: { state: IdleState }) {
               i >= eliteStart && i < eliteEnd && !isLast && { borderColor: eliteColor },
               // A small gap between the waves.
               i > 0 && starts.includes(i) && styles.killDotWaveGap,
-              total > 10 && styles.killDotSmall
+              total > 10 && !isLast && styles.killDotSmall
             ]}
           >
             {isLast ? <GameIcon name="skull" size={15} /> : null}
@@ -2050,7 +2051,8 @@ const styles = StyleSheet.create({
   hpFill: { height: "100%", backgroundColor: "#ff5f7a" },
   hpText: { color: c.text, fontSize: 10, fontWeight: "700", ...shadow },
   statusTag: { fontSize: 10, fontWeight: "900" },
-  killRow: { flexDirection: "row", gap: 6, alignItems: "center" },
+  killRow: { flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", maxWidth: "100%" },
+  killRowTight: { gap: 4 },
   killDot: {
     width: 14,
     height: 14,
@@ -2063,10 +2065,10 @@ const styles = StyleSheet.create({
   },
   killDotDone: { backgroundColor: c.gold, borderColor: c.gold },
   killDotCurrent: { borderColor: c.info, backgroundColor: "rgba(143,247,255,0.35)" },
-  killDotBoss: { width: 22, height: 22, borderRadius: 11, borderColor: "#ff5f7a", backgroundColor: "rgba(60,0,10,0.7)" },
+  killDotBoss: { width: 22, height: 22, flexShrink: 0, borderRadius: 11, borderColor: "#ff5f7a", backgroundColor: "rgba(60,0,10,0.7)" },
   killDotBossCurrent: { borderColor: "#ffb3c0", backgroundColor: "rgba(255,95,122,0.55)" },
-  killDotWaveGap: { marginLeft: 8 },
-  killDotSmall: { width: 12, height: 12, borderRadius: 6 },
+  killDotWaveGap: { marginLeft: 6 },
+  killDotSmall: { width: 12, height: undefined, aspectRatio: 1, flexShrink: 1, minWidth: 6, borderRadius: 6 },
   enemyNameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   badgeKickerRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   stageText: { color: c.muted, fontSize: 11, fontWeight: "700", ...shadow },

@@ -68,7 +68,7 @@ ok(near(L("fire").assist, S.assistDamage(fight({ element: "fire", upgrades: up(s
 ok(S.milestoneMultiplier(9) === 1 && S.milestoneMultiplier(10) === 2 && S.milestoneMultiplier(100) === 16 && S.milestoneMultiplier(200) === 64, "milestones x2 at 10, 25, 50, 100, then every 50");
 {
   const a = fight({ upgrades: up({ claws: 24 }) }), c = fight({ upgrades: up({ claws: 25 }) });
-  ok(near(S.clawDamage(c) / S.clawDamage(a), (1 + 25 * IDLE_CONFIG.upgrades.claws.effectPerLevel) / (1 + 24 * IDLE_CONFIG.upgrades.claws.effectPerLevel) * 2), "Claws double at a milestone");
+  { const b = IDLE_CONFIG.dragon.baseDamagePerHit, e = IDLE_CONFIG.upgrades.claws.effectPerLevel; ok(near(S.clawDamage(c) / S.clawDamage(a), ((b + 25 * e) / (b + 24 * e)) * 2), "Claws double at a milestone"); }
 }
 // Unbreakable shield turns the dragon back at once, the same stepped or in one jump
 {

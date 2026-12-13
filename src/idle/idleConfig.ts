@@ -83,7 +83,7 @@ type RelicDef = { name: string; floor: VaultFloor; stat: RelicStat; effectPerLev
 
 export const IDLE_CONFIG = {
   dragon: {
-    baseDamagePerHit: 1,
+    baseDamagePerHit: 35,
     baseAttacksPerSecond: 1,
     // Max HP = (hpPerDamage x damage per hit + a floor) x (1 + Scales). Tied to
     // damage so a stronger dragon is a tougher one; the floor (floorMultiple x

@@ -33,7 +33,8 @@ const up = (o) => ({ ...S.createIdleState(0).upgrades, ...o });
   const atWall = { ...st, stage: wall };
   const d = S.advance(atWall, 600);
   ok(d.defeats >= 1 && d.state.stats.defeats >= 1, `defeated at the wall (${d.defeats}x)`);
-  ok(d.state.stage === wall - 1 && d.state.retreated, "farms one stage back (no further, no forward)");
+  // (The real fight can clear a stage or two past the cautious wall before it falls.)
+  ok(d.state.retreated && d.state.stage === d.state.stats.bestStage - 1 && d.state.stage >= wall - 1, `farms one stage back from where it fell (no further, no forward): at ${d.state.stage}, best ${d.state.stats.bestStage}`);
   ok(d.state.stats.kills > 0 && d.state.gold > atWall.gold, "farming still earns gold");
   // Retreated + stronger: moves on at the next stage end
   const stronger = S.advance({ ...d.state, upgrades: { ...d.state.upgrades, scales: 30 } }, 600).state;
