@@ -1,7 +1,8 @@
-// Portraits of the story's people, drawn in vector (original art): busts in a
-// round frame. Kindle uses its own animated drawing.
+// Portraits of the story's people: busts in a round frame. A painted portrait
+// (assets/story/portraits/<who>.png, a cut-out square bust) when there is one,
+// otherwise a vector drawing. Kindle uses its own animated drawing.
 
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import type { Mood, Speaker } from "../idleStory";
 import Kindle from "./Kindle";
@@ -139,6 +140,11 @@ function Wyrm({ color, eye, glow }: { color: string; eye: string; glow?: boolean
   );
 }
 
+/** Painted portraits, by speaker (the rest are drawn below). */
+const PAINTED: Partial<Record<Speaker, number>> = {
+  grizzle: require("../../../assets/story/portraits/grizzle.png")
+};
+
 export default function StoryPortrait({ who, size = 64, mood = "happy", kindleColor, eyeColor }: { who: Speaker; size?: number; mood?: Mood; kindleColor?: string; eyeColor?: string }) {
   const color = who === "kindle" && kindleColor ? kindleColor : SPEAKER_COLOR[who];
   if (who === "narrator") return null;
@@ -146,6 +152,11 @@ export default function StoryPortrait({ who, size = 64, mood = "happy", kindleCo
     <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color, backgroundColor: "rgba(10,6,20,0.9)", overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       {who === "kindle" ? (
         <Kindle size={size * 1.02} mood={mood} color={color} />
+      ) : PAINTED[who] ? (
+        <>
+          <View style={{ position: "absolute", width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: 0.22 }} />
+          <Image source={PAINTED[who]} style={{ position: "absolute", width: size * 1.35, height: size * 1.35, left: -size * 0.175, top: size * 0.5 - size * 1.35 * 0.5 }} resizeMode="contain" />
+        </>
       ) : (
         <Svg width={size} height={size} viewBox="0 0 100 100">
           <Defs>
