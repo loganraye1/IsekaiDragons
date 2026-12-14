@@ -113,4 +113,7 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
  * a walk in place, looping all the time (scripts/animate-enemy.js --dragon).
  */
 export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {
+  // From image-to-video clips (scripts/animate-enemy.js), one loop each.
+  "fire-hatchling": { image: require("../../assets/dragons/sheets/fire-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 14 } } },
+  "earth-hatchling": { image: require("../../assets/dragons/sheets/earth-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 7 } } }
 };

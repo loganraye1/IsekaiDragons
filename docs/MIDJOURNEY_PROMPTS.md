@@ -896,10 +896,10 @@ grey, the Dark hatchling on white). Upload it as the starting frame.
 with the dragon's key so the download's name carries it. Of the four, keep the
 one that walks evenly and never turns; the others can go.
 
-Prompt (swap the key and "baby dragon" for drakes, "young dragon" for Young forms):
+Prompt (swap the key and "baby dragon" for drakes, "young dragon" for Young forms). The first, softer prompt ("seen from behind, walks forward in place") let three of five hatchlings turn sideways and show their face; this one keeps the camera behind:
 
 ```
-fire-hatchling: the baby dragon, seen from behind, walks forward in place as if on a treadmill, a steady walking cycle, its legs stepping one after another, body bobbing gently with each step, tail swaying side to side behind it, folded wings bouncing slightly, it stays in the same spot and does not move forward, does not turn or rotate, always faces away from the camera, the camera does not move, the plain background stays plain and empty, no ground, no shadow --motion low --loop
+fire-hatchling: seen only from directly behind, the baby dragon walks away from the camera in place, a steady walking cycle, its legs stepping one after another, body bobbing gently with each step, tail swaying behind it, the camera stays directly behind it the whole time, we only ever see its back and the back of its head, it never turns its head or body, never shows its face or its side, does not sit down, does not move forward, the plain background stays plain and empty, no ground, no shadow --motion low --loop
 ```
 
 Keys: `fire-hatchling`, `water-hatchling`, `earth-hatchling`, `light-hatchling`,
