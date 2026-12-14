@@ -24,15 +24,15 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 13 } } },
   "ember-imp": { image: require("../../assets/enemies/sheets/ember-imp.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "cute-light-critter": { image: require("../../assets/enemies/sheets/cute-light-critter.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
-  "cute-light-boss": { image: require("../../assets/enemies/sheets/cute-light-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "cute-water-critter": { image: require("../../assets/enemies/sheets/cute-water-critter.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 10 } } },
-  "cute-water-boss": { image: require("../../assets/enemies/sheets/cute-water-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "cute-earth-critter": { image: require("../../assets/enemies/sheets/cute-earth-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "cute-earth-boss": { image: require("../../assets/enemies/sheets/cute-earth-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "cute-fire-critter": { image: require("../../assets/enemies/sheets/cute-fire-critter.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "cute-fire-boss": { image: require("../../assets/enemies/sheets/cute-fire-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 10 } } },
   "cute-dark-critter": { image: require("../../assets/enemies/sheets/cute-dark-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
-  "cute-dark-boss": { image: require("../../assets/enemies/sheets/cute-dark-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
+  "cute-dark-boss": { image: require("../../assets/enemies/sheets/cute-dark-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "cute-light-boss": { image: require("../../assets/enemies/sheets/cute-light-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-water-boss": { image: require("../../assets/enemies/sheets/cute-water-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */

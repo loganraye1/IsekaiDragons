@@ -15,6 +15,16 @@ const fight = (o = {}) => ({ ...S.createIdleState(0), phase: "fight", element: "
 // Roster
 ok(R.rosterEnemyFor("earth", 12, 20, 1).key === "granite-brute" && R.rosterEnemyFor("earth", 12, 20, 1).stageEnd, "earth stage boss is the Granite Brute");
 ok(R.rosterEnemyFor("water", 3, 2, 0).key === "cute-water-critter" && R.rosterEnemyFor("water", 3, 20, 0).key === "cute-water-boss", "Floor 1 critters and their boss");
+{
+  const early = new Set(), later = new Set();
+  for (let st = 1; st < R.CUTE_MIX_STAGE; st++) for (let k = 0; k < 19; k++) early.add(R.rosterEnemyFor("fire", st, k, 0, false).key);
+  for (let k = 0; k < 19; k++) later.add(R.rosterEnemyFor("fire", 6, k, 0, false).key);
+  ok(early.size === 1 && early.has("cute-fire-critter"), "Floor 1's first stages are slimes only");
+  ok(later.has("cute-fire-critter") && later.has("cute-fire-ember-bat") && later.has("cute-fire-coal-mouse") && later.size === 3, "then the slime, Ember Bat and Coal Mouse take turns");
+  ok(R.rosterEnemyFor("fire", 6, 19, 0, true).key === "cute-fire-boss", "the stage-end is still the big slime");
+  ok(R.floorRosterKeys("dark", true).map((e) => e.key).join() === "cute-dark-critter,cute-dark-shadow-kit,cute-dark-gloom-cap,cute-dark-boss", "the codex lists all three critters and the boss");
+  ok(R.introLine({ key: "cute-water-puddle-crab", name: "Puddle Crab", stageEnd: false, cute: true }).length > 10, "new critters have their own intro line");
+}
 const gStage = Z.zoneStages(0, 2).guardian;
 const g = R.rosterEnemyFor("fire", gStage, 20, 2);
 ok(g.guardian && g.name.startsWith("Guardian ") && g.key === "cinder-ogre", `zone 1 fire guardian: ${g.name}`);

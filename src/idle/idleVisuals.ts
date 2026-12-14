@@ -10,7 +10,7 @@ import type { DragonElement, DragonStage } from "../constants/dragonArt";
 import { IDLE_CONFIG, type IdleElement, type VaultFloor } from "./idleConfig";
 import { formLook, shownPath } from "./idleForms";
 import { zoneOf } from "./idleZones";
-import { CUTE_NAMES, FLOOR_GUARDIANS, cuteFloor, cuteKey, floorRosterKeys, monsterName, rosterEnemyFor, type RosterEnemy } from "./idleRoster";
+import { CUTE_NAMES, FLOOR_GUARDIANS, cuteCritters, cuteFloor, cuteKey, floorRosterKeys, monsterName, rosterEnemyFor, type RosterEnemy } from "./idleRoster";
 
 // Element comes from the egg the player picked; class and path from the evolution form (idleForms).
 /** Art class, path and aura color of the dragon's current evolution form. */
@@ -102,7 +102,7 @@ export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: Cut
   IDLE_CONFIG.floors.map((f: VaultFloor) => [
     f,
     {
-      critters: [{ key: cuteKey(f, false), name: CUTE_NAMES[f].critter, image: CUTE_ART[f].critter }],
+      critters: cuteCritters(f).map((c) => ({ ...c, image: enemyImage(c.key) })),
       boss: { key: cuteKey(f, true), name: CUTE_NAMES[f].boss, image: CUTE_ART[f].boss }
     }
   ])

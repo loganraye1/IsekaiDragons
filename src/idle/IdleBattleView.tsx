@@ -115,12 +115,13 @@ type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook;
 type Gait = "walk" | "hop" | "fly" | "stomp";
 const FLYERS = new Set([
   "gleam-moth", "willow-wisp", "sky-manta", "shade-wisp", "ashwing-phoenix",
-  "bubble-jelly", "ember-imp", "lantern-owl", "sunflare-gryphon", "seraph-warden", "tideglass-queen", "flame-djinn", "bone-gargoyle"
+  "bubble-jelly", "ember-imp", "lantern-owl", "sunflare-gryphon", "seraph-warden", "tideglass-queen", "flame-djinn", "bone-gargoyle",
+  "cute-fire-ember-bat", "cute-water-bubble-tadpole"
 ]);
 const HOPPERS = new Set(["bouncy-slime", "lava-toad"]);
 function gaitOf(look: IdleEnemyLook, heavy: boolean): Gait {
-  if (look.cute || HOPPERS.has(look.key)) return "hop";
   if (FLYERS.has(look.key)) return "fly";
+  if (look.cute || HOPPERS.has(look.key)) return "hop";
   return heavy ? "stomp" : "walk";
 }
 /** A steady 0.85..1.15 per enemy, so a group doesn't move in lockstep. */

@@ -324,7 +324,7 @@ an adorable chubby chibi a small round purple mushroom creature with a sleepy fa
 ## 4. Animation: image to video
 
 Video models keep a creature the same from frame to frame, which separate pictures
-can't. The first three (Mudhide Mole, Lava Toad, Ember Imp) are in the game.
+can't. In the game so far: the Mudhide Mole, Lava Toad, Ember Imp and all ten slimes (section A).
 
 **For each enemy:**
 
@@ -397,6 +397,64 @@ Every player meets these in their first minutes, and again at the start of every
 
   ```
   cute-dark-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+
+### A2. The new Hatchling critters (10)
+
+In the game now as still pictures, beside the slimes on every life's first floor.
+Each prompt asks for a little character action (ears, tail, pincers) on top of the
+hop, so they feel livelier than the slimes. If one comes out stiff, try **High motion**
+on it: my tool copes with some drifting.
+
+- **Glimmer Bunny**
+
+  ```
+  cute-light-glimmer-bunny: hopping in place, long sparkly ears flopping with each bounce, little crystal paws waving, steady looping hop, camera static, plain white background stays white
+  ```
+- **Sunpuff Chick**
+
+  ```
+  cute-light-sunpuff-chick: hopping in place, flapping its tiny wings, the little sun on its head bobbing and glowing, steady looping hop, camera static, plain white background stays white
+  ```
+- **Bubble Tadpole**
+
+  ```
+  cute-water-bubble-tadpole: floating in place inside its bubble, bobbing gently up and down, tail swishing, steady looping bob, camera static, plain white background stays white
+  ```
+- **Puddle Crab**
+
+  ```
+  cute-water-puddle-crab: scuttling in place, little legs tapping, pincers snapping open and shut, steady looping shuffle, camera static, plain white background stays white
+  ```
+- **Acorn Sprout**
+
+  ```
+  cute-earth-acorn-sprout: hopping in place on its stubby root feet, the leafy sprout on its cap bouncing, steady looping hop, camera static, plain white background stays white
+  ```
+- **Pebble Bug**
+
+  ```
+  cute-earth-pebble-bug: waddling in place, tiny legs pattering, mossy shell rocking side to side, steady looping waddle, camera static, plain white background stays white
+  ```
+- **Ember Bat**
+
+  ```
+  cute-fire-ember-bat: hovering in place, wings flapping in a steady loop, glowing ember wing tips trailing tiny sparks, camera static, plain white background stays white
+  ```
+- **Coal Mouse**
+
+  ```
+  cute-fire-coal-mouse: hopping in place, whiskers twitching, the glowing ember tail tip swishing, steady looping hop, camera static, plain white background stays white
+  ```
+- **Shadow Kit**
+
+  ```
+  cute-dark-shadow-kit: bouncing playfully in place, tail swishing, big violet eyes blinking slowly, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Gloom Cap**
+
+  ```
+  cute-dark-gloom-cap: hopping in place, mushroom cap squishing on each landing, glowing spots pulsing softly, steady looping hop, camera static, plain white background stays white
   ```
 
 ### B. Regular enemies (the crowds, 31)

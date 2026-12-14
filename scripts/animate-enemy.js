@@ -2,7 +2,7 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
@@ -15,7 +15,8 @@
 //    ground), pale shadow touching the outside, and loose specks. --keep-cool
 //    skips the bluish pass for blue or icy enemies (it would eat their edges).
 //    Shut-in pockets of white background go too (--keep-white keeps them, for
-//    white or very shiny enemies).
+//    white or very shiny enemies). --solid makes everything inside the
+//    outline fully opaque, for pale bodies that come out half see-through.
 // 4. Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
 //    which the attack falls back to), at a pace a bit quicker than the clip.
 // 5. Writes <key>-preview.png next to the sheet's frames (in the temp folder),
@@ -196,6 +197,59 @@ function clean(file, keepCool, size) {
   const biggest = new Map();
   for (const c of comps) biggest.set(c.cell, Math.max(biggest.get(c.cell) || 0, c.px.length));
   for (const c of comps) if (c.px.length < Math.max(300, 0.12 * biggest.get(c.cell))) for (const k of c.px) d[k * 4 + 3] = 0;
+  // --solid: pale bodies (a light or water slime) come out half see-through,
+  // their colour too close to the background. Everything inside the outline
+  // (more than 2 px in from the outside) goes fully opaque; the edge stays soft.
+  if (has("--solid")) {
+    const dist = new Uint8Array(W * H).fill(255), q = [];
+    for (let k = 0; k < W * H; k += 1) if (d[k * 4 + 3] < 24) { dist[k] = 0; q.push(k); }
+    // Only the background reachable from the outside counts: shut-in faint
+    // patches are body, and fill in.
+    const outside = new Uint8Array(W * H), st = [];
+    for (let x = 0; x < W; x += 1) for (const y of [0, H - 1]) st.push(y * W + x);
+    for (let y = 0; y < H; y += 1) for (const x of [0, W - 1]) st.push(y * W + x);
+    while (st.length) {
+      const k = st.pop();
+      if (outside[k] || dist[k] !== 0) continue;
+      outside[k] = 1;
+      const x = k % W, y = (k / W) | 0;
+      if (x > 0) st.push(k - 1);
+      if (x < W - 1) st.push(k + 1);
+      if (y > 0) st.push(k - W);
+      if (y < H - 1) st.push(k + W);
+    }
+    const near = new Uint8Array(W * H);
+    let ring = [];
+    for (let k = 0; k < W * H; k += 1) if (outside[k]) ring.push(k);
+    for (let step = 0; step < 2; step += 1) {
+      const next = [];
+      for (const k of ring) {
+        const x = k % W, y = (k / W) | 0;
+        for (const K of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < H - 1 ? k + W : -1]) {
+          if (K >= 0 && !outside[K] && !near[K]) { near[K] = 1; next.push(K); }
+        }
+      }
+      ring = next;
+    }
+    // A half see-through pixel's colour was un-mixed from the clip's
+    // background, so on its own it's too dark or too strong: blend it with the
+    // frame's average body colour (as if the background had been the body).
+    const sum = new Map();
+    for (let k = 0; k < W * H; k += 1) {
+      if (d[k * 4 + 3] < 235) continue;
+      const cell = Math.floor((k / W) / size) * 1000 + Math.floor((k % W) / size);
+      const m = sum.get(cell) || [0, 0, 0, 0];
+      m[0] += d[k * 4]; m[1] += d[k * 4 + 1]; m[2] += d[k * 4 + 2]; m[3] += 1;
+      sum.set(cell, m);
+    }
+    for (let k = 0; k < W * H; k += 1) {
+      if (outside[k] || near[k]) continue;
+      const al = d[k * 4 + 3] / 255;
+      const m = sum.get(Math.floor((k / W) / size) * 1000 + Math.floor((k % W) / size));
+      if (m && al < 1) for (let c = 0; c < 3; c += 1) d[k * 4 + c] = Math.round(d[k * 4 + c] * al + (m[c] / m[3]) * (1 - al));
+      d[k * 4 + 3] = 255;
+    }
+  }
   fs.writeFileSync(file, PNG.sync.write(p));
 }
 

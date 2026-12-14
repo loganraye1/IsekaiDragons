@@ -135,6 +135,35 @@ export const CUTE_NAMES: Record<VaultFloor, { critter: string; boss: string }> =
   dark: { critter: "Gloom Slime", boss: "Big Gloom Slime" }
 };
 export const cuteKey = (floor: VaultFloor, boss: boolean) => `cute-${floor}-${boss ? "boss" : "critter"}`;
+// Two more Hatchling critters per floor, beside the slime: they join from
+// CUTE_MIX_STAGE, so a new player's first stages are slimes only (one intro).
+export const CUTE_EXTRA: Record<VaultFloor, Array<{ key: string; name: string; line: string }>> = {
+  light: [
+    { key: "cute-light-glimmer-bunny", name: "Glimmer Bunny", line: "Its ears sparkle when it's about to pounce. Which is always." },
+    { key: "cute-light-sunpuff-chick", name: "Sunpuff Chick", line: "Carries a tiny sun on its head and is very proud of it." }
+  ],
+  water: [
+    { key: "cute-water-bubble-tadpole", name: "Bubble Tadpole", line: "Lives in a bubble. Fights from inside the bubble. Brave, in a bubble." },
+    { key: "cute-water-puddle-crab", name: "Puddle Crab", line: "Small claws, big eyes, zero fear." }
+  ],
+  earth: [
+    { key: "cute-earth-acorn-sprout", name: "Acorn Sprout", line: "Plans to be a mighty oak. Starting with you." },
+    { key: "cute-earth-pebble-bug", name: "Pebble Bug", line: "Rolls into a ball when scared. Rolls at you when not." }
+  ],
+  fire: [
+    { key: "cute-fire-ember-bat", name: "Ember Bat", line: "Flits about trailing sparks, squeaking warm little threats." },
+    { key: "cute-fire-coal-mouse", name: "Coal Mouse", line: "Its tail is the only warm thing about its welcome." }
+  ],
+  dark: [
+    { key: "cute-dark-shadow-kit", name: "Shadow Kit", line: "A kitten made of the dark under the bed. It wants to play." },
+    { key: "cute-dark-gloom-cap", name: "Gloom Cap", line: "A sleepy mushroom from the deep. Glows when grumpy." }
+  ]
+};
+export const CUTE_MIX_STAGE = 4;
+/** A floor's Hatchling critters: the slime first, then the extras. */
+export function cuteCritters(floor: VaultFloor): Array<{ key: string; name: string }> {
+  return [{ key: cuteKey(floor, false), name: CUTE_NAMES[floor].critter }, ...CUTE_EXTRA[floor]];
+}
 
 // Deeper lives: the same kinds come back changed, following the story: touched
 // by the Rift while the Heralds hunt you (depths 1-2), hollowed out from the
@@ -177,7 +206,7 @@ export function floorRosterKeys(floor: VaultFloor, cute: boolean): RosterEnemy[]
   if (cute) {
     const n = CUTE_NAMES[floor];
     return [
-      { key: cuteKey(floor, false), name: n.critter, stageEnd: false, cute: true },
+      ...cuteCritters(floor).map((c) => ({ key: c.key, name: c.name, stageEnd: false, cute: true })),
       { key: cuteKey(floor, true), name: n.boss, stageEnd: true, cute: true }
     ];
   }
@@ -203,6 +232,11 @@ function baseEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, ti
   const zone = zoneOf(stage, tier);
   const guardian = stageEnd && isGuardianStage(stage, tier);
   if (cuteFloor(tier)) {
+    if (!stageEnd && stage >= CUTE_MIX_STAGE) {
+      const list = cuteCritters(floor);
+      const c = list[(stage * 7 + killsInStage) % list.length];
+      return { key: c.key, name: c.name, stageEnd, cute: true };
+    }
     const n = CUTE_NAMES[floor];
     const name = stageEnd ? n.boss : n.critter;
     return { key: cuteKey(floor, stageEnd), name: guardian ? `Guardian ${name}` : name, stageEnd, cute: true, guardian };
@@ -372,6 +406,8 @@ const CUTE_LINES: Record<VaultFloor, { critter: string; boss: string }> = {
 export function introLine(enemy: RosterEnemy): string {
   if (enemy.cute) {
     const floor = enemy.key.split("-")[1] as VaultFloor;
+    const extra = CUTE_EXTRA[floor]?.find((c) => c.key === enemy.key);
+    if (extra) return extra.line;
     const l = CUTE_LINES[floor];
     return l ? (enemy.stageEnd ? l.boss : l.critter) : "";
   }
