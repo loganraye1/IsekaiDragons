@@ -24,7 +24,15 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "cute-light-boss": { image: require("../../assets/enemies/sheets/cute-light-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } },
   "mudhide-mole": { image: require("../../assets/enemies/sheets/mudhide-mole.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 7 } } },
   "ember-imp": { image: require("../../assets/enemies/sheets/ember-imp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } },
-  "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } }
+  "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } },
+  "cute-water-critter": { image: require("../../assets/enemies/sheets/cute-water-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 7 } } },
+  "cute-water-boss": { image: require("../../assets/enemies/sheets/cute-water-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } },
+  "cute-earth-critter": { image: require("../../assets/enemies/sheets/cute-earth-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } },
+  "cute-earth-boss": { image: require("../../assets/enemies/sheets/cute-earth-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } },
+  "cute-fire-critter": { image: require("../../assets/enemies/sheets/cute-fire-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } },
+  "cute-fire-boss": { image: require("../../assets/enemies/sheets/cute-fire-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 8 } } },
+  "cute-dark-boss": { image: require("../../assets/enemies/sheets/cute-dark-boss.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } },
+  "cute-dark-critter": { image: require("../../assets/enemies/sheets/cute-dark-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
