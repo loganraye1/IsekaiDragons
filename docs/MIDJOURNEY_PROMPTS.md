@@ -902,6 +902,8 @@ Prompt (swap the key and "baby dragon" for drakes, "young dragon" for Young form
 fire-hatchling: seen only from directly behind, the baby dragon walks away from the camera in place, a steady walking cycle, its legs stepping one after another, body bobbing gently with each step, tail swaying behind it, the camera stays directly behind it the whole time, we only ever see its back and the back of its head, it never turns its head or body, never shows its face or its side, does not sit down, does not move forward, the plain background stays plain and empty, no ground, no shadow --motion low --loop
 ```
 
+The clip follows the picture: a back view whose head is turned to show the face (the water hatchling) or that sits side-on (the dark hatchling) turns sideways in every clip, whatever the prompt. Remake such a picture first (section 3 method, edit prompt `seen from directly behind, walking away from the camera on all four legs, mid-step, the back of its head toward us, face and eyes not visible, both wings folded on its back, tail trailing behind it, plain solid dark grey background --ar 1:1`; white background for dark dragons), swap it in as the lane picture, and animate that.
+
 Keys: `fire-hatchling`, `water-hatchling`, `earth-hatchling`, `light-hatchling`,
 `dark-hatchling`; then the drake forms (`fire-drake-guardian`, `-raider`,
 `-mystic`, per element) and Young forms (`water-young-elemental-guardian` ...),
