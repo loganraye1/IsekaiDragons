@@ -17,6 +17,7 @@ type Props = {
   loop?: boolean; // default true
   play?: number; // one-shots: change to play it again
   after?: SheetAnim; // one-shots: what loops once it's done
+  wash?: { color: string; opacity: number }; // a colour wash over the frames (a later life's variant)
 };
 
 /** translateX / translateY for each frame of a run, stepped (holding each frame for its share of the run). */
@@ -40,7 +41,7 @@ function steps(sheet: SpriteSheetSpec, a: SheetAnim, size: number) {
   return { input, xs, ys, n };
 }
 
-export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, after }: Props) {
+export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, after, wash }: Props) {
   const t = useRef(new Animated.Value(0)).current;
   const showing = useRef<"main" | "after">("main");
   const main = useMemo(() => steps(sheet, anim, size), [sheet, anim, size]);
@@ -81,11 +82,12 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
 
   const sheetW = sheet.cols * size;
   const sheetH = sheet.rows * size;
-  const layer = (v: Animated.Value, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value) => (
+  const layer = (v: Animated.Value, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | number, tint?: string) => (
     <Animated.Image
       source={sheet.image}
       resizeMode="stretch"
       style={{
+        ...(tint ? { tintColor: tint } : null),
         position: "absolute",
         left: 0,
         top: 0,
@@ -103,6 +105,7 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
     <View style={{ width: size, height: size, overflow: "hidden" }}>
       {rest ? layer(restT, rest, mainOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })) : null}
       {layer(t, main, mainOpacity)}
+      {wash ? layer(t, main, Animated.multiply(mainOpacity, wash.opacity) as unknown as Animated.Value, wash.color) : null}
     </View>
   );
 }

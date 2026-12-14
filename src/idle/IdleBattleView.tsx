@@ -1484,7 +1484,7 @@ function LaneEnemy({
       {slot.elite && slot.inWave ? (
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
-      {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
+      {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} wash={slot.look.variant ? { color: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash } : undefined} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
       {/* A later life's variant: a colour wash over its own shape */}
       {slot.look.variant && !sheetAnim ? (
         <Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash }]} />

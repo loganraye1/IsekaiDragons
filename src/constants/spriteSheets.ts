@@ -18,7 +18,12 @@ export type SpriteSheetSpec = {
 };
 
 /** Enemies, by roster key (as in laneEnemyArt). */
-export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {};
+export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
+  // From image-to-video clips (scripts/video-frames.js, one loop each), 12 frames.
+  "mudhide-mole": { image: require("../../assets/enemies/sheets/mudhide-mole.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 7 } } },
+  "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 10 } } },
+  "ember-imp": { image: require("../../assets/enemies/sheets/ember-imp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } }
+};
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
 export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {};
