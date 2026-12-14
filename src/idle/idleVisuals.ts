@@ -92,11 +92,11 @@ type CuteEnemy = { key: string; name: string; image: ImageSourcePropType };
 // Floor 1 critters: the art is in assets/enemies/cute/; the slime stand-ins
 // come from scripts/gen-cute-placeholders.js.
 const CUTE_ART: Record<VaultFloor, { critter: ImageSourcePropType; boss: ImageSourcePropType }> = {
-  light: { critter: require("../../assets/enemies/cute/light-critter.png"), boss: require("../../assets/enemies/cute/light-boss.png") },
-  water: { critter: require("../../assets/enemies/cute/water-critter.png"), boss: require("../../assets/enemies/cute/water-boss.png") },
-  earth: { critter: require("../../assets/enemies/cute/earth-critter.png"), boss: require("../../assets/enemies/cute/earth-boss.png") },
-  fire: { critter: require("../../assets/enemies/cute/fire-critter.png"), boss: require("../../assets/enemies/cute/fire-boss.png") },
-  dark: { critter: require("../../assets/enemies/cute/dark-critter.png"), boss: require("../../assets/enemies/cute/dark-boss.png") }
+  light: { critter: require("../../assets/enemies/cute/light-critter.webp"), boss: require("../../assets/enemies/cute/light-boss.webp") },
+  water: { critter: require("../../assets/enemies/cute/water-critter.webp"), boss: require("../../assets/enemies/cute/water-boss.webp") },
+  earth: { critter: require("../../assets/enemies/cute/earth-critter.webp"), boss: require("../../assets/enemies/cute/earth-boss.webp") },
+  fire: { critter: require("../../assets/enemies/cute/fire-critter.webp"), boss: require("../../assets/enemies/cute/fire-boss.webp") },
+  dark: { critter: require("../../assets/enemies/cute/dark-critter.webp"), boss: require("../../assets/enemies/cute/dark-boss.webp") }
 };
 export const CUTE_ENEMIES: Record<VaultFloor, { critters: CuteEnemy[]; boss: CuteEnemy }> = Object.fromEntries(
   IDLE_CONFIG.floors.map((f: VaultFloor) => [

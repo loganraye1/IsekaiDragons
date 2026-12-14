@@ -12,11 +12,11 @@ export type EnemyImageKey =
   | "bouncy-slime" | "briar-boar" | "rift-chimera" | "ruin-knight" | "sky-manta" | "willow-wisp";
 
 export const eggImages: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/dragons/fire/egg.png"),
-  water: require("../../assets/dragons/water/egg.png"),
-  earth: require("../../assets/dragons/earth/egg.png"),
-  light: require("../../assets/dragons/light/egg.png"),
-  dark: require("../../assets/dragons/dark/egg.png")
+  fire: require("../../assets/dragons/fire/egg.webp"),
+  water: require("../../assets/dragons/water/egg.webp"),
+  earth: require("../../assets/dragons/earth/egg.webp"),
+  light: require("../../assets/dragons/light/egg.webp"),
+  dark: require("../../assets/dragons/dark/egg.webp")
 };
 
 export const eggHatchAnimations: Partial<Record<DragonElement, { source: ImageSourcePropType; durationMs: number }>> = {
@@ -30,27 +30,27 @@ export const eggHatchAnimations: Partial<Record<DragonElement, { source: ImageSo
 export const eggCrackStageImages: Record<DragonElement, ImageSourcePropType[]> = {
   fire: [
     eggImages.fire,
-    require("../../assets/eggs/optimized/fire-dragon-egg-crack-1.png"),
-    require("../../assets/eggs/optimized/fire-dragon-egg-crack-2.png"),
-    require("../../assets/eggs/optimized/fire-dragon-egg-crack-3.png")
+    require("../../assets/eggs/optimized/fire-dragon-egg-crack-1.webp"),
+    require("../../assets/eggs/optimized/fire-dragon-egg-crack-2.webp"),
+    require("../../assets/eggs/optimized/fire-dragon-egg-crack-3.webp")
   ],
   water: [
     eggImages.water,
-    require("../../assets/eggs/optimized/water-dragon-egg-crack-1.png"),
-    require("../../assets/eggs/optimized/water-dragon-egg-crack-2.png"),
-    require("../../assets/eggs/optimized/water-dragon-egg-crack-3.png")
+    require("../../assets/eggs/optimized/water-dragon-egg-crack-1.webp"),
+    require("../../assets/eggs/optimized/water-dragon-egg-crack-2.webp"),
+    require("../../assets/eggs/optimized/water-dragon-egg-crack-3.webp")
   ],
   earth: [
     eggImages.earth,
-    require("../../assets/eggs/optimized/earth-dragon-egg-crack-1.png"),
-    require("../../assets/eggs/optimized/earth-dragon-egg-crack-2.png"),
-    require("../../assets/eggs/optimized/earth-dragon-egg-crack-3.png")
+    require("../../assets/eggs/optimized/earth-dragon-egg-crack-1.webp"),
+    require("../../assets/eggs/optimized/earth-dragon-egg-crack-2.webp"),
+    require("../../assets/eggs/optimized/earth-dragon-egg-crack-3.webp")
   ],
   light: [
     eggImages.light,
-    require("../../assets/eggs/optimized/light-dragon-egg-crack-1.png"),
-    require("../../assets/eggs/optimized/light-dragon-egg-crack-2.png"),
-    require("../../assets/eggs/optimized/light-dragon-egg-crack-3.png")
+    require("../../assets/eggs/optimized/light-dragon-egg-crack-1.webp"),
+    require("../../assets/eggs/optimized/light-dragon-egg-crack-2.webp"),
+    require("../../assets/eggs/optimized/light-dragon-egg-crack-3.webp")
   ],
   dark: [
     eggImages.dark,
@@ -61,23 +61,23 @@ export const eggCrackStageImages: Record<DragonElement, ImageSourcePropType[]> =
 };
 
 export const sceneImages: Record<AdventureNode["scene"], ImageSourcePropType> = {
-  forest: require("../../assets/optimized/battle/forest-path-fast.jpg"),
-  ruins: require("../../assets/optimized/battle/ruins-cavern-fast.jpg"),
-  cave: require("../../assets/optimized/battle/ruins-cavern-fast.jpg"),
-  shrine: require("../../assets/optimized/battle/ancient-shrine-fast.jpg"),
-  camp: require("../../assets/optimized/battle/dragon-camp-fast.jpg"),
-  boss: require("../../assets/optimized/battle/rift-boss-fast.jpg"),
-  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.jpg"),
-  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.jpg"),
-  chapter2Light: require("../../assets/adventure/chapter-2-light.jpg"),
-  chapter3Water: require("../../assets/adventure/chapter-3-water.jpg"),
-  chapter4Water: require("../../assets/adventure/chapter-4-water.jpg"),
-  chapter5Earth: require("../../assets/adventure/chapter-5-earth.jpg"),
-  chapter6Earth: require("../../assets/adventure/chapter-6-earth.jpg"),
-  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.jpg"),
-  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.jpg"),
-  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.jpg"),
-  chapter10Dark: require("../../assets/adventure/chapter-10-dark.jpg"),
+  forest: require("../../assets/optimized/battle/forest-path-fast.webp"),
+  ruins: require("../../assets/optimized/battle/ruins-cavern-fast.webp"),
+  cave: require("../../assets/optimized/battle/ruins-cavern-fast.webp"),
+  shrine: require("../../assets/optimized/battle/ancient-shrine-fast.webp"),
+  camp: require("../../assets/optimized/battle/dragon-camp-fast.webp"),
+  boss: require("../../assets/optimized/battle/rift-boss-fast.webp"),
+  vaultStone:    require("../../assets/adventure/chapter-1-vault-stone.webp"),
+  lightMeadow:   require("../../assets/adventure/chapter-1-light-meadow.webp"),
+  chapter2Light: require("../../assets/adventure/chapter-2-light.webp"),
+  chapter3Water: require("../../assets/adventure/chapter-3-water.webp"),
+  chapter4Water: require("../../assets/adventure/chapter-4-water.webp"),
+  chapter5Earth: require("../../assets/adventure/chapter-5-earth.webp"),
+  chapter6Earth: require("../../assets/adventure/chapter-6-earth.webp"),
+  chapter7Fire:  require("../../assets/adventure/chapter-7-fire.webp"),
+  chapter8Fire:  require("../../assets/adventure/chapter-8-fire.webp"),
+  chapter9Dark:  require("../../assets/adventure/chapter-9-dark.webp"),
+  chapter10Dark: require("../../assets/adventure/chapter-10-dark.webp"),
 };
 
 export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { label: string; source: ImageSourcePropType }> = {
@@ -88,38 +88,38 @@ export const artValidationBackgrounds: Record<ArtValidationBackgroundKey, { labe
 };
 
 export const elementDenBackgrounds: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/den/fire-hatchling-den-v1.jpg"),
-  water: require("../../assets/den/water-hatchling-den-v1.jpg"),
-  earth: require("../../assets/den/earth-hatchling-den-v1.jpg"),
-  light: require("../../assets/den/light-hatchling-den-v1.jpg"),
-  dark: require("../../assets/den/dark-hatchling-den-v1.jpg"),
+  fire: require("../../assets/den/fire-hatchling-den-v1.webp"),
+  water: require("../../assets/den/water-hatchling-den-v1.webp"),
+  earth: require("../../assets/den/earth-hatchling-den-v1.webp"),
+  light: require("../../assets/den/light-hatchling-den-v1.webp"),
+  dark: require("../../assets/den/dark-hatchling-den-v1.webp"),
 };
 
 export const hatchlingImages: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/dragons/fire-hatchling-canon-source/fire-hatchling-idle-no-mouth-flame-cutout-v2.png"),
-  water: require("../../assets/dragons/water-hatchling-cutout.png"),
-  earth: require("../../assets/dragons/earth-hatchling-cutout.png"),
-  light: require("../../assets/dragons/fire-hatchling-cutout.png"),
-  dark: require("../../assets/dragons/fire-hatchling-cutout.png")
+  fire: require("../../assets/dragons/fire-hatchling-canon-source/fire-hatchling-idle-no-mouth-flame-cutout-v2.webp"),
+  water: require("../../assets/dragons/water-hatchling-cutout.webp"),
+  earth: require("../../assets/dragons/earth-hatchling-cutout.webp"),
+  light: require("../../assets/dragons/fire-hatchling-cutout.webp"),
+  dark: require("../../assets/dragons/fire-hatchling-cutout.webp")
 };
 
-export const approvedFireHatchlingSourceImage = require("../../assets/dragons/fire-hatchling-canon-source/fire-hatchling-idle-no-mouth-flame-cutout-v2.png");
-export const battleFireHatchlingImage = require("../../assets/optimized/battle/fire-hatchling-battle-fast.png");
+export const approvedFireHatchlingSourceImage = require("../../assets/dragons/fire-hatchling-canon-source/fire-hatchling-idle-no-mouth-flame-cutout-v2.webp");
+export const battleFireHatchlingImage = require("../../assets/optimized/battle/fire-hatchling-battle-fast.webp");
 
 export const fireHatchlingLayerImages: Record<"body" | "head" | "wingNear" | "wingFar" | "tail", ImageSourcePropType> = {
-  body: require("../../assets/dragons/layers/fire-hatchling/manual/body.png"),
-  head: require("../../assets/dragons/layers/fire-hatchling/manual/head.png"),
-  wingNear: require("../../assets/dragons/layers/fire-hatchling/manual/wing-near.png"),
-  wingFar: require("../../assets/dragons/layers/fire-hatchling/manual/wing-far.png"),
-  tail: require("../../assets/dragons/layers/fire-hatchling/manual/tail.png")
+  body: require("../../assets/dragons/layers/fire-hatchling/manual/body.webp"),
+  head: require("../../assets/dragons/layers/fire-hatchling/manual/head.webp"),
+  wingNear: require("../../assets/dragons/layers/fire-hatchling/manual/wing-near.webp"),
+  wingFar: require("../../assets/dragons/layers/fire-hatchling/manual/wing-far.webp"),
+  tail: require("../../assets/dragons/layers/fire-hatchling/manual/tail.webp")
 };
 
 export const drakeImages: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/dragons/fire-drake-cutout.png"),
-  water: require("../../assets/dragons/water-drake-cutout.png"),
-  earth: require("../../assets/dragons/earth-drake-cutout.png"),
-  light: require("../../assets/dragons/fire-drake-cutout.png"),
-  dark: require("../../assets/dragons/fire-drake-cutout.png")
+  fire: require("../../assets/dragons/fire-drake-cutout.webp"),
+  water: require("../../assets/dragons/water-drake-cutout.webp"),
+  earth: require("../../assets/dragons/earth-drake-cutout.webp"),
+  light: require("../../assets/dragons/fire-drake-cutout.webp"),
+  dark: require("../../assets/dragons/fire-drake-cutout.webp")
 };
 
 export const dragonStageImages: Record<DragonStage, Record<DragonElement, ImageSourcePropType>> = {
@@ -136,11 +136,11 @@ export function getDragonStageImage(stage: DragonStage, element: DragonElement) 
 }
 
 export const drakeConceptImages: Record<DragonElement, ImageSourcePropType> = {
-  fire: require("../../assets/dragons/concepts/fire_drake_concept.jpg"),
-  water: require("../../assets/dragons/concepts/water_drake_concept.jpg"),
-  earth: require("../../assets/dragons/concepts/earth_drake_concept.jpg"),
-  light: require("../../assets/dragons/concepts/fire_drake_concept.jpg"),
-  dark: require("../../assets/dragons/concepts/fire_drake_concept.jpg")
+  fire: require("../../assets/dragons/concepts/fire_drake_concept.webp"),
+  water: require("../../assets/dragons/concepts/water_drake_concept.webp"),
+  earth: require("../../assets/dragons/concepts/earth_drake_concept.webp"),
+  light: require("../../assets/dragons/concepts/fire_drake_concept.webp"),
+  dark: require("../../assets/dragons/concepts/fire_drake_concept.webp")
 };
 
 export const auraEffects: Record<DragonElement, any> = {
@@ -154,30 +154,30 @@ export const auraEffects: Record<DragonElement, any> = {
 export const evolutionBurstEffect = require("../../assets/effects/evolution_burst.json");
 
 export const enemyImages: Record<EnemyImageKey, ImageSourcePropType> = {
-  "gleam-moth":          require("../../assets/enemies/gleam-moth-cutout-fast.png"),
-  "dawn-sentinel":       require("../../assets/enemies/dawn-sentinel-cutout-fast.png"),
-  "aurora-warden":       require("../../assets/enemies/dawn-sentinel-cutout-fast.png"),
-  "sunmane-lion":        require("../../assets/enemies/sunmane-lion-cutout-fast.png"),
-  "tidecaller-serpent":  require("../../assets/enemies/tidecaller-serpent-cutout-fast.png"),
-  "deepmaw-angler":      require("../../assets/enemies/deepmaw-angler-cutout-fast.png"),
-  "coral-golem":         require("../../assets/enemies/coral-golem-cutout-fast.png"),
-  "crag-tortoise":       require("../../assets/enemies/crag-tortoise-cutout-fast.png"),
-  "quartz-stag":         require("../../assets/enemies/quartz-stag-cutout-fast.png"),
-  "granite-brute":       require("../../assets/enemies/granite-brute-cutout-fast.png"),
-  "cinder-hound":        require("../../assets/enemies/cinder-hound-cutout-fast.png"),
-  "ashwing-phoenix":     require("../../assets/enemies/ashwing-phoenix-cutout-fast.png"),
-  "magma-colossus":      require("../../assets/enemies/magma-colossus-cutout-fast.png"),
-  "void-wretch":         require("../../assets/enemies/void-wretch-cutout-fast.png"),
-  "gloom-hound":         require("../../assets/enemies/gloom-hound-cutout-fast.png"),
-  "wraith-knight":       require("../../assets/enemies/wraith-knight-cutout-fast.png"),
-  "shadow-demon-lord":   require("../../assets/enemies/shadow-demon-lord-cutout-fast.png"),
-  "shade-wisp":          require("../../assets/enemies/shade-wisp-cutout-fast.png"),
-  "creeping-shade":      require("../../assets/enemies/creeping-shade-cutout-fast.png"),
-  "hollow-shade":        require("../../assets/enemies/hollow-shade-cutout-fast.png"),
-  "bouncy-slime":        require("../../assets/enemies/bouncy-slime-cutout.png"),
-  "briar-boar":          require("../../assets/enemies/briar-boar-cutout.png"),
-  "rift-chimera":        require("../../assets/enemies/rift-chimera-cutout.png"),
-  "ruin-knight":         require("../../assets/enemies/lane/ruin-knight.png"),
-  "sky-manta":           require("../../assets/enemies/sky-manta-cutout.png"),
-  "willow-wisp":         require("../../assets/enemies/willow-wisp-cutout.png"),
+  "gleam-moth":          require("../../assets/enemies/gleam-moth-cutout-fast.webp"),
+  "dawn-sentinel":       require("../../assets/enemies/dawn-sentinel-cutout-fast.webp"),
+  "aurora-warden":       require("../../assets/enemies/dawn-sentinel-cutout-fast.webp"),
+  "sunmane-lion":        require("../../assets/enemies/sunmane-lion-cutout-fast.webp"),
+  "tidecaller-serpent":  require("../../assets/enemies/tidecaller-serpent-cutout-fast.webp"),
+  "deepmaw-angler":      require("../../assets/enemies/deepmaw-angler-cutout-fast.webp"),
+  "coral-golem":         require("../../assets/enemies/coral-golem-cutout-fast.webp"),
+  "crag-tortoise":       require("../../assets/enemies/crag-tortoise-cutout-fast.webp"),
+  "quartz-stag":         require("../../assets/enemies/quartz-stag-cutout-fast.webp"),
+  "granite-brute":       require("../../assets/enemies/granite-brute-cutout-fast.webp"),
+  "cinder-hound":        require("../../assets/enemies/cinder-hound-cutout-fast.webp"),
+  "ashwing-phoenix":     require("../../assets/enemies/ashwing-phoenix-cutout-fast.webp"),
+  "magma-colossus":      require("../../assets/enemies/magma-colossus-cutout-fast.webp"),
+  "void-wretch":         require("../../assets/enemies/void-wretch-cutout-fast.webp"),
+  "gloom-hound":         require("../../assets/enemies/gloom-hound-cutout-fast.webp"),
+  "wraith-knight":       require("../../assets/enemies/wraith-knight-cutout-fast.webp"),
+  "shadow-demon-lord":   require("../../assets/enemies/shadow-demon-lord-cutout-fast.webp"),
+  "shade-wisp":          require("../../assets/enemies/shade-wisp-cutout-fast.webp"),
+  "creeping-shade":      require("../../assets/enemies/creeping-shade-cutout-fast.webp"),
+  "hollow-shade":        require("../../assets/enemies/hollow-shade-cutout-fast.webp"),
+  "bouncy-slime":        require("../../assets/enemies/bouncy-slime-cutout.webp"),
+  "briar-boar":          require("../../assets/enemies/briar-boar-cutout.webp"),
+  "rift-chimera":        require("../../assets/enemies/rift-chimera-cutout.webp"),
+  "ruin-knight":         require("../../assets/enemies/lane/ruin-knight.webp"),
+  "sky-manta":           require("../../assets/enemies/sky-manta-cutout.webp"),
+  "willow-wisp":         require("../../assets/enemies/willow-wisp-cutout.webp"),
 };

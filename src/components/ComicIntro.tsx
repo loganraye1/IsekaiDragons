@@ -44,17 +44,17 @@ export const ORIGIN_PANELS: ComicPanel[] = [
     text: 'In your world, your story ended. The last thing you felt was the dark, and falling.',
   },
   {
-    image: require('../../assets/comic/ComicIntroPanel2.png'),
+    image: require('../../assets/comic/ComicIntroPanel2.webp'),
     sceneLabel: 'The Crossing',
     text: 'But you did not end. Your soul was pulled across — into a realm of magic, deep beneath the Mystic Meadow, into the sealed dark of the Warden\u2019s Vault.',
   },
   {
-    image: require('../../assets/comic/ComicIntroPanel3.png'),
+    image: require('../../assets/comic/ComicIntroPanel3.webp'),
     sceneLabel: 'The Truth',
     text: 'You did not wake as a hero. The Elder Wyrm hid one last egg here — a nursery, not a prison. The soul it cradles is yours. You are the dragon now.',
   },
   {
-    image: require('../../assets/comic/ComicIntroPanel4.png'),
+    image: require('../../assets/comic/ComicIntroPanel4.webp'),
     sceneLabel: 'The Awakening',
     text: 'The shell breaks. In the dark, Shadow Minions stir — testing whether you are prey, or heir. Two destinies wait ahead. Rise.',
   },

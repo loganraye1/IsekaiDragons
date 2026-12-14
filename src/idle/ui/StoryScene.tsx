@@ -27,18 +27,18 @@ const CHAPTER_ART: Record<ChapterId, ImageSourcePropType> = {
   offers: sceneImages.chapter9Dark,
   memory: sceneImages.lightMeadow,
   heralds: dungeonBackdrop("water"),
-  voidnest: require("../../../assets/story/chapters/voidnest.jpg"),
+  voidnest: require("../../../assets/story/chapters/voidnest.webp"),
   nightmare: dungeonBackdrop("dark"),
-  choice: require("../../../assets/story/chapters/choice.jpg"),
-  epilogue: require("../../../assets/story/chapters/epilogue.jpg")
+  choice: require("../../../assets/story/chapters/choice.webp"),
+  epilogue: require("../../../assets/story/chapters/epilogue.webp")
 };
 // A cut-out painting shown over a chapter's backdrop.
 const CHAPTER_SUBJECT: Partial<Record<ChapterId, ImageSourcePropType>> = {
-  memory: require("../../../assets/story/chapters/memory.png"),
-  heralds: require("../../../assets/story/chapters/heralds.png"),
-  nightmare: require("../../../assets/story/chapters/nightmare.png"),
+  memory: require("../../../assets/story/chapters/memory.webp"),
+  heralds: require("../../../assets/story/chapters/heralds.webp"),
+  nightmare: require("../../../assets/story/chapters/nightmare.webp"),
   // Wide: both roads in full (the island cut out), over the painting zoomed in.
-  choice: require("../../../assets/story/chapters/choice-island.png")
+  choice: require("../../../assets/story/chapters/choice-island.webp")
 };
 
 // A beat's own art: a full painting (bg; null = plain dark), or a cut-out
@@ -46,16 +46,16 @@ const CHAPTER_SUBJECT: Partial<Record<ChapterId, ImageSourcePropType>> = {
 // Beats without one show their landmark over the floor's sky.
 // focusX: where across a 3:2 bg to centre the tall screen's crop (default the middle).
 type BeatArt = { bg?: ImageSourcePropType | null; subject?: ImageSourcePropType; focusX?: number };
-const STALL = require("../../../assets/story/beats/grizzle-stall.png");
-const CAMP = require("../../../assets/story/beats/dawn-camp.jpg");
-const VESPER = require("../../../assets/story/beats/vesper.jpg");
-const HERALD = require("../../../assets/story/beats/herald-watching.jpg");
-const OLD_LIFE = require("../../../assets/story/beats/old-life.png");
-const FALLS = require("../../../assets/story/beats/guardian-falls.jpg");
-const RIFT = require("../../../assets/story/beats/rift-crack.jpg");
-const ECHO = require("../../../assets/story/beats/nights-end.jpg");
-const BUS_STOP = require("../../../assets/story/beats/bus-stop.jpg");
-const TOO_QUIET = require("../../../assets/story/beats/too-quiet.jpg");
+const STALL = require("../../../assets/story/beats/grizzle-stall.webp");
+const CAMP = require("../../../assets/story/beats/dawn-camp.webp");
+const VESPER = require("../../../assets/story/beats/vesper.webp");
+const HERALD = require("../../../assets/story/beats/herald-watching.webp");
+const OLD_LIFE = require("../../../assets/story/beats/old-life.webp");
+const FALLS = require("../../../assets/story/beats/guardian-falls.webp");
+const RIFT = require("../../../assets/story/beats/rift-crack.webp");
+const ECHO = require("../../../assets/story/beats/nights-end.webp");
+const BUS_STOP = require("../../../assets/story/beats/bus-stop.webp");
+const TOO_QUIET = require("../../../assets/story/beats/too-quiet.webp");
 const BEAT_ART: Record<string, BeatArt> = {
   "tide-grizzle": { subject: STALL },
   "earth-grizzle": { subject: STALL },
@@ -71,10 +71,10 @@ const BEAT_ART: Record<string, BeatArt> = {
   "tide-freed": { bg: FALLS },
   "dark-crack": { bg: RIFT },
   // Off-centre in a wide painting: the crop centres on focusX (the Heartstone, the echo's head).
-  "earth-heart": { bg: require("../../../assets/story/beats/heartstone.jpg"), focusX: 0.33 },
+  "earth-heart": { bg: require("../../../assets/story/beats/heartstone.webp"), focusX: 0.33 },
   "dark-glimpse": { bg: ECHO, focusX: 0.4 },
   // Square, the hound small at the bottom: shown whole (soft edges) over itself zoomed.
-  "fire-hound": { bg: require("../../../assets/story/beats/going-home.jpg"), subject: require("../../../assets/story/beats/going-home-frame.png") },
+  "fire-hound": { bg: require("../../../assets/story/beats/going-home.webp"), subject: require("../../../assets/story/beats/going-home-frame.webp") },
   // Later lives
   "life2-grizzle": { subject: STALL },
   "d2-cart": { subject: STALL },
@@ -91,8 +91,8 @@ const BEAT_ART: Record<string, BeatArt> = {
   "d2-pull": { bg: TOO_QUIET, focusX: 0.6 },
   "d5-whisper": { bg: ECHO, focusX: 0.4 },
   "d11-near": { bg: ECHO, focusX: 0.4 },
-  "d3-hollow": { bg: require("../../../assets/story/beats/hollow-shapes.jpg"), focusX: 0.4 },
-  "d9-wyrm-freed": { bg: null, subject: require("../../../assets/story/beats/flying-home.png") },
+  "d3-hollow": { bg: require("../../../assets/story/beats/hollow-shapes.webp"), focusX: 0.4 },
+  "d9-wyrm-freed": { bg: null, subject: require("../../../assets/story/beats/flying-home.webp") },
   "earth-flash": { bg: null, subject: OLD_LIFE },
   "fire-flash": { bg: null, subject: OLD_LIFE }
 };

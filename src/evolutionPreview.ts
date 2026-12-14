@@ -44,16 +44,16 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#ffd45d",
     fantasy: "Aggressive burn pressure and molten bruiser bodies.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_young_path_contact_sheet.jpg"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_dragon_path_contact_sheet.jpg"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_ancient_path_contact_sheet.jpg"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_young_path_contact_sheet.webp"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_dragon_path_contact_sheet.webp"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/fire_ancient_path_contact_sheet.webp"),
     },
     branches: [
       {
         id: "fire_flame",
         label: "Flame",
         buildFantasy: "pure damage / burn tempo",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_flame_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_flame_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "fire_flame_inferno_young_dragon_placeholder", label: "Inferno", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_flame_inferno_young_dragon_placeholder.png") },
           { id: "fire_flame_volcanic_young_dragon_placeholder", label: "Volcanic", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_flame_volcanic_young_dragon_placeholder.png") },
@@ -79,7 +79,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "fire_smoke",
         label: "Smoke",
         buildFantasy: "evasion / ambush",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_smoke_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_smoke_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "fire_smoke_ashen_young_dragon_placeholder", label: "Ashen", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_smoke_ashen_young_dragon_placeholder.png") },
           { id: "fire_smoke_cinderfang_young_dragon_placeholder", label: "Cinderfang", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_smoke_cinderfang_young_dragon_placeholder.png") },
@@ -105,7 +105,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "fire_magma",
         label: "Magma",
         buildFantasy: "armor / heavy hits",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_magma_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/fire_magma_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "fire_magma_lava_young_dragon_placeholder", label: "Lava", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_magma_lava_young_dragon_placeholder.png") },
           { id: "fire_magma_obsidian_young_dragon_placeholder", label: "Obsidian", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/fire_magma_obsidian_young_dragon_placeholder.png") },
@@ -136,16 +136,16 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#b8f3ff",
     fantasy: "Control, evasive flow, frost locks, and misty sustain.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_young_path_contact_sheet.jpg"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_dragon_path_contact_sheet.jpg"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_ancient_path_contact_sheet.jpg"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_young_path_contact_sheet.webp"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_dragon_path_contact_sheet.webp"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/water_ancient_path_contact_sheet.webp"),
     },
     branches: [
       {
         id: "water_tide",
         label: "Tide",
         buildFantasy: "flow sustain",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_tide_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_tide_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "water_tide_river_young_dragon_placeholder", label: "River", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_tide_river_young_dragon_placeholder.png") },
           { id: "water_tide_wavecrash_young_dragon_placeholder", label: "Wavecrash", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_tide_wavecrash_young_dragon_placeholder.png") },
@@ -171,7 +171,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "water_frost",
         label: "Frost",
         buildFantasy: "block / slow control",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_frost_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_frost_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "water_frost_glacier_young_dragon_placeholder", label: "Glacier", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_frost_glacier_young_dragon_placeholder.png") },
           { id: "water_frost_hailstorm_young_dragon_placeholder", label: "Hailstorm", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_frost_hailstorm_young_dragon_placeholder.png") },
@@ -197,7 +197,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "water_mist",
         label: "Mist",
         buildFantasy: "dodge / misdirection",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_mist_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/water_mist_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "water_mist_cloud_young_dragon_placeholder", label: "Cloud", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_mist_cloud_young_dragon_placeholder.png") },
           { id: "water_mist_mirage_young_dragon_placeholder", label: "Mirage", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/water_mist_mirage_young_dragon_placeholder.png") },
@@ -228,16 +228,16 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#d9f99d",
     fantasy: "Durable stone, thorn counterplay, and crystal scaling.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_young_path_contact_sheet.jpg"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_dragon_path_contact_sheet.jpg"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_ancient_path_contact_sheet.jpg"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_young_path_contact_sheet.webp"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_dragon_path_contact_sheet.webp"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/earth_ancient_path_contact_sheet.webp"),
     },
     branches: [
       {
         id: "earth_stone",
         label: "Stone",
         buildFantasy: "defense / guard",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_stone_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_stone_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "earth_stone_ironhide_young_dragon_placeholder", label: "Ironhide", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_stone_ironhide_young_dragon_placeholder.png") },
           { id: "earth_stone_mountain_young_dragon_placeholder", label: "Mountain", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_stone_mountain_young_dragon_placeholder.png") },
@@ -263,7 +263,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "earth_thorn",
         label: "Thorn",
         buildFantasy: "counter / bleed",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_thorn_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_thorn_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "earth_thorn_briar_young_dragon_placeholder", label: "Briar", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_thorn_briar_young_dragon_placeholder.png") },
           { id: "earth_thorn_venomroot_young_dragon_placeholder", label: "Venomroot", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_thorn_venomroot_young_dragon_placeholder.png") },
@@ -289,7 +289,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "earth_crystal",
         label: "Crystal",
         buildFantasy: "crit / scaling",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_crystal_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/earth_crystal_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "earth_crystal_gem_young_dragon_placeholder", label: "Gem", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_crystal_gem_young_dragon_placeholder.png") },
           { id: "earth_crystal_prism_young_dragon_placeholder", label: "Prism", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/earth_crystal_prism_young_dragon_placeholder.png") },
@@ -320,16 +320,16 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#fff8c9",
     fantasy: "Radiant tempo, stormlight crits, and sacred protection.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_young_path_contact_sheet.jpg"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_dragon_path_contact_sheet.jpg"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_ancient_path_contact_sheet.jpg"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_young_path_contact_sheet.webp"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_dragon_path_contact_sheet.webp"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/light_ancient_path_contact_sheet.webp"),
     },
     branches: [
       {
         id: "light_radiant",
         label: "Radiant",
         buildFantasy: "balanced radiant growth",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_dawn_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_dawn_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "light_dawn_guardian_young_dragon_placeholder", label: "Guardian", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_dawn_guardian_young_dragon_placeholder.png") },
           { id: "light_dawn_solar_young_dragon_placeholder", label: "Solar", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_dawn_solar_young_dragon_placeholder.png") },
@@ -355,7 +355,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "light_stormlight",
         label: "Stormlight",
         buildFantasy: "speed / crit lightning",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_stormlight_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_stormlight_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "light_stormlight_star_young_dragon_placeholder", label: "Star", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_stormlight_star_young_dragon_placeholder.png") },
           { id: "light_stormlight_tempest_young_dragon_placeholder", label: "Tempest", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_stormlight_tempest_young_dragon_placeholder.png") },
@@ -381,7 +381,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "light_sacred",
         label: "Sacred",
         buildFantasy: "barrier / blessing",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_sacred_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/light_sacred_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "light_sacred_judgment_young_dragon_placeholder", label: "Judgment", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_sacred_judgment_young_dragon_placeholder.png") },
           { id: "light_sacred_seraph_young_dragon_placeholder", label: "Seraph", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/light_sacred_seraph_young_dragon_placeholder.png") },
@@ -412,16 +412,16 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
     secondary: "#ffc4f6",
     fantasy: "Shadow dodge, blood drain, curse marks, and lethal capstones.",
     stageContactSheets: {
-      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_young_path_contact_sheet.jpg"),
-      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_dragon_path_contact_sheet.jpg"),
-      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_ancient_path_contact_sheet.jpg"),
+      young: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_young_path_contact_sheet.webp"),
+      dragon: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_dragon_path_contact_sheet.webp"),
+      ancient: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/element-sheets/dark_ancient_path_contact_sheet.webp"),
     },
     branches: [
       {
         id: "dark_shadow",
         label: "Shadow",
         buildFantasy: "dodge / execute",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_shadow_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_shadow_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "dark_shadow_night_young_dragon_placeholder", label: "Night", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_shadow_night_young_dragon_placeholder.png") },
           { id: "dark_shadow_voidstep_young_dragon_placeholder", label: "Voidstep", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_shadow_voidstep_young_dragon_placeholder.png") },
@@ -447,7 +447,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "dark_blood",
         label: "Blood",
         buildFantasy: "lifesteal / ferocity",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_blood_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_blood_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "dark_blood_ravager_young_dragon_placeholder", label: "Ravager", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_blood_ravager_young_dragon_placeholder.png") },
           { id: "dark_blood_vampiric_young_dragon_placeholder", label: "Vampiric", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_blood_vampiric_young_dragon_placeholder.png") },
@@ -473,7 +473,7 @@ export const evolutionPreviewElements: EvolutionPreviewElement[] = [
         id: "dark_curse",
         label: "Curse",
         buildFantasy: "debuff / doom marks",
-        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_curse_drake_path_placeholder.png"),
+        drakeImage: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/drake-paths/dark_curse_drake_path_placeholder.webp"),
         youngOptions: [
           { id: "dark_curse_hex_young_dragon_placeholder", label: "Hex", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_curse_hex_young_dragon_placeholder.png") },
           { id: "dark_curse_reaper_young_dragon_placeholder", label: "Reaper", image: require("../assets/dragons/placeholders/evolution-branches-2026-05-11/evolution-paths/young/dark_curse_reaper_young_dragon_placeholder.png") },

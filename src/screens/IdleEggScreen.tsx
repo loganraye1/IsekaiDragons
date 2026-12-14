@@ -26,7 +26,7 @@ import SignInPrompt from "../idle/ui/SignInPrompt";
 import KindleSays from "../idle/ui/KindleSays";
 import { EggCracks, EggHatch, SoftGlow } from "../idle/ui/EggHatch";
 
-const CHAMBER = require("../../assets/title/title-art.jpg");
+const CHAMBER = require("../../assets/title/title-art.webp");
 const eggForm = (element: IdleElement) => dragonForms.find((f) => f.stage === "egg" && f.element === element);
 
 

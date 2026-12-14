@@ -18,7 +18,7 @@ type Panel = { image: ImageSourcePropType; lines: string[]; kindle?: { mood: Kin
 
 // The title key art (MIDJOURNEY_PROMPTS §9): the egg on its pedestal sits in the
 // middle, so the logo goes at the top and the buttons at the bottom.
-const TITLE_ART: ImageSourcePropType = require("../../../assets/title/title-art.jpg");
+const TITLE_ART: ImageSourcePropType = require("../../../assets/title/title-art.webp");
 
 const PANELS: Panel[] = [
   {
@@ -27,13 +27,13 @@ const PANELS: Panel[] = [
     drift: { from: [1.25, 0, -0.04], to: [1.1, 0, 0.04] }
   },
   {
-    image: require("../../../assets/comic/ComicIntroPanel3.png"),
+    image: require("../../../assets/comic/ComicIntroPanel3.webp"),
     lines: ["...into the sealed dark of the Warden's Vault,", "where the Elder Wyrm hid her last eggs."],
     kindle: { mood: "surprised", line: "Oh! A soul! You actually came! I'm Kindle, her last spark. I watch over the eggs." },
     drift: { from: [1.15, 0, -0.06], to: [1.25, 0, -0.1] }
   },
   {
-    image: require("../../../assets/comic/ComicIntroPanel4.png"),
+    image: require("../../../assets/comic/ComicIntroPanel4.webp"),
     lines: ["You won't wake as a hero.", "You'll wake as a dragon."],
     kindle: { mood: "excited", line: "Shadow Minions are gathering, but we'll get you strong first. Come on, pick your egg!" },
     drift: { from: [1.15, 0.06, 0], to: [1.15, -0.06, 0] }
