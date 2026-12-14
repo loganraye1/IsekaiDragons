@@ -21,7 +21,9 @@
 //    set how close to the background colour a pixel must be to go (lower =
 //    tighter, e.g. --soft 6 --hard 22 for a pale subject on dark grey whose
 //    shaded crevices are nearly the background colour).
-// 4. Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
+// 4. Encodes the sheet as WebP (scripts/sheets-webp.js; the PNG stays as the
+//    editable master: after touching it up, run sheets-webp.js <key> again).
+//    Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
 //    which the attack falls back to), at a pace a bit quicker than the clip.
 // 5. Writes <key>-preview.png next to the sheet's frames (in the temp folder),
 //    on black and on green: check it on black, faint shadow only shows there.
@@ -320,10 +322,12 @@ function animate(video, key) {
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
   const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);
+  // The game loads the WebP (a fifth the size); the PNG stays as the master.
+  require("./sheets-webp").toWebp(key);
   const prev = path.join(dir, `${key}-preview.png`);
   preview(out, prev);
   const fit = loop.hand ? "loop set by hand" : loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
-  console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> assets/enemies/sheets/${key}.png\n  preview: ${prev}`);
+  console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> assets/enemies/sheets/${key}.webp (master: .png)\n  preview: ${prev}`);
 }
 
 if (has("--inbox")) {
