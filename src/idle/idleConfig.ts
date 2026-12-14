@@ -166,7 +166,9 @@ export const IDLE_CONFIG = {
   // gold x per kill. Beating a floor's zone guardian the first time pays
   // reward Ore and Shards (+perZone for each zone deeper).
   zones: {
-    stagesByTier: [10, 25, 36, 50, 65],
+    // (13 Dec 2026: the last three cut from 36 / 50 / 65 so the first Rebirth comes
+    // in about 2 weeks, not 5 months: sim Dragon 3.8 d, Ancient 6.8 d, Rebirth 15.4 d.)
+    stagesByTier: [10, 25, 30, 34, 37],
     landmarks: 6,
     guardianHp: 10,
     guardianBite: 4,
@@ -607,11 +609,8 @@ export const IDLE_CONFIG = {
     // Reshapes a form's stretch: by form (tier), from stage `from` on, enemies'
     // HP and bite are x perStage for every stage past it (gold is unchanged).
     // The Drake's last stretch is softened so it keeps climbing instead of
-    // stalling for most of a day; the Young Dragon's is toughened (+1% a stage,
-    // about 2x by its last landmark) since Forge rarity started rolling: that
-    // brought the Dragon from day 23 to day 20, and this puts it back at ~23.6
-    // (Ancient and the first Rebirth barely move: the Dragon stretch catches up).
-    lateEase: { 1: { from: 75, perStage: 0.97 }, 2: { from: 151, perStage: 1.01 } } as Partial<Record<number, { from: number; perStage: number }>>
+    // stalling for most of a day.
+    lateEase: { 1: { from: 75, perStage: 0.97 } } as Partial<Record<number, { from: number; perStage: number }>>
   },
 
   evolve: {
@@ -845,7 +844,9 @@ export const IDLE_CONFIG = {
     damagePerStarscale: 0.25,
     goldPerStarscale: 0.25,
     // Enemy HP multiplier per depth. Depth also cycles the floors (see floors).
-    hpGrowthPerDepth: 2.75,
+    // x20 keeps each later life about 5-6 days (sim, --lives 6): at 2.75 they
+    // shrank to a day each and the whole story was over within a month.
+    hpGrowthPerDepth: 20,
     // Evolve gold thresholds multiplier per depth, so bigger gold multipliers
     // don't make deeper lives' Evolves instant.
     thresholdGrowthPerDepth: 3.8

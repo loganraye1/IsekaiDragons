@@ -18,14 +18,14 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", tier: 1
 (async () => {
   ok(Z.zoneOf(1, 1) === 0 && Z.zoneOf(25, 1) === 0 && Z.zoneOf(26, 1) === 1 && Z.isGuardianStage(25, 1) && !Z.isGuardianStage(26, 1), "zones of 25 stages; stage 25 is the guardian");
   // Each form walks its own zone length to each landmark; the last landmark (6th) is the Evolve gate.
-  ok(Z.zoneLength(0) === 10 && Z.zoneLength(1) === 25 && Z.zoneLength(4) === 65 && Z.landmarkGoal(0) === 60 && Z.landmarkGoal(1) === 150, "zone length by form; the 6th landmark is the goal");
+  ok(Z.zoneLength(0) === 10 && Z.zoneLength(1) === 25 && Z.zoneLength(4) === IDLE_CONFIG.zones.stagesByTier[4] && Z.zoneLength(4) > Z.zoneLength(3) && Z.landmarkGoal(0) === 60 && Z.landmarkGoal(1) === 150, "zone length by form; the 6th landmark is the goal");
   ok(Z.isGuardianStage(10, 0) && !Z.isGuardianStage(25, 0) && Z.zoneOf(11, 0) === 1, "Hatchling zones of 10");
   const hatch = []; for (let st = 1; st <= 60; st++) if (S.eliteTrait(st, 0, 0)) hatch.push(st);
   ok(JSON.stringify(hatch) === "[5,15,25,35,45,55]" && S.eliteTrait(5, 0, 0) === "swarm" && S.eliteTrait(15, 0, 0) === "armored", `Hatchling elites halfway between its guardians (${hatch})`);
   const ev = { ...fight({ tier: 0, stats: { ...S.createIdleState(0).stats, runStartSeconds: -1000 } }) };
   ok(!S.canEvolve({ ...ev, stage: 60, goldEarnedThisRun: 1e300 }) && S.canEvolve({ ...ev, stage: 61 }), "Evolve: beat the 6th landmark guardian (stage 60) - gold alone does nothing");
   ok(S.landmarksReached({ ...ev, stage: 1 }) === 0 && S.landmarksReached({ ...ev, stage: 11 }) === 1 && S.landmarksReached({ ...ev, stage: 999 }) === 6, "landmarks reached");
-  ok(!S.canRebirth({ ...ev, tier: 4, stage: 390 }) && S.canRebirth({ ...ev, tier: 4, stage: 391 }), "Rebirth: the Ancient beats the 6th landmark guardian (stage 390)");
+  { const g = Z.landmarkGoal(4); ok(g === 6 * Z.zoneLength(4) && !S.canRebirth({ ...ev, tier: 4, stage: g }) && S.canRebirth({ ...ev, tier: 4, stage: g + 1 }), `Rebirth: the Ancient beats the 6th landmark guardian (stage ${g})`); }
   const sw = { ...fight({ upgrades: up({ claws: 80, scales: 80 }), stage: 50, killsInStage: 10 }) };
   ok(near(S.loadout({ ...sw, hoard: { swiftEvolve: 2 } }).hp, S.loadout(sw).hp * 0.81), "Swift Evolve: guardians -10% HP per level");
   ok(Z.zoneName("light", 1) === "Dawn Ruins" && Z.zoneName("light", 6) === "Deep Sunlit Meadow" && Z.zoneName("light", 30).includes("Primeval"), `names, then deeper rounds (${Z.zoneName("light", 30)})`);

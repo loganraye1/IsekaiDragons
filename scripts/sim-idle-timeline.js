@@ -3,6 +3,7 @@
 //
 //   node scripts/sim-idle-timeline.js              (until the first Rebirth or --days)
 //   node scripts/sim-idle-timeline.js --days 30    (stop after 30 days)
+//   node scripts/sim-idle-timeline.js --lives 3 --days 400  (Rebirth and play on: milestones per life)
 //   SIM_SEEDS=3 node scripts/sim-idle-timeline.js  (average over seeds; default 1)
 //   node scripts/sim-idle-timeline.js --trace --stop 1   (the first session, minute by minute)
 //
@@ -62,6 +63,7 @@ const arg = (name, dflt) => {
 };
 const MAX_DAYS = arg("--days", 200);
 const STOP_AFTER = arg("--stop", Infinity); // stop after this many milestones
+const LIVES = arg("--lives", 1); // Rebirth this many times (1: stop at the first Rebirth)
 const SEEDS = Number(process.env.SIM_SEEDS ?? 1);
 const QUIET = process.argv.includes("--quiet");
 // --trace: the first session minute by minute (stage, gold earned, upgrades).
@@ -281,13 +283,18 @@ function run(seed) {
         const midRun = state;
         state = S.evolve(state, rng, pickForm(state));
         if (state.relicOffer) state = pickRelic(state, midRun);
-        milestones.push({ what: `Evolve to ${S.tierName(state.tier)}`, day: clock / DAY, stage: midRun.stage });
+        milestones.push({ what: `${state.depth > 0 ? `Life ${state.depth + 1}: ` : ""}Evolve to ${S.tierName(state.tier)}`, day: clock / DAY, stage: midRun.stage });
         if (milestones.length >= STOP_AFTER) return true;
         continue;
       }
       if (state.tier >= MAX_TIER && S.canRebirth(state)) {
-        milestones.push({ what: "First Rebirth possible", day: clock / DAY, stage: state.stage });
-        return true;
+        const n = state.depth + 1;
+        milestones.push({ what: n === 1 ? "First Rebirth possible" : `Rebirth ${n}`, day: clock / DAY, stage: state.stage });
+        if (n >= LIVES) return true;
+        const before = state;
+        state = S.rebirth(state, rng);
+        if (state.relicOffer) state = pickRelic(state, before);
+        continue;
       }
       break;
     }

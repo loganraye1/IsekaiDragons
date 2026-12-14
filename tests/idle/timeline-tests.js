@@ -21,9 +21,10 @@ const fight = (over = {}) => ({ ...S.createIdleState(0), phase: "fight", element
   const c0 = S.companionCost(fight({ tier: 0 }), "water", 0), c2 = S.companionCost(fight({ tier: 2 }), "water", 0);
   ok(near(c2 / c0, 1), "spirit prices (essence) don't scale with tier");
   // Rebirth needs the Ancient's last landmark (gold doesn't matter)
-  const anc = fight({ tier: MAX_TIER, stage: 390, goldEarnedThisRun: 1e300 });
-  ok(!S.canRebirth(anc) && S.canRebirth({ ...anc, stage: 391, goldEarnedThisRun: 0 }), "Rebirth needs the last landmark, not gold");
-  ok(S.starscaleGain(anc) === 0 && S.starscaleGain({ ...anc, stage: 391 }) > 0, "no starscale before it unlocks");
+  const goal = S.evolveGoal(fight({ tier: MAX_TIER }));
+  const anc = fight({ tier: MAX_TIER, stage: goal, goldEarnedThisRun: 1e300 });
+  ok(!S.canRebirth(anc) && S.canRebirth({ ...anc, stage: goal + 1, goldEarnedThisRun: 0 }), "Rebirth needs the last landmark, not gold");
+  ok(S.starscaleGain(anc) === 0 && S.starscaleGain({ ...anc, stage: goal + 1 }) > 0, "no starscale before it unlocks");
   // Offline: full speed, 12h, can go above 100%
   ok(IDLE_CONFIG.offline.rateMultiplier === 1 && IDLE_CONFIG.offline.maxMs === 12 * 3600000, "offline: 100% speed, 12h cap");
   const pearl = fight({ relics: { tidecallerPearl: 2 }, equippedRelics: ["tidecallerPearl"] });
