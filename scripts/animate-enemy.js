@@ -9,7 +9,9 @@
 // --dragon: the dragon seen from behind, walking in place (key = its
 // laneDragonArt key, e.g. fire-hatchling, fire-drake-raider). The sheet goes to
 // assets/dragons/sheets/ and into dragonSheets as its "idle" (the loop the
-// fight plays all the time), at --size 512 unless set.
+// fight plays all the time), at --size 512 unless set. Its loop is searched for
+// over the whole clip (1-3.5 s, best-matching seam), and a seam that still jumps
+// is blended over the last 6 frames (--blend N, 0 = off).
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
 //    its start), so the animation doesn't jump when it repeats.
@@ -28,7 +30,8 @@
 //    tighter, e.g. --soft 6 --hard 22 for a pale subject on dark grey whose
 //    shaded crevices are nearly the background colour). --holes 400 clears
 //    pockets of the clip's background colour the figure closes in (a curled
-//    tail), which a tight cut leaves.
+//    tail), which a tight cut leaves. --grey-shadow clears a light-grey floor
+//    shadow under a figure filmed on dark grey (the dragons' walks).
 // 4. Encodes the sheet as WebP (scripts/sheets-webp.js; the PNG stays as the
 //    editable master: after touching it up, run sheets-webp.js <key> again).
 //    Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
@@ -62,7 +65,7 @@ const opt = (f, d) => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop", "--soft", "--hard", "--holes"];
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop", "--soft", "--hard", "--holes", "--blend"];
 const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
 
 function tool(name) {
@@ -84,6 +87,74 @@ function tool(name) {
 const FFMPEG = tool("ffmpeg");
 
 // ---- 1. The loop: small grey copies of every frame, then the best (start, length). ----
+// --dragon: a walk cycle. The best loop anywhere in the clip, 1 to 3.5 s long,
+// whose following frame best matches its first (the seam), measured against
+// the clip's own frame-to-frame movement. findLoop below (for enemies) only
+// starts in the first 2 s and can't pass half the clip, and on drake walks it
+// settled for short loops that jumped once a cycle.
+function findWalkLoop(video) {
+  const S = 64, rate = 24;
+  const raw = execFileSync(FFMPEG, ["-v", "error", "-i", video, "-vf", `fps=${rate},scale=${S}:${S},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1e9 });
+  const n = Math.floor(raw.length / (S * S));
+  const fr = (i) => raw.subarray(i * S * S, (i + 1) * S * S);
+  const diff = (x, y) => { let t = 0; for (let k = 0; k < x.length; k += 1) t += Math.abs(x[k] - y[k]); return t / x.length; };
+  const step = [];
+  for (let i = 0; i + 1 < n; i += 1) step.push(diff(fr(i), fr(i + 1)));
+  let best = null;
+  for (let st = 0; st < n; st += 1) {
+    for (let p = rate; p <= Math.round(rate * 3.5) && st + p < n; p += 1) {
+      let seam = diff(fr(st + p), fr(st));
+      if (st + p + 1 < n) seam = (seam * 2 + diff(fr(st + p + 1), fr(st + 1))) / 3;
+      let mv = 0;
+      for (let i = st; i < st + p; i += 1) mv += step[i];
+      mv /= p;
+      if (mv < 0.6) continue; // standing still
+      const r = seam / mv;
+      if (!best || r < best.r - 0.02 || (Math.abs(r - best.r) <= 0.02 && p > best.p)) best = { st, p, r };
+    }
+  }
+  if (!best) return findLoop(video);
+  // err on the enemy scale (6 = clean): r is in clip frames, about a third of a sheet step.
+  return { from: best.st / rate, to: (best.st + best.p) / rate, sec: best.p / rate, err: best.r * 3 };
+}
+
+// How far the loop jumps at its seam, against its usual frame-to-frame step (1 = invisible).
+function seamRatio(file, cols, count) {
+  const p = PNG.sync.read(fs.readFileSync(file));
+  const C = p.width / cols, S = 64;
+  const fr = (n) => {
+    const fx = (n % cols) * C, fy = Math.floor(n / cols) * C, o = new Float32Array(S * S * 4);
+    for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) {
+      const i = ((fy + Math.floor((y * C) / S)) * p.width + fx + Math.floor((x * C) / S)) * 4;
+      for (let c = 0; c < 4; c += 1) o[(y * S + x) * 4 + c] = p.data[i + c];
+    }
+    return o;
+  };
+  const F = [...Array(count).keys()].map(fr);
+  const diff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i += 1) t += Math.abs(a[i] - b[i]); return t / a.length; };
+  const steps = F.map((f, i) => diff(f, F[(i + 1) % count]));
+  const avg = steps.slice(0, -1).reduce((a, b) => a + b, 0) / (count - 1);
+  return steps[count - 1] / avg;
+}
+
+// Ease the last k frames toward frame 0 (premultiplied blend), so a loop whose
+// end doesn't match its start blends into it instead of jumping.
+function blendSeam(file, cols, count, k) {
+  const p = PNG.sync.read(fs.readFileSync(file));
+  const C = p.width / cols, d = p.data;
+  const at = (n, x, y) => ((Math.floor(n / cols) * C + y) * p.width + (n % cols) * C + x) * 4;
+  for (let m = 0; m < k; m += 1) {
+    const j = count - k + m, w = (m + 1) / (k + 1);
+    for (let y = 0; y < C; y += 1) for (let x = 0; x < C; x += 1) {
+      const a = at(j, x, y), b = at(0, x, y);
+      const aa = d[a + 3] / 255, ba = d[b + 3] / 255, oa = aa * (1 - w) + ba * w;
+      for (let c = 0; c < 3; c += 1) d[a + c] = oa > 0 ? Math.round((d[a + c] * aa * (1 - w) + d[b + c] * ba * w) / oa) : 0;
+      d[a + 3] = Math.round(oa * 255);
+    }
+  }
+  fs.writeFileSync(file, PNG.sync.write(p));
+}
+
 function findLoop(video) {
   const S = 64;
   const raw = execFileSync(FFMPEG, ["-v", "error", "-i", video, "-vf", `scale=${S}:${S},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1e9 });
@@ -275,6 +346,46 @@ function clean(file, keepCool, size, bg) {
       d[k * 4 + 3] = 255;
     }
   }
+  // --grey-shadow: a neutral mid-grey floor shadow (Midjourney draws one under
+  // dragons on dark grey, lighter than the background, so the cut keeps it):
+  // flood from the outside through low-colour greys in the lower 40% of each
+  // frame (the figure's dark outline stops it), then drop the thin leftovers
+  // (pixels with under 11 opaque neighbours in a 5x5 window, lower 40%).
+  if (has("--grey-shadow")) {
+    const low = (k) => ((k / W) | 0) % size > size * 0.6;
+    const greyPx = (k) => {
+      const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      return d[k * 4 + 3] > 0 && mx - mn < 16 && mn > 55 && mx < 150 && low(k);
+    };
+    const seen = new Uint8Array(W * H), q = [];
+    for (let k = 0; k < W * H; k += 1) if (d[k * 4 + 3] < 20) { seen[k] = 1; q.push(k); }
+    while (q.length) {
+      const k = q.pop(), x = k % W, y = (k / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const K = Y * W + X;
+        if (!seen[K] && greyPx(K)) { seen[K] = 1; d[K * 4 + 3] = 0; q.push(K); }
+      }
+    }
+    for (let pass = 0; pass < 2; pass += 1) {
+      const a = new Uint8Array(W * H);
+      for (let k = 0; k < W * H; k += 1) a[k] = d[k * 4 + 3] > 20 ? 1 : 0;
+      for (let y = 0; y < H; y += 1) {
+        if (y % size <= size * 0.6) continue;
+        for (let x = 0; x < W; x += 1) {
+          const k = y * W + x;
+          if (!a[k]) continue;
+          let c = 0;
+          for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+            const X = x + dx, Y = y + dy;
+            if (X >= 0 && Y >= 0 && X < W && Y < H) c += a[Y * W + X];
+          }
+          if (c < 11) d[k * 4 + 3] = 0;
+        }
+      }
+    }
+  }
   // --holes 400: pockets of the clip's own background colour the figure closes
   // in (inside a curled tail, between the legs) of at least that many pixels.
   // The cut only clears background joined to the frame's edge, so these stay
@@ -346,7 +457,7 @@ function animate(video, key) {
   // picker can't find (it compares a loop with the stretch after it, so it
   // can't pick one longer than half the clip: the Sunmane Lion's head turn).
   const hand = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(opt("--loop", ""));
-  const loop = hand ? { from: +hand[1], to: +hand[2], sec: +hand[2] - +hand[1], err: 0, hand: true } : findLoop(video);
+  const loop = hand ? { from: +hand[1], to: +hand[2], sec: +hand[2] - +hand[1], err: 0, hand: true } : DRAGON ? findWalkLoop(video) : findLoop(video);
   // More frames for a longer loop, so it plays smoothly (12 for a quick one).
   const frames = Number(opt("--frames", 0)) || (loop.sec >= 1.4 ? 16 : 12);
   const rows = Math.ceil(frames / cols);
@@ -361,6 +472,15 @@ function animate(video, key) {
   const f0 = PNG.sync.read(fs.readFileSync(shots[0]));
   const bg = [0, 1, 2].map((c) => [0, f0.width - 1, (f0.height - 1) * f0.width, f0.height * f0.width - 1].reduce((a, k) => a + f0.data[k * 4 + c], 0) / 4);
   clean(out, has("--keep-cool"), size, bg);
+  // A dragon's walk plays all the time, so a jump at the seam shows: if the
+  // loop's end still doesn't meet its start, blend the last frames into it
+  // (--blend N sets how many; 0 turns it off).
+  let blended = 0;
+  if (DRAGON) {
+    const ratio = seamRatio(out, cols, frames);
+    blended = Number(opt("--blend", ratio > 1.3 ? 6 : 0));
+    if (blended) blendSeam(out, cols, frames, blended);
+  }
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
   const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);
@@ -368,7 +488,7 @@ function animate(video, key) {
   require("./sheets-webp").toWebp(key, 90, SHEET_DIR);
   const prev = path.join(dir, `${key}-preview.png`);
   preview(out, prev);
-  const fit = loop.hand ? "loop set by hand" : loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
+  const fit = blended ? `seam blended over ${blended} frames` : loop.hand ? "loop set by hand" : loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
   console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> ${SHEET_DIR}/${key}.webp (master: .png)\n  preview: ${prev}`);
 }
 
