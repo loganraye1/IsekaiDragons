@@ -604,10 +604,14 @@ export const IDLE_CONFIG = {
     bossHp: 5,
     bossBite: 3,
     bossGold: 5,
-    // Softens a form's last stretch so it keeps climbing instead of stalling
-    // for most of a day: by form (tier), from stage `from` on, enemies' HP and
-    // bite are x perStage for every stage past it (gold is unchanged).
-    lateEase: { 1: { from: 75, perStage: 0.97 } } as Partial<Record<number, { from: number; perStage: number }>>
+    // Reshapes a form's stretch: by form (tier), from stage `from` on, enemies'
+    // HP and bite are x perStage for every stage past it (gold is unchanged).
+    // The Drake's last stretch is softened so it keeps climbing instead of
+    // stalling for most of a day; the Young Dragon's is toughened (+1% a stage,
+    // about 2x by its last landmark) since Forge rarity started rolling: that
+    // brought the Dragon from day 23 to day 20, and this puts it back at ~23.6
+    // (Ancient and the first Rebirth barely move: the Dragon stretch catches up).
+    lateEase: { 1: { from: 75, perStage: 0.97 }, 2: { from: 151, perStage: 1.01 } } as Partial<Record<number, { from: number; perStage: number }>>
   },
 
   evolve: {
