@@ -7,6 +7,7 @@
 //
 //   node scripts/sheets-webp.js            every sheet whose .webp is missing or older than its .png
 //   node scripts/sheets-webp.js <key>...   just these (always re-encoded)
+//   --dragon                                the dragons' sheets (assets/dragons/sheets) instead
 //   [--quality 90]
 //
 // Needs ffmpeg (winget install Gyan.FFmpeg). animate-enemy.js runs this itself.
@@ -16,7 +17,8 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..");
-const SHEETS = path.join(ROOT, "assets", "enemies", "sheets");
+const DIR = process.argv.includes("--dragon") ? "assets/dragons/sheets" : "assets/enemies/sheets";
+const SHEETS = path.join(ROOT, ...DIR.split("/"));
 const SPEC = path.join(ROOT, "src", "constants", "spriteSheets.ts");
 
 function ffmpeg() {
@@ -36,14 +38,14 @@ function ffmpeg() {
   }
 }
 
-/** Encode <key>.png to <key>.webp and switch its require in spriteSheets.ts. */
-function toWebp(key, quality = 90) {
-  const png = path.join(SHEETS, `${key}.png`);
-  const webp = path.join(SHEETS, `${key}.webp`);
+/** Encode <key>.png to <key>.webp and switch its require in spriteSheets.ts (dir: the dragons' sheets live in assets/dragons/sheets). */
+function toWebp(key, quality = 90, dir = "assets/enemies/sheets") {
+  const png = path.join(ROOT, ...dir.split("/"), `${key}.png`);
+  const webp = path.join(ROOT, ...dir.split("/"), `${key}.webp`);
   execFileSync(ffmpeg(), ["-v", "error", "-y", "-i", png, "-c:v", "libwebp", "-lossless", "0", "-quality", String(quality), "-compression_level", "6", "-pix_fmt", "yuva420p", webp]);
   let s = fs.readFileSync(SPEC, "utf8");
-  const from = `assets/enemies/sheets/${key}.png"`;
-  if (s.includes(from)) fs.writeFileSync(SPEC, s.split(from).join(`assets/enemies/sheets/${key}.webp"`));
+  const from = `${dir}/${key}.png"`;
+  if (s.includes(from)) fs.writeFileSync(SPEC, s.split(from).join(`${dir}/${key}.webp"`));
   return { png: fs.statSync(png).size, webp: fs.statSync(webp).size };
 }
 
@@ -56,13 +58,13 @@ if (require.main === module) {
   const named = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--quality");
   const keys = named.length
     ? named
-    : fs.readdirSync(SHEETS).filter((f) => f.endsWith(".png")).map((f) => f.slice(0, -4)).filter((k) => {
+    : (fs.existsSync(SHEETS) ? fs.readdirSync(SHEETS) : []).filter((f) => f.endsWith(".png")).map((f) => f.slice(0, -4)).filter((k) => {
         const w = path.join(SHEETS, `${k}.webp`);
         return !fs.existsSync(w) || fs.statSync(w).mtimeMs < fs.statSync(path.join(SHEETS, `${k}.png`)).mtimeMs;
       });
   let a = 0, b = 0;
   for (const k of keys) {
-    const r = toWebp(k, quality);
+    const r = toWebp(k, quality, DIR);
     a += r.png;
     b += r.webp;
   }

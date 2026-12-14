@@ -107,5 +107,10 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "crystal-basilisk": { image: require("../../assets/enemies/sheets/crystal-basilisk.webp"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
 };
 
-/** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
-export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {};
+/**
+ * The dragon from behind, by the laneDragonArt key of the picture it animates
+ * ("<element>-<stage>", "-<form>", "-<physical|elemental>-<form>"). Its idle is
+ * a walk in place, looping all the time (scripts/animate-enemy.js --dragon).
+ */
+export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {
+};

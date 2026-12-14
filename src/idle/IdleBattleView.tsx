@@ -431,7 +431,7 @@ export default function IdleBattleView({
   const [damageFloats, setDamageFloats] = useState<DamageFloat[]>([]);
   const [hit, setHit] = useState<{ id: number; kind: AttackKind; crit: boolean } | null>(null);
   // The dragon's sprite sheet, if it has one: idle loops, each attack plays its run once.
-  const dSheet = dragonSheet(state.element, state.tier);
+  const dSheet = dragonSheet(state.element, state.tier, state.tier > 0 ? look.dragonClass : undefined, state.tier > 1 ? look.path : undefined);
   const [dragonAct, setDragonAct] = useState<{ kind: AttackKind | null; id: number }>({ kind: null, id: 0 });
   const floatId = useRef(0);
 
@@ -1063,9 +1063,9 @@ export default function IdleBattleView({
             const act = dragonAct.kind ? dSheet.anims[dragonAct.kind] : undefined;
             const idle = dSheet.anims.idle;
             return act ? (
-              <SpriteSheet sheet={dSheet} anim={act} loop={false} play={dragonAct.id} after={idle} size={dragonSize} />
+              <SpriteSheet sheet={dSheet} anim={act} loop={false} play={dragonAct.id} after={idle} size={dragonSize} flash={{ color: "#ff2236", opacity: hurtFlashOpacity }} />
             ) : idle ? (
-              <SpriteSheet sheet={dSheet} anim={idle} size={dragonSize} />
+              <SpriteSheet sheet={dSheet} anim={idle} size={dragonSize} flash={{ color: "#ff2236", opacity: hurtFlashOpacity }} />
             ) : null;
           })()
         ) : backArt ? (

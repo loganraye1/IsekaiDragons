@@ -881,6 +881,38 @@ Poses to ask for, per frame:
   full, head rising`, `... head thrust forward, mouth wide open (no fire)`, `... head lowering`.
   The game draws the flames, so ask for **no fire** in these.
 
+## 8b. Dragon walk (the dragon from behind, walking in place)
+
+The dragon in the fight is seen from behind. A short looping clip of it
+**walking in place** (like on a treadmill) turns into a sprite sheet that plays
+all the time (`node scripts/animate-enemy.js --dragon`); the game's lunges, claw
+swipes and hit flash stay on top. A form without a clip keeps its still picture.
+
+**Start picture:** the dragon's back-view picture on a plain background (for
+the hatchlings these are ready in `Art Inbox/Dragon walk/<key> start.png`: dark
+grey, the Dark hatchling on white). Upload it as the starting frame.
+
+**Settings:** Animate → Manual, **Low motion**, **Loop** on. Start the prompt
+with the dragon's key so the download's name carries it. Of the four, keep the
+one that walks evenly and never turns; the others can go.
+
+Prompt (swap the key and "baby dragon" for drakes, "young dragon" for Young forms):
+
+```
+fire-hatchling: the baby dragon, seen from behind, walks forward in place as if on a treadmill, a steady walking cycle, its legs stepping one after another, body bobbing gently with each step, tail swaying side to side behind it, folded wings bouncing slightly, it stays in the same spot and does not move forward, does not turn or rotate, always faces away from the camera, the camera does not move, the plain background stays plain and empty, no ground, no shadow --motion low --loop
+```
+
+Keys: `fire-hatchling`, `water-hatchling`, `earth-hatchling`, `light-hatchling`,
+`dark-hatchling`; then the drake forms (`fire-drake-guardian`, `-raider`,
+`-mystic`, per element) and Young forms (`water-young-elemental-guardian` ...),
+as named in `src/constants/laneArt.ts`.
+
+Build: drop the .mp4s in a folder, then
+`node scripts/animate-enemy.js --dragon --inbox "<folder>"`. A dark dragon on
+the dark-grey background needs a tight cut (`--soft 6 --hard 18`, or its dark
+scales go see-through); a blue or icy one needs `--keep-cool` (the shadow pass
+eats bluish edges).
+
 ## 9. Title key art (the opening screen)
 
 One portrait painting behind the logo on the title screen (`ui/IntroFlow.tsx`,

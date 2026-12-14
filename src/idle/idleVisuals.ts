@@ -24,13 +24,26 @@ export function dragonLook(s: { element: IdleElement | null; tier: number; evolv
  * "<element>-<stage>-<guardian|raider|mystic>", then the stage's shared one.
  */
 export function dragonBackArt(element: IdleElement | null, tier: number, form?: string, path?: string): ImageSourcePropType | undefined {
-  const key = `${dragonElement(element)}-${tierArt(tier).stage}`;
-  return (form && path ? laneDragonArt[`${key}-${path}-${form}`] : undefined) ?? (form ? laneDragonArt[`${key}-${form}`] : undefined) ?? laneDragonArt[key];
+  const key = dragonBackKey(element, tier, form, path);
+  return key ? laneDragonArt[key] : undefined;
 }
 
-/** The dragon-from-behind sprite sheet, if one has been made (src/constants/spriteSheets.ts). */
-export function dragonSheet(element: IdleElement | null, tier: number): SpriteSheetSpec | undefined {
-  return dragonSheets[`${dragonElement(element)}-${tierArt(tier).stage}`];
+/** Which laneDragonArt key dragonBackArt shows (the most specific that exists). */
+export function dragonBackKey(element: IdleElement | null, tier: number, form?: string, path?: string): string | undefined {
+  const key = `${dragonElement(element)}-${tierArt(tier).stage}`;
+  const keys = [form && path ? `${key}-${path}-${form}` : "", form ? `${key}-${form}` : "", key];
+  return keys.find((k) => k && laneDragonArt[k]);
+}
+
+/**
+ * The dragon-from-behind sprite sheet (its walk in place), if one has been made
+ * for the very picture dragonBackArt shows (src/constants/spriteSheets.ts): a
+ * form with its own picture but no sheet yet keeps its still picture rather
+ * than borrowing the stage's shared animation.
+ */
+export function dragonSheet(element: IdleElement | null, tier: number, form?: string, path?: string): SpriteSheetSpec | undefined {
+  const key = dragonBackKey(element, tier, form, path);
+  return key ? dragonSheets[key] : undefined;
 }
 
 export function dragonElement(element: IdleElement | null): DragonElement {

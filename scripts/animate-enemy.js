@@ -4,6 +4,12 @@
 //
 //   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]] [--loop 0-4.9] [--soft 22 --hard 70]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
+//   node scripts/animate-enemy.js --dragon <video.mp4> <key> | --dragon --inbox "<folder>"
+//
+// --dragon: the dragon seen from behind, walking in place (key = its
+// laneDragonArt key, e.g. fire-hatchling, fire-drake-raider). The sheet goes to
+// assets/dragons/sheets/ and into dragonSheets as its "idle" (the loop the
+// fight plays all the time), at --size 512 unless set.
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
 //    its start), so the animation doesn't jump when it repeats.
@@ -39,7 +45,12 @@ const path = require("path");
 const { PNG } = require("pngjs");
 
 const ROOT = path.join(__dirname, "..");
-const SHEETS = path.join(ROOT, "assets", "enemies", "sheets");
+const DRAGON = process.argv.includes("--dragon");
+// Where the sheet goes, which table in spriteSheets.ts lists it, and as what.
+const SHEET_DIR = DRAGON ? "assets/dragons/sheets" : "assets/enemies/sheets";
+const SHEETS = path.join(ROOT, ...SHEET_DIR.split("/"));
+const TABLE = DRAGON ? "dragonSheets" : "enemySheets";
+const ANIM = DRAGON ? "idle" : "walk";
 const SPEC = path.join(ROOT, "src", "constants", "spriteSheets.ts");
 const LANE = path.join(ROOT, "src", "constants", "laneArt.ts");
 
@@ -285,8 +296,8 @@ function register(key, cols, rows, count, fps) {
   let s = fs.readFileSync(SPEC, "utf8");
   const crlf = s.includes("\r\n");
   s = s.split("\r\n").join("\n");
-  const line = `  ${JSON.stringify(key)}: { image: require("../../assets/enemies/sheets/${key}.png"), cols: ${cols}, rows: ${rows}, anims: { walk: { from: 0, count: ${count}, fps: ${fps} } } }`;
-  const start = s.indexOf("export const enemySheets");
+  const line = `  ${JSON.stringify(key)}: { image: require("../../${SHEET_DIR}/${key}.png"), cols: ${cols}, rows: ${rows}, anims: { ${ANIM}: { from: 0, count: ${count}, fps: ${fps} } } }`;
+  const start = s.indexOf(`export const ${TABLE}`);
   const open = s.indexOf("{", s.indexOf("=", start));
   const close = s.indexOf("\n};", open);
   let body = s.slice(open + 1, close === -1 ? s.indexOf("};", open) : close);
@@ -301,7 +312,7 @@ function register(key, cols, rows, count, fps) {
 }
 
 function animate(video, key) {
-  const size = Number(opt("--size", 384));
+  const size = Number(opt("--size", DRAGON ? 512 : 384));
   const cols = 4;
   // --loop 0-4.9: set the loop by hand (seconds), for a slow move the
   // picker can't find (it compares a loop with the stretch after it, so it
@@ -323,11 +334,11 @@ function animate(video, key) {
   const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);
   // The game loads the WebP (a fifth the size); the PNG stays as the master.
-  require("./sheets-webp").toWebp(key);
+  require("./sheets-webp").toWebp(key, 90, SHEET_DIR);
   const prev = path.join(dir, `${key}-preview.png`);
   preview(out, prev);
   const fit = loop.hand ? "loop set by hand" : loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
-  console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> assets/enemies/sheets/${key}.webp (master: .png)\n  preview: ${prev}`);
+  console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> ${SHEET_DIR}/${key}.webp (master: .png)\n  preview: ${prev}`);
 }
 
 if (has("--inbox")) {
@@ -336,17 +347,24 @@ if (has("--inbox")) {
   const roster = fs.readFileSync(path.join(ROOT, "src", "idle", "idleRoster.ts"), "utf8");
   const mkAt = roster.indexOf("export const MONSTER_KEYS");
   const mk = roster.slice(mkAt, roster.indexOf("] as const", mkAt));
-  const keys = [...new Set([
-    ...[...fs.readFileSync(LANE, "utf8").matchAll(/^\s*"([a-z0-9-]+)": require\("\.\.\/\.\.\/assets\/enemies\/lane\//gm)].map((m) => m[1]),
-    ...[...mk.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]),
-    ...["light", "water", "earth", "fire", "dark"].flatMap((fl) => [`cute-${fl}-critter`, `cute-${fl}-boss`])
-  ])].sort((x, y) => y.length - x.length);
-  const done = new Set([...fs.readFileSync(SPEC, "utf8").matchAll(/^\s*"([a-z0-9-]+)": \{ image/gm)].map((m) => m[1]));
+  // --dragon: every dragon-from-behind picture's key instead.
+  const keys = (DRAGON
+    ? [...fs.readFileSync(LANE, "utf8").matchAll(/^\s*"([a-z0-9-]+)": require\("\.\.\/\.\.\/assets\/dragons\/lane\//gm)].map((m) => m[1])
+    : [...new Set([
+        ...[...fs.readFileSync(LANE, "utf8").matchAll(/^\s*"([a-z0-9-]+)": require\("\.\.\/\.\.\/assets\/enemies\/lane\//gm)].map((m) => m[1]),
+        ...[...mk.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]),
+        ...["light", "water", "earth", "fire", "dark"].flatMap((fl) => [`cute-${fl}-critter`, `cute-${fl}-boss`])
+      ])]
+  ).sort((x, y) => y.length - x.length);
+  // Keys that already have a sheet, in this table only.
+  const spec = fs.readFileSync(SPEC, "utf8");
+  const table = spec.slice(spec.indexOf(`export const ${TABLE}`));
+  const done = new Set([...table.slice(0, table.indexOf("\n};")).matchAll(/^\s*"([a-z0-9-]+)": \{ image/gm)].map((m) => m[1]));
   let n = 0;
   for (const f of fs.readdirSync(inbox).filter((x) => x.toLowerCase().endsWith(".mp4"))) {
     const name = f.toLowerCase().replace(/_/g, "-");
     const key = keys.find((k) => name.includes(k));
-    if (!key) { console.log(`skipped (no enemy key in the name): ${f}`); continue; }
+    if (!key) { console.log(`skipped (no ${DRAGON ? "dragon" : "enemy"} key in the name): ${f}`); continue; }
     if (done.has(key) && !has("--force")) { console.log(`skipped (${key} already has a sheet; --force to redo): ${f}`); continue; }
     try {
       animate(path.join(inbox, f), key);
