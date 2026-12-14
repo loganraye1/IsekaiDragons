@@ -19,7 +19,9 @@
     "test:animation": "node scripts/test-animation-visual.js",
     "mission:triage": "node scripts/mission-control-dirty-triage.js",
     "sim:idle": "node scripts/sim-idle-timeline.js",
-    "sim:idle:open": "node scripts/sim-idle-balance.js"
+    "sim:idle:open": "node scripts/sim-idle-balance.js",
+    "build:ios": "node scripts/eas.js build --platform ios --profile production",
+    "submit:ios": "node scripts/eas.js submit --platform ios --latest"
   },
   "dependencies": {
     "@lottiefiles/dotlottie-react": "^0.13.5",

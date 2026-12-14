@@ -202,13 +202,15 @@ Each release:
 2. Build in the cloud. The first time, it asks for your Apple ID and offers to create the signing certificate and provisioning profile: say yes.
 
    ```bash
-   npx eas-cli build --platform ios --profile production
+   npm run build:ios        # = npx eas-cli build --platform ios --profile production, with EAS_NO_VCS=1
    ```
+
+   `npm run build:ios` (`scripts/eas.js`) uploads the project folder filtered by `.easignore`: about 115 MB instead of about 1.1 GB. The game ships WebP, so the PNG/JPG masters stay home; only the app icon, splash and `assets/comic/ComicIntroPanel1.png` are let back in. A new PNG/JPG `require` that stays PNG needs its own `!` line in `.easignore`, or the build fails to resolve it. EAS reads `.easignore` instead of `.gitignore`, so keep the copied part in step. Plain `npx eas-cli build` still works but uploads a git copy carrying every master (~1.1 GB).
 
 3. Upload the build to App Store Connect. The first time, it offers to create the app record for `com.logan.isekaidragons`.
 
    ```bash
-   npx eas-cli submit --platform ios --latest
+   npm run submit:ios       # = npx eas-cli submit --platform ios --latest
    ```
 
 4. In App Store Connect, open the app, then TestFlight. After Apple finishes processing (usually 5-30 minutes), add testers:
