@@ -86,7 +86,19 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "shellback-king": { image: require("../../assets/enemies/sheets/shellback-king.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "seraph-warden": { image: require("../../assets/enemies/sheets/seraph-warden.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "sunflare-gryphon": { image: require("../../assets/enemies/sheets/sunflare-gryphon.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
-  "gilded-beetle-knight": { image: require("../../assets/enemies/sheets/gilded-beetle-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } }
+  "gilded-beetle-knight": { image: require("../../assets/enemies/sheets/gilded-beetle-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "ash-wyvern": { image: require("../../assets/enemies/sheets/ash-wyvern.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 13 } } },
+  "cinder-ogre": { image: require("../../assets/enemies/sheets/cinder-ogre.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "ember-tyrant": { image: require("../../assets/enemies/sheets/ember-tyrant.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "flame-djinn": { image: require("../../assets/enemies/sheets/flame-djinn.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "obsidian-minotaur": { image: require("../../assets/enemies/sheets/obsidian-minotaur.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "mountain-heart": { image: require("../../assets/enemies/sheets/mountain-heart.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "bone-gargoyle": { image: require("../../assets/enemies/sheets/bone-gargoyle.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "hollow-king": { image: require("../../assets/enemies/sheets/hollow-king.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "nightmare-mare": { image: require("../../assets/enemies/sheets/nightmare-mare.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "shadow-weaver": { image: require("../../assets/enemies/sheets/shadow-weaver.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "void-behemoth": { image: require("../../assets/enemies/sheets/void-behemoth.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "wraith-lich": { image: require("../../assets/enemies/sheets/wraith-lich.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
