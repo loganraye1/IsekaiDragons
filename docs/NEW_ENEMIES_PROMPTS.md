@@ -707,7 +707,7 @@ One fight each per zone, so they're seen least. Do these last.
 - **Crystal Basilisk**
 
   ```
-  crystal-basilisk: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  crystal-basilisk: stomping in place facing the camera the whole time, body stays still and does not turn or rotate, only the legs step and the tail sways, heavy slow steps, steady looping walk cycle, no shadow on the ground, camera static, plain dark grey background stays dark grey
   ```
 - **Rootwyrm**
 

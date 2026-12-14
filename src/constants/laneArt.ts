@@ -71,6 +71,7 @@ export const laneEnemyArt: Partial<Record<string, ImageSourcePropType>> = {
   "bone-gargoyle": require("../../assets/enemies/lane/bone-gargoyle.png"),
   "shadow-weaver": require("../../assets/enemies/lane/shadow-weaver.png"),
   "wraith-lich": require("../../assets/enemies/lane/wraith-lich.png"),
+  "ruin-knight": require("../../assets/enemies/lane/ruin-knight.png"),
   "nightmare-mare": require("../../assets/enemies/lane/nightmare-mare.png"),
   "void-behemoth": require("../../assets/enemies/lane/void-behemoth.png"),
   "hollow-king": require("../../assets/enemies/lane/hollow-king.png"),

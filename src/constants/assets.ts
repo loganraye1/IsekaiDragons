@@ -177,7 +177,7 @@ export const enemyImages: Record<EnemyImageKey, ImageSourcePropType> = {
   "bouncy-slime":        require("../../assets/enemies/bouncy-slime-cutout.png"),
   "briar-boar":          require("../../assets/enemies/briar-boar-cutout.png"),
   "rift-chimera":        require("../../assets/enemies/rift-chimera-cutout.png"),
-  "ruin-knight":         require("../../assets/enemies/ruin-knight-cutout.png"),
+  "ruin-knight":         require("../../assets/enemies/lane/ruin-knight.png"),
   "sky-manta":           require("../../assets/enemies/sky-manta-cutout.png"),
   "willow-wisp":         require("../../assets/enemies/willow-wisp-cutout.png"),
 };
