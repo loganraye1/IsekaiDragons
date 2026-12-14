@@ -59,7 +59,22 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "crag-tortoise": { image: require("../../assets/enemies/sheets/crag-tortoise.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "bubble-jelly": { image: require("../../assets/enemies/sheets/bubble-jelly.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
   "shellsnap-crab": { image: require("../../assets/enemies/sheets/shellsnap-crab.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
-  "sky-manta": { image: require("../../assets/enemies/sheets/sky-manta.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
+  "sky-manta": { image: require("../../assets/enemies/sheets/sky-manta.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "lantern-owl": { image: require("../../assets/enemies/sheets/lantern-owl.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 12 } } },
+  "meadowhorn-ram": { image: require("../../assets/enemies/sheets/meadowhorn-ram.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "shadow-demon-lord": { image: require("../../assets/enemies/sheets/shadow-demon-lord.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "magma-colossus": { image: require("../../assets/enemies/sheets/magma-colossus.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "granite-brute": { image: require("../../assets/enemies/sheets/granite-brute.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "coral-golem": { image: require("../../assets/enemies/sheets/coral-golem.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "aurora-warden": { image: require("../../assets/enemies/sheets/aurora-warden.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "hollow-shade": { image: require("../../assets/enemies/sheets/hollow-shade.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "creeping-shade": { image: require("../../assets/enemies/sheets/creeping-shade.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "shade-wisp": { image: require("../../assets/enemies/sheets/shade-wisp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
+  "wraith-knight": { image: require("../../assets/enemies/sheets/wraith-knight.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
+  "gloom-hound": { image: require("../../assets/enemies/sheets/gloom-hound.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "void-wretch": { image: require("../../assets/enemies/sheets/void-wretch.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
+  "basalt-salamander": { image: require("../../assets/enemies/sheets/basalt-salamander.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "rift-chimera": { image: require("../../assets/enemies/sheets/rift-chimera.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 13 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
