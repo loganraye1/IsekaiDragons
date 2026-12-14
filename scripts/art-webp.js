@@ -3,7 +3,7 @@
 // at least --min KB is encoded as WebP next to it and the require switched to
 // the .webp. The original stays as the master (it no longer ships: only
 // required files go in the app). Re-run after replacing a master: a .webp
-// older than its master is re-encoded. Enemy sprite sheets have their own
+// older than its master is re-encoded (also for requires already on .webp). Enemy sprite sheets have their own
 // script (sheets-webp.js) but this handles them the same way.
 //
 //   node scripts/art-webp.js [--dry] [--min 60] [--quality 90]
@@ -76,6 +76,22 @@ for (const file of files) {
     return `require(${q}${rel.replace(/\.(png|jpe?g)$/i, ".webp")}${q})`;
   });
   if (changed && !DRY) fs.writeFileSync(file, s);
+}
+
+// Requires already on .webp whose master (the .png or .jpg beside it) was
+// replaced since: re-encode, so a new picture dropped over its old master shows.
+const WEBP_RE = /require\((["'])([^"']+)\.webp\1\)/gi;
+const seen = new Set();
+for (const file of files) {
+  for (const m of fs.readFileSync(file, "utf8").matchAll(WEBP_RE)) {
+    const webp = path.resolve(path.dirname(file), m[2] + ".webp");
+    if (seen.has(webp) || !fs.existsSync(webp)) continue;
+    seen.add(webp);
+    const master = [".png", ".jpg", ".jpeg"].map((e) => webp.slice(0, -5) + e).find((p) => fs.existsSync(p));
+    if (!master || fs.statSync(webp).mtimeMs >= fs.statSync(master).mtimeMs) continue;
+    if (!DRY) execFileSync(FF, ["-v", "error", "-y", "-i", master, "-c:v", "libwebp", "-lossless", "0", "-quality", String(Q), "-compression_level", "6", "-pix_fmt", /\.png$/i.test(master) ? "yuva420p" : "yuv420p", webp]);
+    console.log(`${DRY ? "[dry] would re-encode" : "re-encoded"} ${path.relative(ROOT, webp)} (its master is newer)`);
+  }
 }
 
 const mb = (n) => (n / 1048576).toFixed(1);

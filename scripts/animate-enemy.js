@@ -26,7 +26,9 @@
 //    (--solid-fill ffffff for a white subject filmed on white). --soft/--hard
 //    set how close to the background colour a pixel must be to go (lower =
 //    tighter, e.g. --soft 6 --hard 22 for a pale subject on dark grey whose
-//    shaded crevices are nearly the background colour).
+//    shaded crevices are nearly the background colour). --holes 400 clears
+//    pockets of the clip's background colour the figure closes in (a curled
+//    tail), which a tight cut leaves.
 // 4. Encodes the sheet as WebP (scripts/sheets-webp.js; the PNG stays as the
 //    editable master: after touching it up, run sheets-webp.js <key> again).
 //    Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
@@ -60,7 +62,7 @@ const opt = (f, d) => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop", "--soft", "--hard"];
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop", "--soft", "--hard", "--holes"];
 const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
 
 function tool(name) {
@@ -137,7 +139,7 @@ function findLoop(video) {
 }
 
 // ---- 3. Shadow clean-up on the packed sheet. ----
-function clean(file, keepCool, size) {
+function clean(file, keepCool, size, bg) {
   const p = PNG.sync.read(fs.readFileSync(file));
   const { width: W, height: H, data: d } = p;
   // Faint bluish pixels: the soft edge of the floor shadow.
@@ -273,6 +275,32 @@ function clean(file, keepCool, size) {
       d[k * 4 + 3] = 255;
     }
   }
+  // --holes 400: pockets of the clip's own background colour the figure closes
+  // in (inside a curled tail, between the legs) of at least that many pixels.
+  // The cut only clears background joined to the frame's edge, so these stay
+  // when it's tight (--soft/--hard). Small ones (eye glints) are kept.
+  const holes = Number(opt("--holes", 0));
+  if (holes && bg) {
+    const near = (k) => d[k * 4 + 3] > 0 && Math.max(Math.abs(d[k * 4] - bg[0]), Math.abs(d[k * 4 + 1] - bg[1]), Math.abs(d[k * 4 + 2] - bg[2])) < 16;
+    const done = new Uint8Array(W * H);
+    for (let s0 = 0; s0 < W * H; s0 += 1) {
+      if (done[s0] || !near(s0)) continue;
+      const st = [s0], comp = [];
+      done[s0] = 1;
+      while (st.length) {
+        const k = st.pop();
+        comp.push(k);
+        const x = k % W, y = (k / W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          const K = Y * W + X;
+          if (!done[K] && near(K)) { done[K] = 1; st.push(K); }
+        }
+      }
+      if (comp.length >= holes) for (const k of comp) d[k * 4 + 3] = 0;
+    }
+  }
   fs.writeFileSync(file, PNG.sync.write(p));
 }
 
@@ -329,7 +357,10 @@ function animate(video, key) {
   fs.mkdirSync(SHEETS, { recursive: true });
   const out = path.join(SHEETS, `${key}.png`);
   execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", opt("--bg", "auto"), ...(opt("--soft", "") ? ["--soft", opt("--soft")] : []), ...(opt("--hard", "") ? ["--hard", opt("--hard")] : [])], { stdio: "ignore" });
-  clean(out, has("--keep-cool"), size);
+  // The clip's background colour, from the first frame's corners (for --holes).
+  const f0 = PNG.sync.read(fs.readFileSync(shots[0]));
+  const bg = [0, 1, 2].map((c) => [0, f0.width - 1, (f0.height - 1) * f0.width, f0.height * f0.width - 1].reduce((a, k) => a + f0.data[k * 4 + c], 0) / 4);
+  clean(out, has("--keep-cool"), size, bg);
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
   const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);
