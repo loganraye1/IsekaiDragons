@@ -29,7 +29,7 @@ const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light:
 import { gearStat } from "./idleGear";
 import { arriveTime, breathEveryOf, crowdSide, inBreathCone, type AttackKind } from "./idleCombat";
 import { RANGED_ENEMIES, VARIANTS } from "./idleRoster";
-import { type LaneProp, laneDragonArt, laneEnemyArt, laneGroundArt } from "../constants/laneArt";
+import { type LaneProp, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
 import {
   waveAt,
@@ -69,7 +69,7 @@ import SpriteSheet from "./ui/SpriteSheet";
 import EnemyDeath, { type DeathStyle, type EnemyDeathInfo } from "./ui/EnemyDeath";
 import { SceneryBack, SceneryFlanks, sceneryArt } from "./ui/LaneScenery";
 import { bandBend, bendAt, type BendGeom } from "./pathBend";
-import { dragonSheets, enemySheets } from "../constants/spriteSheets";
+import { enemySheets } from "../constants/spriteSheets";
 import GoldIcon from "./ui/GoldIcon";
 import { ABILITY_LOOK } from "./ui/AbilityBar";
 import { currentFormName } from "./idleForms";
@@ -375,11 +375,16 @@ export default function IdleBattleView({
   // so it reaches to about the crest of the path (farFeet), repeated up it.
   const ground = laneGroundArt[floor];
   useEffect(preloadGround, []);
-  // This stage's and the next one's enemies, fetched ahead (all of them at once is too much for a phone).
+  // This stage's and the next one's enemies, picture and animation, fetched
+  // ahead (all of them at once is too much for a phone).
   useEffect(() => {
     for (const st of [state.stage, state.stage + 1]) {
       const n = stageKills(st, state.depth, state.tier);
-      for (let i = 0; i < n; i += 1) prefetchArt(enemyFor(floor, st, i, state.tier, i === n - 1).image);
+      for (let i = 0; i < n; i += 1) {
+        const e = enemyFor(floor, st, i, state.tier, i === n - 1);
+        prefetchArt(e.image);
+        prefetchArt(enemySheets[e.key]?.image);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floor, state.stage, state.tier, state.depth]);
@@ -432,6 +437,12 @@ export default function IdleBattleView({
   const [hit, setHit] = useState<{ id: number; kind: AttackKind; crit: boolean } | null>(null);
   // The dragon's sprite sheet, if it has one: idle loops, each attack plays its run once.
   const dSheet = dragonSheet(state.element, state.tier, state.tier > 0 ? look.dragonClass : undefined, state.tier > 1 ? look.path : undefined);
+  // The dragon's own picture and walk, now (a new form's after an Evolve).
+  useEffect(() => {
+    prefetchArt(backArt);
+    prefetchArt(dSheet?.image);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backArt, dSheet]);
   const [dragonAct, setDragonAct] = useState<{ kind: AttackKind | null; id: number }>({ kind: null, id: 0 });
   const floatId = useRef(0);
 
@@ -1778,15 +1789,14 @@ let groundPreloaded = false;
 function preloadGround() {
   if (groundPreloaded) return;
   groundPreloaded = true;
-  // Every floor's ground and horizon, every enemy's and dragon's art, and every
-  // sprite sheet (so nothing's first frames show blank).
+  // Every floor's ground, horizon and scenery (so a new floor's path is there
+  // when the dragon arrives). Not every enemy's and dragon's art and animation
+  // any more: with all 97 animated that was about 230 files (55 MB on the web,
+  // over 1 GB to decode) at app open, mostly for floors days away. Enemies are
+  // fetched a stage ahead and the dragon's own art when it's shown (above).
   const sources = [
     ...Object.values(laneGroundArt).flatMap((g) => [g?.image, g?.horizon]),
-    ...sceneryArt(),
-    ...Object.values(laneEnemyArt),
-    ...Object.values(laneDragonArt),
-    ...Object.values(enemySheets).map((sh) => sh?.image),
-    ...Object.values(dragonSheets).map((sh) => sh?.image)
+    ...sceneryArt()
   ];
   sources.forEach(prefetchArt);
 }
