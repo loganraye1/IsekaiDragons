@@ -101,7 +101,9 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "shade-wisp": { image: require("../../assets/enemies/sheets/shade-wisp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 13 } } },
   "wraith-knight": { image: require("../../assets/enemies/sheets/wraith-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 12 } } },
   "salamander-queen": { image: require("../../assets/enemies/sheets/salamander-queen.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
-  "halo-colossus": { image: require("../../assets/enemies/sheets/halo-colossus.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } }
+  "halo-colossus": { image: require("../../assets/enemies/sheets/halo-colossus.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "ruin-knight": { image: require("../../assets/enemies/sheets/ruin-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "crystal-basilisk": { image: require("../../assets/enemies/sheets/crystal-basilisk.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
