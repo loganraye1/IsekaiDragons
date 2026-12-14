@@ -74,7 +74,19 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "gloom-hound": { image: require("../../assets/enemies/sheets/gloom-hound.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "void-wretch": { image: require("../../assets/enemies/sheets/void-wretch.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
   "basalt-salamander": { image: require("../../assets/enemies/sheets/basalt-salamander.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
-  "rift-chimera": { image: require("../../assets/enemies/sheets/rift-chimera.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 13 } } }
+  "rift-chimera": { image: require("../../assets/enemies/sheets/rift-chimera.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 13 } } },
+  "rootwyrm": { image: require("../../assets/enemies/sheets/rootwyrm.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "ironhide-rhino": { image: require("../../assets/enemies/sheets/ironhide-rhino.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } },
+  "thornmaw": { image: require("../../assets/enemies/sheets/thornmaw.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 12 } } },
+  "mossback-troll": { image: require("../../assets/enemies/sheets/mossback-troll.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
+  "drowned-titan": { image: require("../../assets/enemies/sheets/drowned-titan.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "abyss-kraken": { image: require("../../assets/enemies/sheets/abyss-kraken.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "storm-eel": { image: require("../../assets/enemies/sheets/storm-eel.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "coral-hydra": { image: require("../../assets/enemies/sheets/coral-hydra.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "shellback-king": { image: require("../../assets/enemies/sheets/shellback-king.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "seraph-warden": { image: require("../../assets/enemies/sheets/seraph-warden.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "sunflare-gryphon": { image: require("../../assets/enemies/sheets/sunflare-gryphon.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "gilded-beetle-knight": { image: require("../../assets/enemies/sheets/gilded-beetle-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
