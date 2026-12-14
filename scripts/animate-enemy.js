@@ -2,7 +2,7 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
@@ -16,7 +16,8 @@
 //    skips the bluish pass for blue or icy enemies (it would eat their edges).
 //    Shut-in pockets of white background go too (--keep-white keeps them, for
 //    white or very shiny enemies). --solid makes everything inside the
-//    outline fully opaque, for pale bodies that come out half see-through.
+//    outline fully opaque, for pale bodies that come out half see-through
+//    (--solid-fill ffffff for a white subject filmed on white).
 // 4. Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
 //    which the attack falls back to), at a pace a bit quicker than the clip.
 // 5. Writes <key>-preview.png next to the sheet's frames (in the temp folder),
@@ -201,6 +202,8 @@ function clean(file, keepCool, size) {
   // their colour too close to the background. Everything inside the outline
   // (more than 2 px in from the outside) goes fully opaque; the edge stays soft.
   if (has("--solid")) {
+    const hex = opt("--solid-fill", "");
+    const fillRgb = /^[0-9a-f]{6}$/i.test(hex) ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null;
     const dist = new Uint8Array(W * H).fill(255), q = [];
     for (let k = 0; k < W * H; k += 1) if (d[k * 4 + 3] < 24) { dist[k] = 0; q.push(k); }
     // Only the background reachable from the outside counts: shut-in faint
@@ -246,7 +249,11 @@ function clean(file, keepCool, size) {
       if (outside[k] || near[k]) continue;
       const al = d[k * 4 + 3] / 255;
       const m = sum.get(Math.floor((k / W) / size) * 1000 + Math.floor((k % W) / size));
-      if (m && al < 1) for (let c = 0; c < 3; c += 1) d[k * 4 + c] = Math.round(d[k * 4 + c] * al + (m[c] / m[3]) * (1 - al));
+      // --solid-fill ffffff: blend with that colour instead (the clip's own
+      // background, for a white subject filmed on white: gives back the colour
+      // seen in the clip; the body average would turn white fur grey).
+      const fill = fillRgb || (m ? [m[0] / m[3], m[1] / m[3], m[2] / m[3]] : null);
+      if (fill && al < 1) for (let c = 0; c < 3; c += 1) d[k * 4 + c] = Math.round(d[k * 4 + c] * al + fill[c] * (1 - al));
       d[k * 4 + 3] = 255;
     }
   }
