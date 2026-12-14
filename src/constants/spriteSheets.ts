@@ -49,7 +49,17 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "willow-wisp": { image: require("../../assets/enemies/sheets/willow-wisp.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "tidecaller-serpent": { image: require("../../assets/enemies/sheets/tidecaller-serpent.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "deepmaw-angler": { image: require("../../assets/enemies/sheets/deepmaw-angler.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
-  "bouncy-slime": { image: require("../../assets/enemies/sheets/bouncy-slime.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
+  "bouncy-slime": { image: require("../../assets/enemies/sheets/bouncy-slime.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "ashwing-phoenix": { image: require("../../assets/enemies/sheets/ashwing-phoenix.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "cinder-hound": { image: require("../../assets/enemies/sheets/cinder-hound.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
+  "spore-puffer": { image: require("../../assets/enemies/sheets/spore-puffer.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "thornback-beetle": { image: require("../../assets/enemies/sheets/thornback-beetle.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "briar-boar": { image: require("../../assets/enemies/sheets/briar-boar.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "quartz-stag": { image: require("../../assets/enemies/sheets/quartz-stag.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 10 } } },
+  "crag-tortoise": { image: require("../../assets/enemies/sheets/crag-tortoise.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "bubble-jelly": { image: require("../../assets/enemies/sheets/bubble-jelly.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "shellsnap-crab": { image: require("../../assets/enemies/sheets/shellsnap-crab.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "sky-manta": { image: require("../../assets/enemies/sheets/sky-manta.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
