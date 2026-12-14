@@ -55,7 +55,7 @@ a majestic golden lion whose mane is a blazing crown of sun rays, radiant amber 
 ### Ruin Knight: `ruin-knight.png` (Light, Dark, Zone Guardian, 768 px)
 
 ```
-an empty suit of ancient battered plate armor moving on its own, nobody inside, pale ghost light glowing through the visor and joints, chipped greatsword, full body, seen from above at a three-quarter top-down angle, walking straight toward the camera, mid-stride, weight forward, menacing, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
+an empty suit of ancient battered dark steel plate armor moving on its own, nobody inside, violet ghost light glowing through the visor slit and the gaps at the joints, torn purple cloth hanging from the belt, a chipped greatsword held low in one hand, full body, huge and imposing, seen from above at a three-quarter top-down angle, advancing straight toward the camera, weight forward, a boss monster, centered, feet near the bottom edge of the frame, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
 ```
 
 ### Willow Wisp: `willow-wisp.png` (Light, Zone Guardian, 768 px)

@@ -479,7 +479,7 @@ Most of what you fight. By floor: Light, Water, Earth, Fire, Dark.
 - **Ruin Knight**
 
   ```
-  ruin-knight: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ruin-knight: walking in place toward the camera, heavy armored steps, steady looping walk cycle, no shadow on the ground, camera static, plain white background stays white
   ```
 - **Willow Wisp**
 
