@@ -1,8 +1,11 @@
 // Music: the title theme through the opening (title, comic, choosing and
 // tapping the egg), then each Vault floor's own loop while you fight there.
 // IdleScreen says which track is wanted (setTrack); a change crossfades.
-// Settings → Music turns it all off (setMusicOn, kept in idlePrefs). Only the
-// playing track is loaded. Like the sound effects it respects the phone's
+// Settings → Music turns it all off (setMusicOn, kept in idlePrefs). A track's
+// player is made the first time it plays and then kept, paused when it isn't
+// playing: never removed, because removing an expo-audio player while it was
+// still fading out crashed the app on an iPhone as the fight music started
+// (14 Dec 2026). At most the six tracks, a few MB each, streamed. Like the sound effects it respects the phone's
 // silent switch, and it pauses while the app is in the background. A browser
 // won't play sound before the first tap, so on the web it starts on one.
 
@@ -31,6 +34,7 @@ let musicOn = true;
 let wanted: TrackId | null = null;
 let foreground = true;
 let current: Playing | null = null;
+const players: Partial<Record<TrackId, Playing>> = {};
 const fading: Playing[] = [];
 let waitingForTap = false;
 
@@ -65,23 +69,33 @@ function release() {
   fading.push(p);
   fade(p, 0, FADE_OUT_MS, () => {
     safe(() => p.player.pause());
-    safe(() => p.player.remove());
-    fading.splice(fading.indexOf(p), 1);
+    const i = fading.indexOf(p);
+    if (i >= 0) fading.splice(i, 1);
   });
 }
 
 function start(id: TrackId) {
-  let player: AudioPlayer;
-  try {
-    player = createAudioPlayer(SOURCES[id]);
-    player.loop = true;
-    player.volume = 0;
-    player.play();
-  } catch {
-    return;
+  let p = players[id];
+  if (p) {
+    // Still fading out from a moment ago: take it back.
+    const i = fading.indexOf(p);
+    if (i >= 0) fading.splice(i, 1);
+    safe(() => p!.player.play());
+  } else {
+    let player: AudioPlayer;
+    try {
+      player = createAudioPlayer(SOURCES[id]);
+      player.loop = true;
+      player.volume = 0;
+      player.play();
+    } catch {
+      return;
+    }
+    p = { id, player, timer: null };
+    players[id] = p;
   }
-  current = { id, player, timer: null };
-  fade(current, VOLUME[id], FADE_IN_MS);
+  current = p;
+  fade(p, VOLUME[id], FADE_IN_MS);
   retryOnTap();
 }
 
