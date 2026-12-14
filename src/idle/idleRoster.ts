@@ -15,14 +15,17 @@ export const MONSTER_KEYS = [
   "cinder-hound", "ashwing-phoenix", "magma-colossus",
   "void-wretch", "gloom-hound", "wraith-knight", "shadow-demon-lord",
   "shade-wisp", "creeping-shade", "hollow-shade",
-  "bouncy-slime", "briar-boar", "rift-chimera", "ruin-knight", "sky-manta", "willow-wisp"
+  "bouncy-slime", "briar-boar", "rift-chimera", "ruin-knight", "sky-manta", "willow-wisp",
+  "shellsnap-crab", "bubble-jelly", "thornback-beetle", "mudhide-mole", "spore-puffer",
+  "ember-imp", "basalt-salamander", "lava-toad"
 ] as const;
 export type MonsterKey = (typeof MONSTER_KEYS)[number];
 const isMonster = (id: string): id is MonsterKey => (MONSTER_KEYS as readonly string[]).includes(id);
 
 // Enemies that shoot from range as they walk in (flyers and casters); the rest bite once they reach the dragon.
 export const RANGED_ENEMIES: ReadonlySet<string> = new Set<MonsterKey>([
-  "gleam-moth", "aurora-warden", "tidecaller-serpent", "ashwing-phoenix", "shade-wisp", "hollow-shade", "sky-manta", "willow-wisp"
+  "gleam-moth", "aurora-warden", "tidecaller-serpent", "ashwing-phoenix", "shade-wisp", "hollow-shade", "sky-manta", "willow-wisp",
+  "bubble-jelly", "spore-puffer", "ember-imp"
 ]);
 
 // Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
@@ -42,15 +45,23 @@ const EXTRA_NAMES: Partial<Record<MonsterKey, string>> = {
   "rift-chimera": "Rift Chimera",
   "ruin-knight": "Ruin Knight",
   "sky-manta": "Sky Manta",
-  "willow-wisp": "Willow Wisp"
+  "willow-wisp": "Willow Wisp",
+  "shellsnap-crab": "Shellsnap Crab",
+  "bubble-jelly": "Bubble Jelly",
+  "thornback-beetle": "Thornback Beetle",
+  "mudhide-mole": "Mudhide Mole",
+  "spore-puffer": "Spore Puffer",
+  "ember-imp": "Ember Imp",
+  "basalt-salamander": "Basalt Salamander",
+  "lava-toad": "Lava Toad"
 };
 
 // The new art joins the regular mixes too (each zone shows a different slice).
 const EXTRA_POOL: Record<VaultFloor, MonsterKey[]> = {
   light: ["willow-wisp", "bouncy-slime"],
-  water: ["sky-manta", "bouncy-slime"],
-  earth: ["briar-boar"],
-  fire: ["rift-chimera"],
+  water: ["sky-manta", "bouncy-slime", "shellsnap-crab", "bubble-jelly"],
+  earth: ["briar-boar", "thornback-beetle", "mudhide-mole", "spore-puffer"],
+  fire: ["rift-chimera", "ember-imp", "basalt-salamander", "lava-toad"],
   dark: ["ruin-knight"]
 };
 
@@ -268,7 +279,15 @@ const LINES: Record<string, string> = {
   "rift-chimera": "Three beasts stitched together by a tear in the world.",
   "ruin-knight": "The armor still remembers how to fight. Nobody's inside.",
   "sky-manta": "Glides over the water like a storm cloud with a tail.",
-  "willow-wisp": "A friendly light that leads travelers somewhere unfriendly."
+  "willow-wisp": "A friendly light that leads travelers somewhere unfriendly.",
+  "shellsnap-crab": "One claw for show. The other one is for you.",
+  "bubble-jelly": "Every bubble it spits has a little sting inside.",
+  "thornback-beetle": "Carries a whole hillside on its back and never complains.",
+  "mudhide-mole": "Comes up where you are standing. Every time.",
+  "spore-puffer": "Do not breathe in. Do not breathe in. Do not breathe in.",
+  "ember-imp": "Laughs every time it throws. It throws a lot.",
+  "basalt-salamander": "Cooled on the outside. Very much not on the inside.",
+  "lava-toad": "Its croak sounds like a kettle about to boil over."
 };
 
 const CUTE_LINES: Record<VaultFloor, { critter: string; boss: string }> = {

@@ -26,6 +26,14 @@ export const laneEnemyArt: Partial<Record<string, ImageSourcePropType>> = {
   "sky-manta": require("../../assets/enemies/lane/sky-manta.png"),
   "tidecaller-serpent": require("../../assets/enemies/lane/tidecaller-serpent.png"),
   "deepmaw-angler": require("../../assets/enemies/lane/deepmaw-angler.png"),
+  "shellsnap-crab": require("../../assets/enemies/lane/shellsnap-crab.png"),
+  "bubble-jelly": require("../../assets/enemies/lane/bubble-jelly.png"),
+  "thornback-beetle": require("../../assets/enemies/lane/thornback-beetle.png"),
+  "mudhide-mole": require("../../assets/enemies/lane/mudhide-mole.png"),
+  "spore-puffer": require("../../assets/enemies/lane/spore-puffer.png"),
+  "ember-imp": require("../../assets/enemies/lane/ember-imp.png"),
+  "basalt-salamander": require("../../assets/enemies/lane/basalt-salamander.png"),
+  "lava-toad": require("../../assets/enemies/lane/lava-toad.png"),
 };
 
 /** Big portraits for the first-meeting intros, by roster key. */
