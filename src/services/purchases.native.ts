@@ -3,6 +3,7 @@
 // EXPO_PUBLIC_REVENUECAT_IOS_KEY is set, and in Expo Go. Same exports as purchases.ts.
 import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL, PRODUCT_CATEGORY, type PurchasesStoreProduct, type PurchasesStoreTransaction } from "react-native-purchases";
+import { track } from "./analytics";
 import { inOwnBuild } from "./runtime";
 import type { BuyResult, StoreProduct, StoreTransaction } from "./purchases";
 
@@ -48,12 +49,15 @@ export async function buyProduct(id: string): Promise<BuyResult> {
   try {
     const product = cache.get(id) ?? (await Purchases.getProducts([id], PRODUCT_CATEGORY.NON_SUBSCRIPTION))[0];
     if (!product) return { ok: false, cancelled: false, message: "That item isn't on sale right now." };
+    track("purchase_started", { product: id });
     const r = await Purchases.purchaseStoreProduct(product);
     const t = r.transaction;
+    track("purchase", { product: id, price: product.price, currency: product.currencyCode });
     // The store's transaction id guards against granting twice; fall back to a unique stand-in.
     return { ok: true, transaction: t ? toTx(t) : { productId: r.productIdentifier, transactionId: `local-${Date.now()}`, date: Date.now() } };
   } catch (e) {
     const err = e as { userCancelled?: boolean; message?: string };
+    track(err.userCancelled ? "purchase_cancelled" : "purchase_failed", { product: id });
     return { ok: false, cancelled: !!err.userCancelled, message: err.message };
   }
 }

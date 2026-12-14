@@ -3,6 +3,7 @@
 // tracking prompt. Test ads until EXPO_PUBLIC_ADMOB_REWARDED_IOS is set; off in
 // Expo Go (the module is native and is only loaded in our own build).
 import { Platform } from "react-native";
+import { track } from "./analytics";
 import { inOwnBuild } from "./runtime";
 
 type AdsModule = typeof import("react-native-google-mobile-ads");
@@ -39,6 +40,7 @@ export function showRewarded(): Promise<boolean> {
     const subs: Array<() => void> = [];
     const done = (v: boolean) => {
       subs.forEach((u) => u());
+      track("rewarded_ad", { earned: v });
       resolve(v);
     };
     subs.push(ad.addAdEventListener(m.RewardedAdEventType.LOADED, () => ad.show().catch(() => done(false))));

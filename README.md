@@ -171,6 +171,7 @@ Three native services, each behind a small wrapper in `src/services/` (`*.native
 | RevenueCat | `react-native-purchases` | `EXPO_PUBLIC_REVENUECAT_IOS_KEY` (and `_ANDROID_KEY`) | In-app purchases; receipts checked on RevenueCat's server; Restore Purchases |
 | Google AdMob | `react-native-google-mobile-ads` | App IDs in `app.json` (Google's sample IDs for now); `EXPO_PUBLIC_ADMOB_REWARDED_IOS` (and `_ANDROID`) | Opt-in rewarded ads only, non-personalized (no tracking prompt). Dev builds always show test ads |
 | Sentry | `@sentry/react-native` | `EXPO_PUBLIC_SENTRY_DSN` | Crash reports from release builds (off in dev); no personal data |
+| PostHog | `posthog-react-native` (`src/services/analytics*.ts`) | `EXPO_PUBLIC_POSTHOG_KEY` (and `_HOST`, default US cloud) | Player analytics for the soft launch, release builds only: app opens (Day-1/Day-7 return), `evolved`, `rebirth`, `chapter_seen`, `destiny_chosen`, `guardian_beaten` (from `idle/idleMilestones.ts`, skipped when a save loads), `tab_opened`, `purchase*`, `rewarded_ad`; every event carries `tier` and `depth`. Anonymous install id, no IP location, no session replay |
 
 RevenueCat has two keys. Development builds use the **Test Store** key (`test_…`) from `.env`, so the shop can be tried with no App Store products; release builds never start with a test key (RevenueCat refuses to run that way). TestFlight and store builds use the App Store key (`appl_…`) from `eas.json` (`preview` and `production`).
 

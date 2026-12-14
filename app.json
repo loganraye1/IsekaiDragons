@@ -38,6 +38,7 @@
       ],
       "expo-audio",
       "expo-asset",
+      "expo-localization",
       [
         "react-native-google-mobile-ads",
         {

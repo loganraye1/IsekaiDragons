@@ -59,6 +59,8 @@ import FeedbackPrompt from "../idle/ui/FeedbackPrompt";
 import { dueFeedback, type FeedbackPrompt as FeedbackQuestion } from "../idle/idleFeedback";
 import { flushFeedback } from "../idle/feedbackSend";
 import { canDoubleOffline, doubleOfflineGold } from "../idle/idleShop";
+import { milestones } from "../idle/idleMilestones";
+import { setPlayerProps, track as trackEvent } from "../services/analytics";
 import IdleTabBar, { type IdleTab } from "../idle/ui/IdleTabBar";
 import IdleEggScreen from "./IdleEggScreen";
 import ArenaScene from "../idle/scenes/ArenaScene";
@@ -105,10 +107,26 @@ export default function IdleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idle.ready, idle.state.tier, idle.state.depth]);
   useEffect(() => initFeedback(), []);
+  // Analytics: progress events (evolves, Rebirths, chapters, guardians) from each change of
+  // the game state, once the save has loaded; every event carries the form and depth.
+  const lastState = useRef<typeof idle.state | null>(null);
+  useEffect(() => {
+    if (!idle.ready) return;
+    const prev = lastState.current;
+    lastState.current = idle.state;
+    if (!prev) {
+      setPlayerProps({ tier: idle.state.tier, depth: idle.state.depth });
+      return;
+    }
+    if (prev === idle.state) return;
+    for (const m of milestones(prev, idle.state)) trackEvent(m.event, m.props);
+    if (prev.tier !== idle.state.tier || prev.depth !== idle.state.depth) setPlayerProps({ tier: idle.state.tier, depth: idle.state.depth });
+  }, [idle.ready, idle.state]);
   const [tab, setTabState] = useState<IdleTab>("dragon");
   // Tabs a tip pointed at that haven't been visited since (dot on the tab bar).
   const [dots, setDots] = useState<IdleTab[]>([]);
   const setTab = (t: IdleTab) => {
+    if (t !== tab) trackEvent("tab_opened", { tab: t });
     setTabState(t);
     setDots((d) => d.filter((x) => x !== t));
   };
