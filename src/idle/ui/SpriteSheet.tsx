@@ -3,10 +3,17 @@
 // frame by frame. The stepping runs on the native driver (a stepped
 // interpolation of one 0..count value), so it costs no re-renders.
 //
+// The sheet is drawn with expo-image, not React Native's Image: RN's iOS image
+// cache only keeps decoded images up to 2 MB, so every layer of every animated
+// enemy decoded its own full copy of a 9-16 MB sheet (a phone in a crowd fight
+// showed about 2 GB of RAM). expo-image keeps one decoded copy per sheet,
+// shared by every view showing it, scaled down to the size it's drawn at.
+//
 // A looping animation plays over and over. A one-shot (loop false) plays once
 // each time `play` changes, then falls back to `after` (looping).
 
 import { useEffect, useMemo, useRef } from "react";
+import { Image as ExpoImage, type ImageProps as ExpoImageProps } from "expo-image";
 import { Animated, Easing, View } from "react-native";
 import type { SheetAnim, SpriteSheetSpec } from "../../constants/spriteSheets";
 
@@ -92,11 +99,9 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
   const sheetW = sheet.cols * size;
   const sheetH = sheet.rows * size;
   const layer = (v: Clock, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | number, tint?: string) => (
-    <Animated.Image
-      source={sheet.image}
-      resizeMode="stretch"
+    <Animated.View
+      pointerEvents="none"
       style={{
-        ...(tint ? { tintColor: tint } : null),
         position: "absolute",
         left: 0,
         top: 0,
@@ -108,7 +113,16 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
           { translateY: v.interpolate({ inputRange: s.input, outputRange: s.ys, extrapolate: "clamp" }) }
         ]
       }}
-    />
+    >
+      <ExpoImage
+        source={sheet.image as ExpoImageProps["source"]}
+        style={{ width: sheetW, height: sheetH }}
+        contentFit="fill"
+        tintColor={tint ?? null}
+        cachePolicy="memory-disk"
+        transition={0}
+      />
+    </Animated.View>
   );
   return (
     <View style={{ width: size, height: size, overflow: "hidden" }}>
