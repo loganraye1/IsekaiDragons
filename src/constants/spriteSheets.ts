@@ -118,5 +118,13 @@ export const dragonSheets: Partial<Record<string, SpriteSheetSpec>> = {
   "earth-hatchling": { image: require("../../assets/dragons/sheets/earth-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 7 } } },
   "dark-hatchling": { image: require("../../assets/dragons/sheets/dark-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 8 } } },
   "water-hatchling": { image: require("../../assets/dragons/sheets/water-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 9 } } },
-  "light-hatchling": { image: require("../../assets/dragons/sheets/light-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 8 } } }
+  "light-hatchling": { image: require("../../assets/dragons/sheets/light-hatchling.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 8 } } },
+  "light-drake-mystic": { image: require("../../assets/dragons/sheets/light-drake-mystic.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 8 } } },
+  "earth-drake-mystic": { image: require("../../assets/dragons/sheets/earth-drake-mystic.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 11 } } },
+  "earth-drake-raider": { image: require("../../assets/dragons/sheets/earth-drake-raider.webp"), cols: 4, rows: 3, anims: { idle: { from: 0, count: 12, fps: 12 } } },
+  "fire-drake-mystic": { image: require("../../assets/dragons/sheets/fire-drake-mystic.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 10 } } },
+  "light-drake-guardian": { image: require("../../assets/dragons/sheets/light-drake-guardian.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 10 } } },
+  "light-drake-raider": { image: require("../../assets/dragons/sheets/light-drake-raider.webp"), cols: 4, rows: 3, anims: { idle: { from: 0, count: 12, fps: 14 } } },
+  "water-drake-guardian": { image: require("../../assets/dragons/sheets/water-drake-guardian.webp"), cols: 4, rows: 4, anims: { idle: { from: 0, count: 16, fps: 7 } } },
+  "water-drake-mystic": { image: require("../../assets/dragons/sheets/water-drake-mystic.webp"), cols: 4, rows: 3, anims: { idle: { from: 0, count: 12, fps: 14 } } }
 };

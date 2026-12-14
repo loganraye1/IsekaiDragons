@@ -91,6 +91,9 @@ export const laneDragonArt: Partial<Record<string, ImageSourcePropType>> = {
   "dark-hatchling": require("../../assets/dragons/lane/dark-hatchling.webp"),
   "fire-drake": require("../../assets/dragons/lane/fire-drake.webp"),
   "water-drake": require("../../assets/dragons/lane/water-drake.webp"),
+  "water-drake-guardian": require("../../assets/dragons/lane/water-drake-guardian.webp"),
+  "water-drake-raider": require("../../assets/dragons/lane/water-drake-raider.webp"),
+  "water-drake-mystic": require("../../assets/dragons/lane/water-drake-mystic.webp"),
   // Per form (guardian, raider, mystic); a form without one uses its stage's.
   "fire-drake-guardian": require("../../assets/dragons/lane/fire-drake-guardian.webp"),
   "fire-drake-raider": require("../../assets/dragons/lane/fire-drake-raider.webp"),
