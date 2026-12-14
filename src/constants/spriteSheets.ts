@@ -69,8 +69,6 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "aurora-warden": { image: require("../../assets/enemies/sheets/aurora-warden.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
   "hollow-shade": { image: require("../../assets/enemies/sheets/hollow-shade.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "creeping-shade": { image: require("../../assets/enemies/sheets/creeping-shade.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
-  "shade-wisp": { image: require("../../assets/enemies/sheets/shade-wisp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
-  "wraith-knight": { image: require("../../assets/enemies/sheets/wraith-knight.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "gloom-hound": { image: require("../../assets/enemies/sheets/gloom-hound.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "void-wretch": { image: require("../../assets/enemies/sheets/void-wretch.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
   "basalt-salamander": { image: require("../../assets/enemies/sheets/basalt-salamander.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
@@ -98,7 +96,12 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "nightmare-mare": { image: require("../../assets/enemies/sheets/nightmare-mare.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "shadow-weaver": { image: require("../../assets/enemies/sheets/shadow-weaver.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "void-behemoth": { image: require("../../assets/enemies/sheets/void-behemoth.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
-  "wraith-lich": { image: require("../../assets/enemies/sheets/wraith-lich.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } }
+  "wraith-lich": { image: require("../../assets/enemies/sheets/wraith-lich.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "tideglass-queen": { image: require("../../assets/enemies/sheets/tideglass-queen.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "shade-wisp": { image: require("../../assets/enemies/sheets/shade-wisp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 13 } } },
+  "wraith-knight": { image: require("../../assets/enemies/sheets/wraith-knight.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 12 } } },
+  "salamander-queen": { image: require("../../assets/enemies/sheets/salamander-queen.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "halo-colossus": { image: require("../../assets/enemies/sheets/halo-colossus.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */

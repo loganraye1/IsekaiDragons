@@ -2,7 +2,7 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]] [--loop 0-4.9]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]] [--loop 0-4.9] [--soft 22 --hard 70]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
@@ -17,7 +17,10 @@
 //    Shut-in pockets of white background go too (--keep-white keeps them, for
 //    white or very shiny enemies). --solid makes everything inside the
 //    outline fully opaque, for pale bodies that come out half see-through
-//    (--solid-fill ffffff for a white subject filmed on white).
+//    (--solid-fill ffffff for a white subject filmed on white). --soft/--hard
+//    set how close to the background colour a pixel must be to go (lower =
+//    tighter, e.g. --soft 6 --hard 22 for a pale subject on dark grey whose
+//    shaded crevices are nearly the background colour).
 // 4. Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
 //    which the attack falls back to), at a pace a bit quicker than the clip.
 // 5. Writes <key>-preview.png next to the sheet's frames (in the temp folder),
@@ -44,7 +47,7 @@ const opt = (f, d) => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop"];
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop", "--soft", "--hard"];
 const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
 
 function tool(name) {
@@ -312,7 +315,7 @@ function animate(video, key) {
   const shots = fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort().map((f) => path.join(dir, f));
   fs.mkdirSync(SHEETS, { recursive: true });
   const out = path.join(SHEETS, `${key}.png`);
-  execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", opt("--bg", "auto")], { stdio: "ignore" });
+  execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", opt("--bg", "auto"), ...(opt("--soft", "") ? ["--soft", opt("--soft")] : []), ...(opt("--hard", "") ? ["--hard", opt("--hard")] : [])], { stdio: "ignore" });
   clean(out, has("--keep-cool"), size);
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
   const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
