@@ -2,12 +2,13 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
 //    its start), so the animation doesn't jump when it repeats.
-// 2. Takes --frames evenly spaced frames from it (scripts/video-frames.js),
+// 2. Takes --frames evenly spaced frames from it (16 for a loop of 1.4 s or
+//    more, 12 for a quicker one) (scripts/video-frames.js),
 //    cuts them out and packs them at one shared scale (scripts/pack-sheet.js)
 //    into assets/enemies/sheets/<key>.png.
 // 3. Clears the floor shadow: faint bluish pixels (only visible on dark
@@ -234,11 +235,12 @@ function register(key, cols, rows, count, fps) {
 }
 
 function animate(video, key) {
-  const frames = Number(opt("--frames", 12));
   const size = Number(opt("--size", 384));
   const cols = 4;
-  const rows = Math.ceil(frames / cols);
   const loop = findLoop(video);
+  // More frames for a longer loop, so it plays smoothly (12 for a quick one).
+  const frames = Number(opt("--frames", 0)) || (loop.sec >= 1.4 ? 16 : 12);
+  const rows = Math.ceil(frames / cols);
   const dir = path.join(os.tmpdir(), `anim-${key}`);
   fs.rmSync(dir, { recursive: true, force: true });
   execFileSync("node", [path.join(__dirname, "video-frames.js"), video, dir, "--frames", String(frames), "--from", loop.from.toFixed(3), "--to", loop.to.toFixed(3)], { stdio: "ignore" });
@@ -248,7 +250,7 @@ function animate(video, key) {
   execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", opt("--bg", "auto")], { stdio: "ignore" });
   clean(out, has("--keep-cool"), size);
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
-  const fps = Number(opt("--fps", 0)) || Math.max(6, Math.min(12, Math.round((frames / loop.sec) * 1.35)));
+  const fps = Number(opt("--fps", 0)) || Math.max(7, Math.min(14, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);
   const prev = path.join(dir, `${key}-preview.png`);
   preview(out, prev);

@@ -1317,10 +1317,17 @@ function LaneEnemy({
   // The wind-up leans back, squashed for a bite or reared up tall for a slam.
   // (Below 0 the lunge runs backwards; a heavy one also rises as it rears.)
   const rear = lunge.interpolate({ inputRange: [-1, 0, 1], outputRange: [slams ? -slot.box * 0.5 : 0, 0, 0] });
-  const biteSx = slams
+  // Frame-by-frame art, if it has a sheet: walking on the path, attacking round the dragon.
+  // It moves and squashes itself, so the code's squashes stay small on top of it.
+  const sheet = enemySheets[slot.look.key];
+  const biteSx = sheet
+    ? lunge.interpolate({ inputRange: [0, 1], outputRange: [1, 1] })
+    : slams
     ? lunge.interpolate({ inputRange: [WIND_HEAVY, 0, 0.8, 1], outputRange: [0.94, 1, 1, 1.12] })
     : lunge.interpolate({ inputRange: [WIND, 0, 0.8, 1], outputRange: [1.08, 1, 0.97, 0.93] });
-  const biteSy = slams
+  const biteSy = sheet
+    ? lunge.interpolate({ inputRange: [0, 1], outputRange: [1, 1] })
+    : slams
     ? lunge.interpolate({ inputRange: [WIND_HEAVY, 0, 0.8, 1], outputRange: [1.08, 1, 1, 0.88] })
     : lunge.interpolate({ inputRange: [WIND, 0, 0.8, 1], outputRange: [0.9, 1, 1.04, 1.08] });
   const slashOpacity = lunge.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0, 0, 1] });
@@ -1428,12 +1435,11 @@ function LaneEnemy({
   const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
   // Every hit flashes the enemy's own shape (white, or the element's colour for Breath) and squashes it.
   const hitFlash = flinch.interpolate({ inputRange: [0, 0.04, 0.3, 1], outputRange: [0, shownKind === "breath" ? 0.6 : 0.85, 0, 0], extrapolate: "clamp" });
-  const squashX = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: [1, 1.14, 0.95, 1.02, 1] });
-  const squashY = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: [1, 0.86, 1.06, 0.98, 1] });
+  // (Animated art: a small jolt, the white flash does the rest.)
+  const squashX = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: sheet ? [1, 1.03, 0.99, 1, 1] : [1, 1.14, 0.95, 1.02, 1] });
+  const squashY = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: sheet ? [1, 0.97, 1.01, 1, 1] : [1, 0.86, 1.06, 0.98, 1] });
   // The gait. Waiting ones march in place; the wave being fought plants its feet (smaller moves); flyers keep floating.
   const amp = size * jitter(slot.key) * (slot.inWave && gait !== "fly" ? 0.4 : 1);
-  // Frame-by-frame art, if it has a sheet: walking on the path, attacking round the dragon.
-  const sheet = enemySheets[slot.look.key];
   // Bouncing at the dragon: the body leaps up on each lunge and squashes as it lands.
   const g = melee
     ? {
@@ -1454,8 +1460,8 @@ function LaneEnemy({
   const dustScale = dust.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] });
   // The dash: squash down in the crouch, stretch and lean into the dash, streaks trailing it.
   const lean = Math.cos(dashAng.current) >= 0 ? 1 : -1;
-  const dashSx = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1.16, 0.9] });
-  const dashSy = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.78, 1.1] });
+  const dashSx = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: sheet ? [1, 1.04, 0.98] : [1, 1.16, 0.9] });
+  const dashSy = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: sheet ? [1, 0.95, 1.02] : [1, 0.78, 1.1] });
   const crouchY = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: [0, size * 0.1, 0] });
   const dashLean = dashFx.interpolate({ inputRange: [0, 1, 2], outputRange: ["0deg", `${-lean * 6}deg`, `${lean * 16}deg`] });
   const streakOpacity = dashFx.interpolate({ inputRange: [0, 1, 1.4, 2], outputRange: [0, 0, 0.9, 0.9] });
@@ -1489,7 +1495,7 @@ function LaneEnemy({
       {slot.elite && slot.inWave ? (
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
-      {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} wash={slot.look.variant ? { color: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash } : undefined} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
+      {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} wash={slot.look.variant ? { color: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash } : undefined} flash={slot.inWave ? { color: shownKind === "breath" ? hitTint : "#ffffff", opacity: hitFlash } : undefined} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
       {/* A later life's variant: a colour wash over its own shape */}
       {slot.look.variant && !sheetAnim ? (
         <Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash }]} />

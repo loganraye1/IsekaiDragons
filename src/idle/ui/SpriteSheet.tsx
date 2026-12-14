@@ -18,6 +18,7 @@ type Props = {
   play?: number; // one-shots: change to play it again
   after?: SheetAnim; // one-shots: what loops once it's done
   wash?: { color: string; opacity: number }; // a colour wash over the frames (a later life's variant)
+  flash?: { color: string; opacity: Animated.AnimatedInterpolation<number> | Animated.Value }; // a hit flash: the frames in one colour
 };
 
 /** translateX / translateY for each frame of a run, stepped (holding each frame for its share of the run). */
@@ -41,13 +42,21 @@ function steps(sheet: SpriteSheetSpec, a: SheetAnim, size: number) {
   return { input, xs, ys, n };
 }
 
-export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, after, wash }: Props) {
+// A loop runs one long clock and wraps it (frame = clock mod frames) instead of
+// Animated.loop, which on the web stopped after its first lap and left every
+// enemy frozen on its last frame. LAPS laps is days of play.
+const LAPS = 100000;
+type Clock = Animated.Value; // (a modulo node, typed as a value: only .interpolate is used)
+
+export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, after, wash, flash }: Props) {
   const t = useRef(new Animated.Value(0)).current;
   const showing = useRef<"main" | "after">("main");
   const main = useMemo(() => steps(sheet, anim, size), [sheet, anim, size]);
   const rest = useMemo(() => (after ? steps(sheet, after, size) : null), [sheet, after, size]);
   const restT = useRef(new Animated.Value(0)).current;
   const mainOpacity = useRef(new Animated.Value(1)).current;
+  const mainClock: Clock = useMemo(() => (loop ? (Animated.modulo(t, main.n) as unknown as Clock) : t), [loop, t, main.n]);
+  const restClock: Clock = useMemo(() => (rest ? (Animated.modulo(restT, rest.n) as unknown as Clock) : restT), [rest, restT]);
 
   useEffect(() => {
     const ms = (a: SheetAnim) => (Math.max(1, a.count) / Math.max(1, a.fps)) * 1000;
@@ -58,14 +67,14 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
       showing.current = "after";
       mainOpacity.setValue(0);
       restT.setValue(0);
-      restLoop = Animated.loop(Animated.timing(restT, { toValue: rest.n, duration: ms(after), easing: Easing.linear, useNativeDriver: true }));
+      restLoop = Animated.timing(restT, { toValue: rest.n * LAPS, duration: ms(after) * LAPS, easing: Easing.linear, useNativeDriver: true });
       restLoop.start();
     };
     t.setValue(0);
     mainOpacity.setValue(1);
     showing.current = "main";
     if (loop) {
-      running = Animated.loop(Animated.timing(t, { toValue: main.n, duration: ms(anim), easing: Easing.linear, useNativeDriver: true }));
+      running = Animated.timing(t, { toValue: main.n * LAPS, duration: ms(anim) * LAPS, easing: Easing.linear, useNativeDriver: true });
       running.start();
     } else {
       running = Animated.timing(t, { toValue: main.n, duration: ms(anim), easing: Easing.linear, useNativeDriver: true });
@@ -82,7 +91,7 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
 
   const sheetW = sheet.cols * size;
   const sheetH = sheet.rows * size;
-  const layer = (v: Animated.Value, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | number, tint?: string) => (
+  const layer = (v: Clock, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | number, tint?: string) => (
     <Animated.Image
       source={sheet.image}
       resizeMode="stretch"
@@ -103,9 +112,10 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
   );
   return (
     <View style={{ width: size, height: size, overflow: "hidden" }}>
-      {rest ? layer(restT, rest, mainOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })) : null}
-      {layer(t, main, mainOpacity)}
-      {wash ? layer(t, main, Animated.multiply(mainOpacity, wash.opacity) as unknown as Animated.Value, wash.color) : null}
+      {rest ? layer(restClock, rest, mainOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })) : null}
+      {layer(mainClock, main, mainOpacity)}
+      {flash ? layer(mainClock, main, Animated.multiply(mainOpacity, flash.opacity) as unknown as Animated.Value, flash.color) : null}
+      {wash ? layer(mainClock, main, Animated.multiply(mainOpacity, wash.opacity) as unknown as Animated.Value, wash.color) : null}
     </View>
   );
 }
