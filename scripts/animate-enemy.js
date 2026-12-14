@@ -2,7 +2,7 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12] [--size 384] [--fps N] [--keep-cool] [--keep-white]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
@@ -41,7 +41,7 @@ const opt = (f, d) => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox"];
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg"];
 const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
 
 function tool(name) {
@@ -79,16 +79,37 @@ function findLoop(video) {
   // A loop of 0.5 to 3 s, starting in the first 2 s (clips often settle in at the start).
   const minP = Math.round(rate * 0.5);
   const maxP = Math.round(rate * 3);
+  // The figure's outline per frame (top edge and height, against the corner's
+  // background): a hop goes up and squashes, a walk barely changes them.
+  const top = [];
+  const tall = [];
+  for (let i = 0; i < n; i += 1) {
+    const f = fr(i);
+    const bg = (f[0] + f[S - 1] + f[S * (S - 1)] + f[S * S - 1]) / 4;
+    let t = S;
+    let bt = 0;
+    for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) if (Math.abs(f[y * S + x] - bg) > 25) { if (y < t) t = y; bt = y; }
+    top.push(t);
+    tall.push(Math.max(0, bt - t));
+  }
+  const span = (arr, s, e) => { let lo = Infinity, hi = -Infinity; for (let i = s; i <= e; i += 1) { lo = Math.min(lo, arr[i]); hi = Math.max(hi, arr[i]); } return hi - lo; };
+  const allTop = span(top, 0, n - 1);
+  const allTall = span(tall, 0, n - 1);
+  // A still stretch "loops" perfectly but shows nothing: a loop must reach the
+  // movement's extremes (highest leap, deepest squash) seen anywhere in the
+  // clip; of those, the one whose end best matches its start wins.
   let best = null;
   for (let s = 0; s < Math.min(n, Math.round(rate * 2)); s += 1) {
     for (let p = minP; p <= maxP && s + p < n; p += 1) {
+      if (allTop > 2 && span(top, s, s + p) < 0.75 * allTop) continue;
+      if (allTall > 2 && span(tall, s, s + p) < 0.75 * allTall) continue;
       let d = 0;
       let c = 0;
       for (let j = 0; j < Math.min(p, n - s - p); j += 2) {
         d += diff(fr(s + j), fr(s + p + j));
         c += 1;
       }
-      d /= c;
+      d = d / c + 1.5 * (Math.abs(top[s] - top[s + p]) + Math.abs(tall[s] - tall[s + p]));
       if (!best || d < best.d - 0.05) best = { s, p, d };
     }
   }
@@ -97,7 +118,7 @@ function findLoop(video) {
 }
 
 // ---- 3. Shadow clean-up on the packed sheet. ----
-function clean(file, keepCool) {
+function clean(file, keepCool, size) {
   const p = PNG.sync.read(fs.readFileSync(file));
   const { width: W, height: H, data: d } = p;
   // Faint bluish pixels: the soft edge of the floor shadow.
@@ -150,7 +171,9 @@ function clean(file, keepCool) {
       if (comp.length >= 60) for (const k of comp) d[k * 4 + 3] = 0;
     }
   }
-  // Loose specks.
+  // Loose bits: specks, and a shadow floating apart from the figure. In each
+  // frame, anything much smaller than its biggest piece goes.
+  const comps = [];
   const lab = new Int32Array(W * H).fill(-1);
   for (let s = 0; s < W * H; s += 1) {
     if (lab[s] >= 0 || d[s * 4 + 3] < 10) continue;
@@ -167,8 +190,11 @@ function clean(file, keepCool) {
         if (lab[K] < 0 && d[K * 4 + 3] >= 10) { lab[K] = s; st.push(K); }
       }
     }
-    if (comp.length < 300) for (const k of comp) d[k * 4 + 3] = 0;
+    comps.push({ cell: Math.floor((s / W) / size) * 1000 + Math.floor((s % W) / size), px: comp });
   }
+  const biggest = new Map();
+  for (const c of comps) biggest.set(c.cell, Math.max(biggest.get(c.cell) || 0, c.px.length));
+  for (const c of comps) if (c.px.length < Math.max(300, 0.12 * biggest.get(c.cell))) for (const k of c.px) d[k * 4 + 3] = 0;
   fs.writeFileSync(file, PNG.sync.write(p));
 }
 
@@ -219,8 +245,8 @@ function animate(video, key) {
   const shots = fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort().map((f) => path.join(dir, f));
   fs.mkdirSync(SHEETS, { recursive: true });
   const out = path.join(SHEETS, `${key}.png`);
-  execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", "white"], { stdio: "ignore" });
-  clean(out, has("--keep-cool"));
+  execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", opt("--bg", "auto")], { stdio: "ignore" });
+  clean(out, has("--keep-cool"), size);
   // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
   const fps = Number(opt("--fps", 0)) || Math.max(6, Math.min(12, Math.round((frames / loop.sec) * 1.35)));
   register(key, cols, rows, frames, fps);

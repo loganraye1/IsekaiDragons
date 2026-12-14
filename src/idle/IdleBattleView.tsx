@@ -1432,17 +1432,18 @@ function LaneEnemy({
   const squashY = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: [1, 0.86, 1.06, 0.98, 1] });
   // The gait. Waiting ones march in place; the wave being fought plants its feet (smaller moves); flyers keep floating.
   const amp = size * jitter(slot.key) * (slot.inWave && gait !== "fly" ? 0.4 : 1);
+  // Frame-by-frame art, if it has a sheet: walking on the path, attacking round the dragon.
+  const sheet = enemySheets[slot.look.key];
   // Bouncing at the dragon: the body leaps up on each lunge and squashes as it lands.
   const g = melee
     ? {
         lift: lunge.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.2] }),
         sway: lunge.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${(toward && toward.x < 0 ? -1 : 1) * 8}deg`] }),
-        sx: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [1.14, 0.94, 0.97, 1] }),
-        sy: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: [0.86, 1.1, 1.04, 1] })
+        // (Animated art squashes itself: no extra squash on top.)
+        sx: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: sheet ? [1, 1, 1, 1] : [1.14, 0.94, 0.97, 1] }),
+        sy: lunge.interpolate({ inputRange: [0, 0.12, 0.5, 1], outputRange: sheet ? [1, 1, 1, 1] : [0.86, 1.1, 1.04, 1] })
       }
-    : gaitCurves(clock, gait, amp);
-  // Frame-by-frame art, if it has a sheet: walking on the path, attacking round the dragon.
-  const sheet = enemySheets[slot.look.key];
+    : gaitCurves(clock, gait, amp, !!sheet);
   const sheetAnim = sheet ? (melee ? sheet.anims.attack ?? sheet.anims.walk : sheet.anims.walk ?? sheet.anims.attack) : undefined;
   // The stage boss: a dark red glow pulsing round it, on its own slow beat.
   const menace = slot.boss && !slot.look.cute;
@@ -1602,9 +1603,20 @@ function walkAt(legs: Leg[], now: number): Walk {
 }
 
 /** The body's motion over one stride, for each gait (amp: the enemy's size, already toned down when planted). */
-function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, amp: number) {
+function gaitCurves(clock: Animated.AnimatedInterpolation<number>, gait: Gait, amp: number, drawn = false) {
   const steps = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
   const still = { inputRange: [0, 1], outputRange: [1, 1] };
+  // Animated art moves itself (its own hop, steps, squash): the body keeps only a
+  // light sway and a little lift, so the motion doesn't double up. Flyers keep
+  // their drift (the clip hovers in place).
+  if (drawn && gait !== "fly") {
+    return {
+      lift: clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -amp * 0.01, 0] }),
+      sway: clock.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["-1.5deg", "1.5deg", "-1.5deg"] }),
+      sx: clock.interpolate(still),
+      sy: clock.interpolate(still)
+    };
+  }
   if (gait === "hop") {
     // One hop a stride: squash on landing, stretch on the way up.
     const t = [0, 0.1, 0.3, 0.5, 0.6, 0.72, 1];
