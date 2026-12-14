@@ -32,7 +32,17 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "cute-dark-critter": { image: require("../../assets/enemies/sheets/cute-dark-critter.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "cute-dark-boss": { image: require("../../assets/enemies/sheets/cute-dark-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
   "cute-light-boss": { image: require("../../assets/enemies/sheets/cute-light-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
-  "cute-water-boss": { image: require("../../assets/enemies/sheets/cute-water-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } }
+  "cute-water-boss": { image: require("../../assets/enemies/sheets/cute-water-boss.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-light-glimmer-bunny": { image: require("../../assets/enemies/sheets/cute-light-glimmer-bunny.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-light-sunpuff-chick": { image: require("../../assets/enemies/sheets/cute-light-sunpuff-chick.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
+  "cute-water-bubble-tadpole": { image: require("../../assets/enemies/sheets/cute-water-bubble-tadpole.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 8 } } },
+  "cute-earth-acorn-sprout": { image: require("../../assets/enemies/sheets/cute-earth-acorn-sprout.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 9 } } },
+  "cute-earth-pebble-bug": { image: require("../../assets/enemies/sheets/cute-earth-pebble-bug.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-fire-ember-bat": { image: require("../../assets/enemies/sheets/cute-fire-ember-bat.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 14 } } },
+  "cute-fire-coal-mouse": { image: require("../../assets/enemies/sheets/cute-fire-coal-mouse.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-dark-shadow-kit": { image: require("../../assets/enemies/sheets/cute-dark-shadow-kit.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "cute-water-puddle-crab": { image: require("../../assets/enemies/sheets/cute-water-puddle-crab.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
+  "cute-dark-gloom-cap": { image: require("../../assets/enemies/sheets/cute-dark-gloom-cap.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */
