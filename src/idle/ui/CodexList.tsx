@@ -12,6 +12,7 @@ import { FORM_TREE } from "../formTree";
 import { formId, formName } from "../idleForms";
 import type { IdleState } from "../idleState";
 import { floorGuardians, floorRoster } from "../idleVisuals";
+import { guardianTitle } from "../idleRoster";
 import { zoneName, zoneStages } from "../idleZones";
 import { ELITE_LOOK } from "../IdleBattleView";
 
@@ -211,7 +212,7 @@ function ZonesSection({ state }: { state: IdleState }) {
                   key={z}
                   style={styles.zoneRow}
                   disabled={!won}
-                  onPress={() => replayEnemyIntro({ ...g, name: `Guardian ${g.name}`, guardian: true })}
+                  onPress={() => replayEnemyIntro({ ...g, name: guardianTitle(g.name), guardian: true })}
                   accessibilityRole={won ? "button" : undefined}
                 >
                   <View style={[styles.zoneThumb, won && styles.bossFrame]}>
@@ -220,7 +221,7 @@ function ZonesSection({ state }: { state: IdleState }) {
                   <View style={styles.zoneInfo}>
                     <Text style={[styles.zoneName, !known && styles.unknownText]}>{known ? zoneName(floor, z) : "???"}</Text>
                     <Text style={styles.hint}>
-                      Stages {zoneStages(z, tier).first}–{zoneStages(z, tier).guardian} · {won ? `Guardian ${g.name} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
+                      Stages {zoneStages(z, tier).first}–{zoneStages(z, tier).guardian} · {won ? `${guardianTitle(g.name)} beaten` : known ? "Guardian not beaten yet" : "Not reached"}
                     </Text>
                   </View>
                 </Pressable>

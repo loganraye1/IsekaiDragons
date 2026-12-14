@@ -17,7 +17,7 @@ ok(R.rosterEnemyFor("earth", 12, 20, 1).key === "granite-brute" && R.rosterEnemy
 ok(R.rosterEnemyFor("water", 3, 2, 0).key === "cute-water-critter" && R.rosterEnemyFor("water", 3, 20, 0).key === "cute-water-boss", "Floor 1 critters and their boss");
 const gStage = Z.zoneStages(0, 2).guardian;
 const g = R.rosterEnemyFor("fire", gStage, 20, 2);
-ok(g.guardian && g.name.startsWith("Guardian ") && g.key === "rift-chimera", `zone 1 fire guardian: ${g.name}`);
+ok(g.guardian && g.name.startsWith("Guardian ") && g.key === "cinder-ogre", `zone 1 fire guardian: ${g.name}`);
 let allNamed = true; for (const f of IDLE_CONFIG.floors) for (const cute of [true, false]) for (const e of R.floorRosterKeys(f, cute)) if (!e.name || e.name === e.key || !R.introLine(e)) allNamed = false;
 ok(allNamed, "every enemy has a name and an intro line");
 let pick = true; for (let st = 1; st < 200; st++) for (let k = 0; k < 10; k++) { const e = R.rosterEnemyFor("dark", st, k, 3); if (!R.floorRosterKeys("dark", false).some((x) => x.key === e.key) && !e.guardian) pick = false; }
@@ -41,7 +41,7 @@ const old = JSON.parse(JSON.stringify(fight({ tier: 1, stage: 50, stats: { ...S.
 delete old.stats.enemiesMet;
 const loaded = St.parseSave(old);
 const met = loaded.stats.enemiesMet;
-ok(met.includes("granite-brute") && met.includes("cute-fire-critter") && met.includes("cute-fire-boss") && met.includes("elite:swarm") && met.includes("guardian:briar-boar"), "old save: everything it has fought counts as met");
+ok(met.includes("granite-brute") && met.includes("cute-fire-critter") && met.includes("cute-fire-boss") && met.includes("elite:swarm") && met.includes("guardian:mossback-troll"), "old save: everything it has fought counts as met");
 ok(!met.includes("magma-colossus") && !met.includes("elite:armored"), "old save: new floors and traits still get intros");
 ok(St.parseSave(JSON.parse(JSON.stringify(fight()))).stats.enemiesMet.length === 0, "new game: nothing met");
 const kept = St.parseSave(JSON.parse(JSON.stringify(fight({ stats: { ...S.createStats(0), floorsSeen: ["earth"], enemiesMet: ["quartz-stag", 5] } }))));
@@ -52,6 +52,9 @@ const base0 = R.rosterEnemyFor("fire", 40, 3, 2, false, 0), deep = R.rosterEnemy
 ok(!base0.variant && deep.variant === "hollow" && deep.key === base0.key && deep.name === "Hollow " + base0.name, `a Hollow ${base0.name} at depth 4, same kind`);
 const vg = R.rosterEnemyFor("fire", Z.zoneLength(2), 99, 2, true, 1);
 ok(vg.guardian && vg.name.startsWith("Guardian ") && vg.variant === "rift", `guardians keep their title first (${vg.name})`);
+ok(["light","water","earth","fire","dark"].every((fl) => new Set(R.FLOOR_GUARDIANS[fl]).size === 6), "each floor has 6 different Zone Guardians");
+const zl2 = Z.zoneLength(2), last = R.rosterEnemyFor("dark", zl2 * 6, 20, 2, true), lastV = R.rosterEnemyFor("dark", zl2 * 6, 20, 2, true, 8);
+ok(last.name === "The Hollow King" && lastV.name === "The Elder Hollow King" && R.rosterEnemyFor("light", zl2, 20, 2, true).name === "Guardian Meadowhorn Ram", `landmark guardians in order, "The" names stand alone (${last.name}, ${lastV.name})`);
 ok(R.rosterEnemyFor("fire", 40, 0, 2, false, 1).name !== undefined && ["fire","dark","earth","water","light"].every((fl) => [1, 3, 8].every((d) => { for (let k = 0; k < 21; k += 1) { const n = R.rosterEnemyFor(fl, 40 + k, k, 2, k === 20, d).name.toLowerCase().split(" "); if (new Set(n).size !== n.length || n.filter((w) => w.startsWith("rift")).length > 1) return false; } return true; })), "no doubled words (no Hollow Hollow Shade)");
 ok(!R.rosterEnemyFor("fire", 5, 3, 0, false, 9).variant, "the Hatchling floor's critters stay cute");
 console.log(fails ? `${fails} FAILED` : "ALL PASS");

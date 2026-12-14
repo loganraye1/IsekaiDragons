@@ -17,7 +17,12 @@ export const MONSTER_KEYS = [
   "shade-wisp", "creeping-shade", "hollow-shade",
   "bouncy-slime", "briar-boar", "rift-chimera", "ruin-knight", "sky-manta", "willow-wisp",
   "shellsnap-crab", "bubble-jelly", "thornback-beetle", "mudhide-mole", "spore-puffer",
-  "ember-imp", "basalt-salamander", "lava-toad"
+  "ember-imp", "basalt-salamander", "lava-toad",
+  "meadowhorn-ram", "lantern-owl", "gilded-beetle-knight", "sunflare-gryphon", "halo-colossus", "seraph-warden",
+  "shellback-king", "tideglass-queen", "coral-hydra", "storm-eel", "abyss-kraken", "drowned-titan",
+  "mossback-troll", "thornmaw", "ironhide-rhino", "crystal-basilisk", "rootwyrm", "mountain-heart",
+  "cinder-ogre", "ash-wyvern", "salamander-queen", "obsidian-minotaur", "flame-djinn", "ember-tyrant",
+  "bone-gargoyle", "shadow-weaver", "wraith-lich", "nightmare-mare", "void-behemoth", "hollow-king"
 ] as const;
 export type MonsterKey = (typeof MONSTER_KEYS)[number];
 const isMonster = (id: string): id is MonsterKey => (MONSTER_KEYS as readonly string[]).includes(id);
@@ -28,14 +33,18 @@ export const RANGED_ENEMIES: ReadonlySet<string> = new Set<MonsterKey>([
   "bubble-jelly", "spore-puffer", "ember-imp"
 ]);
 
-// Zone Guardians: one huge enemy closes each zone. Taken in turn per floor.
+// Zone Guardians: one huge enemy closes each zone, its own for each of the floor's 6
+// landmarks, growing more epic toward the 6th (the one beaten to Evolve).
 export const FLOOR_GUARDIANS: Record<VaultFloor, MonsterKey[]> = {
-  light: ["willow-wisp", "sunmane-lion", "dawn-sentinel"],
-  water: ["sky-manta", "deepmaw-angler", "tidecaller-serpent"],
-  earth: ["briar-boar", "ruin-knight", "granite-brute"],
-  fire: ["rift-chimera", "ashwing-phoenix", "magma-colossus"],
-  dark: ["ruin-knight", "rift-chimera", "shadow-demon-lord"]
+  light: ["meadowhorn-ram", "lantern-owl", "gilded-beetle-knight", "sunflare-gryphon", "halo-colossus", "seraph-warden"],
+  water: ["shellback-king", "tideglass-queen", "coral-hydra", "storm-eel", "abyss-kraken", "drowned-titan"],
+  earth: ["mossback-troll", "thornmaw", "ironhide-rhino", "crystal-basilisk", "rootwyrm", "mountain-heart"],
+  fire: ["cinder-ogre", "ash-wyvern", "salamander-queen", "obsidian-minotaur", "flame-djinn", "ember-tyrant"],
+  dark: ["bone-gargoyle", "shadow-weaver", "wraith-lich", "nightmare-mare", "void-behemoth", "hollow-king"]
 };
+
+/** A guardian's title: "Guardian Lantern Owl", but "The Hollow King" stands alone. */
+export const guardianTitle = (name: string) => (name.startsWith("The ") ? name : `Guardian ${name}`);
 
 // Display names for art that has no encounter entry.
 const EXTRA_NAMES: Partial<Record<MonsterKey, string>> = {
@@ -53,7 +62,37 @@ const EXTRA_NAMES: Partial<Record<MonsterKey, string>> = {
   "spore-puffer": "Spore Puffer",
   "ember-imp": "Ember Imp",
   "basalt-salamander": "Basalt Salamander",
-  "lava-toad": "Lava Toad"
+  "lava-toad": "Lava Toad",
+  "meadowhorn-ram": "Meadowhorn Ram",
+  "lantern-owl": "Lantern Owl",
+  "gilded-beetle-knight": "Gilded Beetle Knight",
+  "sunflare-gryphon": "Sunflare Gryphon",
+  "halo-colossus": "Halo Colossus",
+  "seraph-warden": "The Seraph Warden",
+  "shellback-king": "Shellback King",
+  "tideglass-queen": "Tideglass Queen",
+  "coral-hydra": "Coral Hydra",
+  "storm-eel": "Storm Eel",
+  "abyss-kraken": "Abyss Kraken",
+  "drowned-titan": "The Drowned Titan",
+  "mossback-troll": "Mossback Troll",
+  "thornmaw": "Thornmaw",
+  "ironhide-rhino": "Ironhide Rhino",
+  "crystal-basilisk": "Crystal Basilisk",
+  "rootwyrm": "Rootwyrm",
+  "mountain-heart": "The Mountain Heart",
+  "cinder-ogre": "Cinder Ogre",
+  "ash-wyvern": "Ash Wyvern",
+  "salamander-queen": "Salamander Queen",
+  "obsidian-minotaur": "Obsidian Minotaur",
+  "flame-djinn": "Flame Djinn",
+  "ember-tyrant": "The Ember Tyrant",
+  "bone-gargoyle": "Bone Gargoyle",
+  "shadow-weaver": "Shadow Weaver",
+  "wraith-lich": "Wraith Lich",
+  "nightmare-mare": "Nightmare Mare",
+  "void-behemoth": "Void Behemoth",
+  "hollow-king": "The Hollow King"
 };
 
 // The new art joins the regular mixes too (each zone shows a different slice).
@@ -150,11 +189,12 @@ export function rosterEnemyFor(floor: VaultFloor, stage: number, killsInStage: n
   const e = baseEnemyFor(floor, stage, killsInStage, tier, isStageEnd);
   const v = e.cute ? null : variantAt(depth);
   if (!v) return e;
-  const guard = e.name.startsWith("Guardian ");
-  const plain = guard ? e.name.slice("Guardian ".length) : e.name;
+  // The title stays first: "Guardian Hollow Lantern Owl", "The Elder Hollow King".
+  const lead = e.name.startsWith("Guardian ") ? "Guardian " : e.name.startsWith("The ") ? "The " : "";
+  const plain = e.name.slice(lead.length);
   const word = VARIANTS[v].prefix.split("-")[0];
   const prefix = plain.toLowerCase().includes(word.toLowerCase()) ? VARIANTS[v].alt : VARIANTS[v].prefix;
-  return { ...e, variant: v, name: `${guard ? "Guardian " : ""}${prefix} ${plain}` };
+  return { ...e, variant: v, name: `${lead}${prefix} ${plain}` };
 }
 
 function baseEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier: number, isStageEnd?: boolean): RosterEnemy {
@@ -170,7 +210,7 @@ function baseEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, ti
   if (guardian) {
     const list = FLOOR_GUARDIANS[floor];
     const g = monster(list[zone % list.length], true);
-    return { ...g, name: `Guardian ${g.name}`, guardian: true };
+    return { ...g, name: guardianTitle(g.name), guardian: true };
   }
   if (stageEnd) return monster(FLOOR_STAGE_END_ENEMY[floor], true);
   // Each zone fights a slice of the floor's pool: three kinds, shifted by zone.
@@ -287,7 +327,37 @@ const LINES: Record<string, string> = {
   "spore-puffer": "Do not breathe in. Do not breathe in. Do not breathe in.",
   "ember-imp": "Laughs every time it throws. It throws a lot.",
   "basalt-salamander": "Cooled on the outside. Very much not on the inside.",
-  "lava-toad": "Its croak sounds like a kettle about to boil over."
+  "lava-toad": "Its croak sounds like a kettle about to boil over.",
+  "meadowhorn-ram": "Flowers in its horns. Murder in its eyes.",
+  "lantern-owl": "Its lantern has never once lit a way out.",
+  "gilded-beetle-knight": "Polishes its shell every morning. Polishes its lance twice.",
+  "sunflare-gryphon": "Dives out of the sun, so you never see it coming.",
+  "halo-colossus": "Its halo hums a hymn. The hymn is about you losing.",
+  "seraph-warden": "The last light at the top of the floor. It has never let anything pass.",
+  "shellback-king": "Rules the shallows from a castle it carries on its back.",
+  "tideglass-queen": "Wears her crown on the outside and her treasure on the inside.",
+  "coral-hydra": "Three heads, three opinions, one appetite.",
+  "storm-eel": "The water goes quiet. Then it crackles.",
+  "abyss-kraken": "Every tentacle has its own idea of where you should be.",
+  "drowned-titan": "Sank with its city long ago, and has been waiting at the bottom ever since.",
+  "mossback-troll": "Slept so long a forest grew on it. It woke up grumpy.",
+  "thornmaw": "A flower with teeth. Do not stop to smell it.",
+  "ironhide-rhino": "It does not turn. Things in its way turn into rubble.",
+  "crystal-basilisk": "Do not look it in the eye. Seriously, do not.",
+  "rootwyrm": "Half serpent, half forest, all underfoot.",
+  "mountain-heart": "The mountain itself, standing up. Its heart still glows green.",
+  "cinder-ogre": "Smokes when it thinks. It is always smoking.",
+  "ash-wyvern": "Leaves a trail of embers across the sky, and a trail of ash below.",
+  "salamander-queen": "Every salamander on this floor answers to her.",
+  "obsidian-minotaur": "Lost in the lava maze for a thousand years. It likes it there.",
+  "flame-djinn": "Grants wishes. Mostly wishes that you had stayed home.",
+  "ember-tyrant": "A volcano that learned to walk, and to hate.",
+  "bone-gargoyle": "Perches over the stairs and counts who comes down.",
+  "shadow-weaver": "Spins webs from the dark between the lanterns.",
+  "wraith-lich": "Died once. Did not care for it. Came back.",
+  "nightmare-mare": "Gallops through dreams. Tonight it galloped out.",
+  "void-behemoth": "A piece of the Rift, wearing a body.",
+  "hollow-king": "King of nothing, crown of nothing, and still it rules the dark."
 };
 
 const CUTE_LINES: Record<VaultFloor, { critter: string; boss: string }> = {
