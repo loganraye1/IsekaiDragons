@@ -54,6 +54,8 @@ const OLD_LIFE = require("../../../assets/story/beats/old-life.png");
 const FALLS = require("../../../assets/story/beats/guardian-falls.jpg");
 const RIFT = require("../../../assets/story/beats/rift-crack.jpg");
 const ECHO = require("../../../assets/story/beats/nights-end.jpg");
+const BUS_STOP = require("../../../assets/story/beats/bus-stop.jpg");
+const TOO_QUIET = require("../../../assets/story/beats/too-quiet.jpg");
 const BEAT_ART: Record<string, BeatArt> = {
   "tide-grizzle": { subject: STALL },
   "earth-grizzle": { subject: STALL },
@@ -82,15 +84,15 @@ const BEAT_ART: Record<string, BeatArt> = {
   "d4-ally:demon": { bg: VESPER },
   "d8-after:hero": { bg: CAMP },
   "d8-after:demon": { bg: VESPER },
-  "life2-flash": { bg: null, subject: OLD_LIFE },
-  "d10-name": { bg: null, subject: OLD_LIFE },
+  "life2-flash": { bg: BUS_STOP },
+  "d10-name": { bg: BUS_STOP },
   "life2-count": { bg: HERALD },
-  "d7-quiet": { bg: HERALD },
-  "d2-pull": { bg: ECHO, focusX: 0.4 },
+  "d7-quiet": { bg: TOO_QUIET, focusX: 0.25 },
+  "d2-pull": { bg: TOO_QUIET, focusX: 0.6 },
   "d5-whisper": { bg: ECHO, focusX: 0.4 },
   "d11-near": { bg: ECHO, focusX: 0.4 },
-  "d3-hollow": { bg: RIFT },
-  "d9-wyrm-freed": { bg: FALLS },
+  "d3-hollow": { bg: require("../../../assets/story/beats/hollow-shapes.jpg"), focusX: 0.4 },
+  "d9-wyrm-freed": { bg: null, subject: require("../../../assets/story/beats/flying-home.png") },
   "earth-flash": { bg: null, subject: OLD_LIFE },
   "fire-flash": { bg: null, subject: OLD_LIFE }
 };
