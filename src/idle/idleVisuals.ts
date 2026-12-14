@@ -132,8 +132,8 @@ export function floorRoster(floor: VaultFloor, cute: boolean): IdleEnemyLook[] {
 export { cuteFloor };
 
 /** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
-export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): IdleEnemyLook {
-  return withArt(rosterEnemyFor(floor, stage, killsInStage, tier, isStageEnd));
+export function enemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean, depth = 0): IdleEnemyLook {
+  return withArt(rosterEnemyFor(floor, stage, killsInStage, tier, isStageEnd, depth));
 }
 
 /** Every regular enemy, stage-end boss and guardian of a floor's non-cute zones (for the codex). */

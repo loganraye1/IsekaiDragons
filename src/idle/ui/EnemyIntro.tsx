@@ -10,7 +10,7 @@ import { uiTheme } from "../../constants/theme";
 import { cue } from "../feedback";
 import { ELITE_LOOK } from "../IdleBattleView";
 import type { EliteTrait } from "../idleConfig";
-import { dueIntro, introLine, introOf, rosterEnemyFor, type IntroInfo, type RosterEnemy } from "../idleRoster";
+import { dueIntro, introLine, introOf, rosterEnemyFor, VARIANTS, type IntroInfo, type RosterEnemy } from "../idleRoster";
 import { currentFloor, currentWave, stageKills, waveFront } from "../idleState";
 import { enemyImage } from "../idleVisuals";
 import { guardianReward, zoneOf } from "../idleZones";
@@ -43,7 +43,7 @@ function frontEnemy(state: IdleLoop["state"]) {
   const wave = currentWave(state);
   const i = wave.start + waveFront(state);
   const last = stageKills(state.stage, state.depth, state.tier) - 1;
-  return { enemy: rosterEnemyFor(floor, state.stage, i, state.tier, i === last), trait: wave.trait };
+  return { enemy: rosterEnemyFor(floor, state.stage, i, state.tier, i === last, state.depth), trait: wave.trait };
 }
 
 function roleOf(info: IntroInfo, stage: number | null, tier = 0): string {
@@ -173,6 +173,9 @@ export function EnemyIntroCard({ info, role, onDone }: { info: IntroInfo; role: 
             <View key={r} style={[styles.glow, { width: artSize * r, height: artSize * r, borderRadius: artSize, backgroundColor: color }]} />
           ))}
           <Animated.Image source={introArt[info.enemy.key] ?? enemyImage(info.enemy.key)} resizeMode="contain" style={{ width: artSize, height: artSize, transform: [{ scale: pop }] }} />
+          {info.enemy.variant ? (
+            <Animated.Image source={introArt[info.enemy.key] ?? enemyImage(info.enemy.key)} resizeMode="contain" style={{ position: "absolute", width: artSize, height: artSize, tintColor: VARIANTS[info.enemy.variant].tint, opacity: VARIANTS[info.enemy.variant].wash, transform: [{ scale: pop }] }} />
+          ) : null}
         </View>
         <Animated.View style={[styles.words, { transform: [{ translateY: textY }] }]}>
           <Text style={[styles.kicker, { color }]}>{KIND_KICKER[info.kind]}</Text>

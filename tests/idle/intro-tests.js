@@ -46,4 +46,12 @@ ok(!met.includes("magma-colossus") && !met.includes("elite:armored"), "old save:
 ok(St.parseSave(JSON.parse(JSON.stringify(fight()))).stats.enemiesMet.length === 0, "new game: nothing met");
 const kept = St.parseSave(JSON.parse(JSON.stringify(fight({ stats: { ...S.createStats(0), floorsSeen: ["earth"], enemiesMet: ["quartz-stag", 5] } }))));
 ok(kept.stats.enemiesMet.length === 1 && kept.stats.enemiesMet[0] === "quartz-stag", "a save with intros keeps its list (junk dropped), no re-seeding");
+// Deeper lives: the same kinds as variants (Rift-touched, Hollow, Elder), same key (no new intro)
+ok(R.variantAt(0) === null && R.variantAt(1) === "rift" && R.variantAt(2) === "rift" && R.variantAt(3) === "hollow" && R.variantAt(7) === "hollow" && R.variantAt(8) === "elder" && R.variantAt(30) === "elder", "variants by depth follow the story");
+const base0 = R.rosterEnemyFor("fire", 40, 3, 2, false, 0), deep = R.rosterEnemyFor("fire", 40, 3, 2, false, 4);
+ok(!base0.variant && deep.variant === "hollow" && deep.key === base0.key && deep.name === "Hollow " + base0.name, `a Hollow ${base0.name} at depth 4, same kind`);
+const vg = R.rosterEnemyFor("fire", Z.zoneLength(2), 99, 2, true, 1);
+ok(vg.guardian && vg.name.startsWith("Guardian ") && vg.variant === "rift", `guardians keep their title first (${vg.name})`);
+ok(R.rosterEnemyFor("fire", 40, 0, 2, false, 1).name !== undefined && ["fire","dark","earth","water","light"].every((fl) => [1, 3, 8].every((d) => { for (let k = 0; k < 21; k += 1) { const n = R.rosterEnemyFor(fl, 40 + k, k, 2, k === 20, d).name.toLowerCase().split(" "); if (new Set(n).size !== n.length || n.filter((w) => w.startsWith("rift")).length > 1) return false; } return true; })), "no doubled words (no Hollow Hollow Shade)");
+ok(!R.rosterEnemyFor("fire", 5, 3, 0, false, 9).variant, "the Hatchling floor's critters stay cute");
 console.log(fails ? `${fails} FAILED` : "ALL PASS");

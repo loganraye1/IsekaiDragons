@@ -86,8 +86,28 @@ export const CUTE_NAMES: Record<VaultFloor, { critter: string; boss: string }> =
 };
 export const cuteKey = (floor: VaultFloor, boss: boolean) => `cute-${floor}-${boss ? "boss" : "critter"}`;
 
+// Deeper lives: the same kinds come back changed, following the story: touched
+// by the Rift while the Heralds hunt you (depths 1-2), hollowed out from the
+// Void Nest to the Nightmare Wyrm (3-7), and grown old and golden after the
+// Wyrm's Choice (8 on). A name prefix and a colour wash over the art.
+export type VariantId = "rift" | "hollow" | "elder";
+// (alt: the prefix used when the name already has the word: no "Hollow Hollow Shade".)
+export const VARIANTS: Record<VariantId, { prefix: string; alt: string; tint: string; wash: number; fromDepth: number }> = {
+  rift: { prefix: "Rift-touched", alt: "Voidmarked", tint: "#9b5cff", wash: 0.3, fromDepth: 1 },
+  hollow: { prefix: "Hollow", alt: "Emptied", tint: "#2a1640", wash: 0.42, fromDepth: 3 },
+  elder: { prefix: "Elder", alt: "Ageless", tint: "#ffc54a", wash: 0.3, fromDepth: 8 }
+};
+
+/** The variant enemies take at this depth (null in the first life). */
+export function variantAt(depth = 0): VariantId | null {
+  if (depth >= VARIANTS.elder.fromDepth) return "elder";
+  if (depth >= VARIANTS.hollow.fromDepth) return "hollow";
+  if (depth >= VARIANTS.rift.fromDepth) return "rift";
+  return null;
+}
+
 /** An enemy, without its art: what stands in one slot of a stage. */
-export type RosterEnemy = { key: string; name: string; stageEnd: boolean; cute: boolean; guardian?: boolean };
+export type RosterEnemy = { key: string; name: string; stageEnd: boolean; cute: boolean; guardian?: boolean; variant?: VariantId };
 
 export function monsterName(key: string) {
   return encounters.find((e) => e.id === key)?.name ?? EXTRA_NAMES[key as MonsterKey] ?? key;
@@ -114,8 +134,19 @@ export function floorRosterKeys(floor: VaultFloor, cute: boolean): RosterEnemy[]
   return [...FLOOR_POOL[floor].map((k) => monster(k, false)), monster(FLOOR_STAGE_END_ENEMY[floor], true)];
 }
 
-/** The enemy for a given stage/kill slot. Deterministic, so it survives re-renders and reloads. */
-export function rosterEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean): RosterEnemy {
+/** The enemy for a given stage/kill slot, as it looks at this depth (later lives: a variant). Deterministic. */
+export function rosterEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier = 1, isStageEnd?: boolean, depth = 0): RosterEnemy {
+  const e = baseEnemyFor(floor, stage, killsInStage, tier, isStageEnd);
+  const v = e.cute ? null : variantAt(depth);
+  if (!v) return e;
+  const guard = e.name.startsWith("Guardian ");
+  const plain = guard ? e.name.slice("Guardian ".length) : e.name;
+  const word = VARIANTS[v].prefix.split("-")[0];
+  const prefix = plain.toLowerCase().includes(word.toLowerCase()) ? VARIANTS[v].alt : VARIANTS[v].prefix;
+  return { ...e, variant: v, name: `${guard ? "Guardian " : ""}${prefix} ${plain}` };
+}
+
+function baseEnemyFor(floor: VaultFloor, stage: number, killsInStage: number, tier: number, isStageEnd?: boolean): RosterEnemy {
   // Stages can be longer than killsPerStage (Swarm elites): callers that know pass isStageEnd.
   const stageEnd = isStageEnd ?? killsInStage === IDLE_CONFIG.enemy.killsPerStage - 1;
   const zone = zoneOf(stage, tier);

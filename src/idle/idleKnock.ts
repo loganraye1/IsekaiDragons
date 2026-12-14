@@ -67,7 +67,7 @@ export function knockReason(state: IdleState): KnockReason | null {
   const last = stageKills(k.stage, state.depth, state.tier) - 1;
   const bossWave = wave.index === waves.length - 1;
   const killed = Math.max(0, Math.min(wave.size, k.kills - wave.start));
-  const front = rosterEnemyFor(currentFloor(state.tier, state.depth), k.stage, Math.min(last, wave.start + killed), state.tier, wave.start + killed >= last);
+  const front = rosterEnemyFor(currentFloor(state.tier, state.depth), k.stage, Math.min(last, wave.start + killed), state.tier, wave.start + killed >= last, state.depth);
   const cause: KnockCause = wave.guardian ? "guardian" : wave.trait === "giant" ? "giant" : wave.trait ? "elite" : bossWave && wave.size === 1 ? "boss" : "crowd";
   const ready = survivesStage(state, k.stage);
   return { stage: k.stage, cause, trait: wave.trait, enemy: front.name, killed, size: wave.size, ready, fix: ready ? null : knockFix(state, k.stage) };

@@ -28,7 +28,7 @@ import { SIGNATURE } from "./idleElements";
 const STATUS_WORD = { fire: "Burning", water: "Frozen", earth: "Cracked", light: "Dazzled", dark: "Poisoned" } as const;
 import { gearStat } from "./idleGear";
 import { arriveTime, breathEveryOf, crowdSide, inBreathCone, type AttackKind } from "./idleCombat";
-import { RANGED_ENEMIES } from "./idleRoster";
+import { RANGED_ENEMIES, VARIANTS } from "./idleRoster";
 import { type LaneProp, laneDragonArt, laneEnemyArt, laneGroundArt } from "../constants/laneArt";
 import { dragonLevel } from "./idleTalents";
 import {
@@ -333,7 +333,7 @@ export default function IdleBattleView({
       const stageLast = stageKills(stage, state.depth, state.tier) - 1;
       // Nearer than the lane's front (the ring's low sides) is bigger still.
       const s = size ?? (near || eta !== null ? Math.min(1.25, 1 + (frontFeet - feet) / height) : scaleAt(dd));
-      const look = enemyFor(floor, stage, i, state.tier, i === stageLast);
+      const look = enemyFor(floor, stage, i, state.tier, i === stageLast, state.depth);
       // Floor 1 critters are small (the boss a bit bigger); a Giant or Zone Guardian is one big enemy.
       const big = w.guardian ? 1.35 : w.trait === "giant" ? 1.15 : 1;
       // The stage boss towers over its crowd.
@@ -1485,6 +1485,10 @@ function LaneEnemy({
         <View style={[styles.eliteRing, { width: size * 0.8, height: size * 0.2, borderRadius: size * 0.4, borderColor: ELITE_LOOK[slot.elite].color }]} />
       ) : null}
       {sheetAnim && sheet ? <SpriteSheet sheet={sheet} anim={sheetAnim} size={size} /> : <Image source={slot.look.image} resizeMode="contain" style={styles.fill} />}
+      {/* A later life's variant: a colour wash over its own shape */}
+      {slot.look.variant && !sheetAnim ? (
+        <Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: VARIANTS[slot.look.variant].tint, opacity: VARIANTS[slot.look.variant].wash }]} />
+      ) : null}
       {!sheetAnim && slot.inWave ? (
         <Animated.Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: shownKind === "breath" ? hitTint : "#ffffff", opacity: hitFlash }]} />
       ) : null}
