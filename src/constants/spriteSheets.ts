@@ -43,7 +43,9 @@ export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   "cute-dark-gloom-cap": { image: require("../../assets/enemies/sheets/cute-dark-gloom-cap.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 14 } } },
   "cute-light-glimmer-bunny": { image: require("../../assets/enemies/sheets/cute-light-glimmer-bunny.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
   "cute-light-sunpuff-chick": { image: require("../../assets/enemies/sheets/cute-light-sunpuff-chick.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
-  "gleam-moth": { image: require("../../assets/enemies/sheets/gleam-moth.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } }
+  "gleam-moth": { image: require("../../assets/enemies/sheets/gleam-moth.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 7 } } },
+  "dawn-sentinel": { image: require("../../assets/enemies/sheets/dawn-sentinel.png"), cols: 4, rows: 4, anims: { walk: { from: 0, count: 16, fps: 11 } } },
+  "sunmane-lion": { image: require("../../assets/enemies/sheets/sunmane-lion.png"), cols: 4, rows: 6, anims: { walk: { from: 0, count: 24, fps: 7 } } }
 };
 
 /** The dragon from behind, by "<element>-<stage>" (as in laneDragonArt). */

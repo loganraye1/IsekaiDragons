@@ -2,7 +2,7 @@
 // the enemy on a plain white background) into a sprite sheet the battle lane
 // plays, in one go:
 //
-//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]]
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12|16] [--size 384] [--fps N] [--bg auto|white|black] [--keep-cool] [--keep-white] [--solid [--solid-fill ffffff]] [--loop 0-4.9]
 //   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
 //
 // 1. Finds one clean loop in the clip (the stretch whose end looks most like
@@ -44,7 +44,7 @@ const opt = (f, d) => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg"];
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox", "--bg", "--solid-fill", "--loop"];
 const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
 
 function tool(name) {
@@ -298,7 +298,11 @@ function register(key, cols, rows, count, fps) {
 function animate(video, key) {
   const size = Number(opt("--size", 384));
   const cols = 4;
-  const loop = findLoop(video);
+  // --loop 0-4.9: set the loop by hand (seconds), for a slow move the
+  // picker can't find (it compares a loop with the stretch after it, so it
+  // can't pick one longer than half the clip: the Sunmane Lion's head turn).
+  const hand = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(opt("--loop", ""));
+  const loop = hand ? { from: +hand[1], to: +hand[2], sec: +hand[2] - +hand[1], err: 0, hand: true } : findLoop(video);
   // More frames for a longer loop, so it plays smoothly (12 for a quick one).
   const frames = Number(opt("--frames", 0)) || (loop.sec >= 1.4 ? 16 : 12);
   const rows = Math.ceil(frames / cols);
@@ -315,7 +319,7 @@ function animate(video, key) {
   register(key, cols, rows, frames, fps);
   const prev = path.join(dir, `${key}-preview.png`);
   preview(out, prev);
-  const fit = loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
+  const fit = loop.hand ? "loop set by hand" : loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
   console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> assets/enemies/sheets/${key}.png\n  preview: ${prev}`);
 }
 
