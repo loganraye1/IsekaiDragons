@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Isekai Dragons: test fights</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #150c26; color: #f3ecff; font: 16px/1.5 -apple-system, "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; }
+  main { max-width: 420px; padding: 28px 22px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #c9bde3; margin: 0 0 14px; }
+  button { display: block; width: 100%; margin: 10px 0; padding: 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+  .go { background: #ff8a3d; color: #1b0f05; }
+  .alt { background: #2b2142; color: #f3ecff; }
+  .warn { background: #3a1d24; border: 1px solid #ff6b6b; border-radius: 12px; padding: 12px 14px; color: #ffd6d6; display: none; }
+  small { color: #8f82ab; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Test fight: Fire floor</h1>
+  <p>Jumps straight into a fight on the Fire floor (Magma Rivers), with the animated Lava Toad and Ember Imp, the Basalt Salamander and the Magma Colossus.</p>
+  <p><b>Best in a private / incognito window</b>: it starts clean there and nothing touches your real save.</p>
+  <div class="warn" id="warn">This browser has a cloud account for the game. A test save here could be backed up over your real progress. Open this page in a private window instead, or tap Load anyway if this browser's save doesn't matter.</div>
+  <button class="go" id="go">Load the Fire floor test</button>
+  <button class="alt" id="restore" style="display:none">Restore my save from before the test</button>
+  <small id="note"></small>
+</main>
+<script>
+  var SAVE = "isekai-dragons-idle-v1", PREFS = "isekai-dragons-idle-prefs-v1", BACKUP = "isekai-dragons-idle-v1-before-test", SESSION = "isekai-dragons/arena-session";
+  var TEST = {"version":2,"phase":"fight","essence":0,"essenceEarned":700,"enemyDamageTaken":0,"attackTimer":0,"lastSeenAt":1797232894692,"element":"fire","eggBoosts":{"warmth":0,"gilding":0},"tier":3,"evolvePath":[0,0,0],"soulfire":0,"stage":110,"killsInStage":0,"gold":0,"goldEarnedThisRun":1000000000000000,"upgrades":{"claws":300,"tail":100,"breath":80,"quickening":120,"scales":600},"companions":{"water":6,"earth":9,"light":4},"relics":{},"equippedRelics":[],"relicOffer":null,"depth":0,"starscale":400,"stats":{"startedAt":1797229234692,"goldEarned":1000000000,"kills":5000,"stagesCleared":300,"evolves":3,"rebirths":0,"relicsFound":1,"starscaleEarned":4,"eggTaps":10,"bestStage":60,"bestAncientStage":95,"deepestDepth":1,"fightSeconds":7000,"awayMs":0,"lifeStartSeconds":5000,"fastestLifeSeconds":3000,"formsSeen":["fire:1","fire:1-0","fire:0"],"floorsSeen":["light","water","earth","fire","dark","cute-light","cute-water","cute-earth","cute-fire","cute-dark"],"elitesSeen":["swarm","armored","swift","shielded","giant"],"guardiansBeaten":[],"achievementsSeen":true},"seenHints":["kindleHello","firstFight","companion0","companion1","companion2","companion3","evolveReady","evolved","reborn","firstRelic","abilityFrenzy","abilityInferno","abilityGoldRush","firstGuardian","firstForge","firstElite","firstDefeat","firstHoard","firstBounty","firstBond","ancient","rebirthReady","growDrake","growYoung","firstJewel","eggStats","firstDungeon"],"achievements":["kills100","kills1000","kills10000","kills100000","stage10","stage25","stage50","stage100","stage150","stage200","elites1","elites25","elites250","floors5","floors10","eliteKinds4","daily7","daily30","forged1","forged100","rarity4","rarity5","gold1000000","gold1000000000","gold1000000000000","gold1000000000000000","evolve1","evolve4","evolve12","evolve30","rebirth1","rebirth3","rebirth6","rebirth10","starscale10","starscale40","relics1","relics5","relics15","relics30","bonded1","bonded4","companionLv100","eggTaps100","fight3600","fight36000","fastLife"],"wavePhase":0,"arena":{"name":"Ember","trophies":340,"best":360,"glory":45,"wins":7,"losses":3,"fights":4,"refillAt":1797229234692},"temperament":"striker","story":{"seen":["shell","gate","drake","remember","rises","offers","memory"],"beats":[]},"waveAttacks":0};
+  var go = document.getElementById("go"), restore = document.getElementById("restore"), warn = document.getElementById("warn"), note = document.getElementById("note");
+  var risky = !!localStorage.getItem(SESSION) && !localStorage.getItem(BACKUP);
+  if (risky) { warn.style.display = "block"; go.textContent = "Load anyway"; }
+  if (localStorage.getItem(BACKUP)) { restore.style.display = "block"; note.textContent = "Your save from before the test is kept safe on this browser."; }
+  go.onclick = function () {
+    var mine = localStorage.getItem(SAVE);
+    // Keep the player's own save (once: a second test doesn't replace the real backup with a test save).
+    if (mine && !localStorage.getItem(BACKUP)) localStorage.setItem(BACKUP, mine);
+    TEST.lastSeenAt = Date.now();
+    localStorage.setItem(SAVE, JSON.stringify(TEST));
+    localStorage.setItem(PREFS, JSON.stringify({ introSeen: true }));
+    location.href = "./";
+  };
+  restore.onclick = function () {
+    localStorage.setItem(SAVE, localStorage.getItem(BACKUP));
+    localStorage.removeItem(BACKUP);
+    location.href = "./";
+  };
+  if (/[?&]go=1/.test(location.search) && !risky) go.onclick();
+</script>
+</body>
+</html>
