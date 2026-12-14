@@ -440,6 +440,17 @@ export default function IdleBattleView({
   const shake = useRef(new Animated.Value(0)).current; // stage-end enemy fell
   const impact = useRef(new Animated.Value(0)).current; // a boss falling: white flash + punch-in
   const quake = useRef(new Animated.Value(1)).current; // the stage boss landing
+  // A boss's slam round the dragon: a short, lighter quake (none while a bigger one is running).
+  const slamShake = useRef(() => {
+    quake.stopAnimation((v) => {
+      if (v < 0.6) {
+        Animated.timing(quake, { toValue: 1, duration: Math.max(1, (1 - v) * 750), easing: Easing.linear, useNativeDriver: true }).start();
+        return;
+      }
+      quake.setValue(0.55);
+      Animated.timing(quake, { toValue: 1, duration: 330, easing: Easing.linear, useNativeDriver: true }).start();
+    });
+  }).current;
   // When the dragon last set off for the next fight: the new stage's enemies come into sight a moment into the flight.
   const flewAt = useRef(0);
   const bossWarn = useRef(new Animated.Value(1)).current;
@@ -967,6 +978,7 @@ export default function IdleBattleView({
         .map(({ m, now }) => (
         <LaneEnemy
           key={m.key}
+          onSlam={slamShake}
           slot={m}
           walkers={walkers}
           clock={m.i % 2 ? strideB : strideA}
@@ -1195,8 +1207,11 @@ function LaneEnemy({
   hitKind,
   hitTint,
   shield,
-  enterAfter
+  enterAfter,
+  onSlam
 }: {
+  /** A boss's slam landed (a light screen shake). */
+  onSlam?: () => void;
   slot: Slot;
   walkers: Map<string, () => Walk>;
   clock: Animated.AnimatedInterpolation<number>;
@@ -1251,24 +1266,42 @@ function LaneEnemy({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Round the dragon it holds its spot and hops in to attack every so often, each on its own beat.
+  // Round the dragon it holds its spot and attacks every so often, each on its own beat:
+  // most wind up (lean back, squashed) and snap in to bite, a claw-slash flashing where it
+  // lands; a boss or other heavy one rears up, slams down (dust, a light screen shake).
   const melee = (slot.around === "melee" || slot.crowd) && !rush;
+  const slams = slot.heavy;
   useEffect(() => {
     if (!melee) return;
     const j = jitter(slot.key);
     const up = 105 + (j - 0.85) * 100;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(lunge, { toValue: 1, duration: up, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(lunge, { toValue: 0, duration: up * 1.25, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.delay(260 + (1.15 - j) * 900)
-      ])
-    );
+    const t = (toValue: number, duration: number, easing: (v: number) => number) => Animated.timing(lunge, { toValue, duration, easing, useNativeDriver: true });
+    const strike = slams
+      ? Animated.sequence([t(WIND_HEAVY, 420 * j, Easing.out(Easing.quad)), Animated.delay(140), t(1, 120, Easing.in(Easing.quad))])
+      : Animated.sequence([t(WIND, 150 + up * 0.4, Easing.out(Easing.quad)), Animated.delay(50), t(1, up * 0.8, Easing.in(Easing.quad))]);
+    const back = Animated.sequence([t(0, slams ? 520 : up * 1.3, Easing.out(Easing.quad)), Animated.delay((slams ? 1100 : 260) + (1.15 - j) * 900)]);
+    let live = true;
+    const cycle = () => {
+      if (!live) return;
+      strike.reset();
+      strike.start(({ finished }) => {
+        if (!finished || !live) return;
+        if (slams) {
+          onSlam?.();
+          dust.setValue(0);
+          Animated.timing(dust, { toValue: 1, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+        }
+        back.reset();
+        back.start(({ finished: done }) => done && cycle());
+      });
+    };
     lunge.setValue(0);
-    const start = setTimeout(() => loop.start(), (j - 0.85) * 1800);
+    const start = setTimeout(cycle, (j - 0.85) * 1800);
     return () => {
+      live = false;
       clearTimeout(start);
-      loop.stop();
+      strike.stop();
+      back.stop();
       lunge.setValue(0);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1277,6 +1310,17 @@ function LaneEnemy({
   const reach = Math.min(slot.box * 0.55, dist * 0.45);
   const lungeX = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.x / dist) * reach : 0] });
   const lungeY = lunge.interpolate({ inputRange: [0, 1], outputRange: [0, toward ? (toward.y / dist) * reach : 0] });
+  // The wind-up leans back, squashed for a bite or reared up tall for a slam.
+  // (Below 0 the lunge runs backwards; a heavy one also rises as it rears.)
+  const rear = lunge.interpolate({ inputRange: [-1, 0, 1], outputRange: [slams ? -slot.box * 0.5 : 0, 0, 0] });
+  const biteSx = slams
+    ? lunge.interpolate({ inputRange: [WIND_HEAVY, 0, 0.8, 1], outputRange: [0.94, 1, 1, 1.12] })
+    : lunge.interpolate({ inputRange: [WIND, 0, 0.8, 1], outputRange: [1.08, 1, 0.97, 0.93] });
+  const biteSy = slams
+    ? lunge.interpolate({ inputRange: [WIND_HEAVY, 0, 0.8, 1], outputRange: [1.08, 1, 1, 0.88] })
+    : lunge.interpolate({ inputRange: [WIND, 0, 0.8, 1], outputRange: [0.9, 1, 1.04, 1.08] });
+  const slashOpacity = lunge.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0, 0, 1] });
+  const slashScale = lunge.interpolate({ inputRange: [0.75, 1], outputRange: [0.5, 1.15], extrapolate: "clamp" });
 
   // Walking: always at its own pace from wherever it is now to its spot, so it
   // keeps coming down the path at a steady walk (a charge once it heads into the
@@ -1417,7 +1461,7 @@ function LaneEnemy({
       style={[
         styles.sprite,
         { left: 0, bottom: 0, width: size, height: size, zIndex: inFront ? 4 : 2, opacity },
-        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }, { scaleX: squashX }, { scaleY: squashY }] }
+        { transform: [{ translateX: x }, { translateY: y }, { translateX: lungeX }, { translateY: lungeY }, { translateY: rear }, { scale: sc }, { translateY: recoil }, { translateX: side }, { rotate: tilt }, { scaleX: squashX }, { scaleY: squashY }, { scaleX: biteSx }, { scaleY: biteSy }] }
       ]}
     >
       {slot.dash ? (
@@ -1445,6 +1489,20 @@ function LaneEnemy({
         <Animated.Image source={slot.look.image} resizeMode="contain" style={[styles.fill, { position: "absolute", left: 0, top: 0, tintColor: shownKind === "breath" ? hitTint : "#ffffff", opacity: hitFlash }]} />
       ) : null}
       </Animated.View>
+      {/* The bite landing: three claw marks flashing on the side toward the dragon */}
+      {melee && !slams && toward ? (
+        <Animated.View
+          style={[
+            styles.biteSlash,
+            { width: size * 0.36, height: size * 0.36, left: size * 0.32 + (toward.x / dist) * size * 0.4, top: size * 0.32 + (toward.y / dist) * size * 0.4 },
+            { opacity: slashOpacity, transform: [{ rotate: `${Math.atan2(toward.y, toward.x) + Math.PI / 4}rad` }, { scale: slashScale }] }
+          ]}
+        >
+          {[-0.28, 0, 0.28].map((k) => (
+            <View key={k} style={[styles.biteMark, { width: size * 0.06, height: size * 0.32, left: size * (0.15 + k * 0.5) }]} />
+          ))}
+        </Animated.View>
+      ) : null}
       {slot.elite === "shielded" && shield && slot.inWave ? (
         <View style={[styles.shield, { width: size * 0.9, height: size * 0.9, borderRadius: size * 0.45 }]} />
       ) : null}
@@ -1469,6 +1527,10 @@ function LaneEnemy({
     </Animated.View>
   );
 }
+
+/** How far back an enemy leans before it bites (a heavy one, before it slams), as a share of its lunge. */
+const WIND = -0.25;
+const WIND_HEAVY = -0.45;
 
 const SHOT_COLOR: Record<VaultFloor, string> = { light: "#ffe7a0", water: "#7fd3ff", earth: "#a8e07a", fire: "#ff8a4c", dark: "#c49bff" };
 
@@ -2089,6 +2151,8 @@ const styles = StyleSheet.create({
   miniFillBoss: { backgroundColor: "#ff3d5e" },
   groundShadow: { position: "absolute", bottom: "1%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   dust: { position: "absolute", bottom: "-2%", alignSelf: "center", backgroundColor: "rgba(214,196,160,0.55)" },
+  biteSlash: { position: "absolute" },
+  biteMark: { position: "absolute", top: 0, borderRadius: 99, backgroundColor: "#fff6e0", shadowColor: "#ffb36b", shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   dashStreaks: { position: "absolute", left: 0, top: 0 },
   dashStreak: { position: "absolute", height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.7)" },
   damage: { position: "absolute", zIndex: 7, fontWeight: "900", fontSize: 20, ...shadow },
