@@ -21,7 +21,7 @@ export type SpriteSheetSpec = {
 export const enemySheets: Partial<Record<string, SpriteSheetSpec>> = {
   // From image-to-video clips (scripts/video-frames.js, one loop each), 12 frames.
   "mudhide-mole": { image: require("../../assets/enemies/sheets/mudhide-mole.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 7 } } },
-  "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 10 } } },
+  "lava-toad": { image: require("../../assets/enemies/sheets/lava-toad.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 12 } } },
   "ember-imp": { image: require("../../assets/enemies/sheets/ember-imp.png"), cols: 4, rows: 3, anims: { walk: { from: 0, count: 12, fps: 6 } } }
 };
 

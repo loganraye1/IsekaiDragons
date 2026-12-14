@@ -321,21 +321,404 @@ an adorable chubby chibi a tiny round black kitten made of soft shadow with big 
 an adorable chubby chibi a small round purple mushroom creature with a sleepy face and glowing spots, round body, tiny smile, hopping toward the camera, seen from a little above, full body, centered, bottom near the bottom edge, stylized painterly fantasy mobile game art, bold readable silhouette, rich saturated colors, soft cel shading, crisp clean edges, isolated on a plain solid white background --ar 1:1 --style raw --v 7 --no text, watermark, signature, frame, border, cast shadow, ground, scenery
 ```
 
-## 4. Animation test: image to video
+## 4. Animation: image to video
 
-Video generators keep a creature the same from frame to frame, which separate pictures
-can't. Start with 2 or 3 enemies you already have (a good first set: **Cinder Hound**,
-**Bouncy Slime** and **Granite Brute**, one walker, one hopper, one boss).
+Video models keep a creature the same from frame to frame, which separate pictures
+can't. The first three (Mudhide Mole, Lava Toad, Ember Imp) are in the game.
 
-1. In Midjourney, open the enemy's picture **on its plain white background** (the original
-   from before the background was removed; or upload the PNG from `assets/enemies/lane/`
-   placed on white).
-2. Click **Animate → Manual**, with **Low motion** and **Loop** on. Prompt:
-   - walk: `walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white`
-   - attack: `crouches back then lunges forward to bite, then returns to its starting pose, camera static, plain white background stays white`
-3. Pick the best of the four, download the MP4, and drop it in the Art Inbox named
-   `<key>-walk.mp4` or `<key>-attack.mp4` (for example `cinder-hound-walk.mp4`).
+**For each enemy:**
 
-Kling or Runway work too (image to video, 5 seconds, static camera). I pull 12 to 16 frames out
-of each video, cut out the white, and pack them into a sprite sheet the game already knows
-how to play (walk on the path, attack round the dragon).
+1. In Midjourney, open the enemy's picture **on its plain white background** (the
+   original from your gallery; for an older enemy you can't find, upload its PNG from
+   `assets/enemies/lane/` placed on white).
+2. Click **Animate → Manual**, turn on **Low motion** and **Loop**, and paste its prompt
+   from the list below. **Keep the key at the start** (`lava-toad: ...`): the downloaded
+   file's name carries it, which is how I know which enemy the clip is.
+3. Pick the best of the four: the creature stays in place, the white stays white, and
+   the start and end look alike.
+4. Download **for socials 1080p** (not the GIF) and drop it in the Art Inbox. No renaming needed.
+
+Then I run `node scripts/animate-enemy.js --inbox "<Art Inbox>"`, which finds each
+clip's loop, cuts the frames out, packs the sheet, clears the floor shadow and adds it
+to the game. Batches of any size work.
+
+**Order:** top to bottom: the ones players see most come first.
+
+### A. The first floor's slimes (10)
+
+Every player meets these in their first minutes, and again at the start of every life.
+
+- **Glow Slime**
+
+  ```
+  cute-light-critter: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Big Glow Slime**
+
+  ```
+  cute-light-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Drip Slime**
+
+  ```
+  cute-water-critter: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Big Drip Slime**
+
+  ```
+  cute-water-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Moss Slime**
+
+  ```
+  cute-earth-critter: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Big Moss Slime**
+
+  ```
+  cute-earth-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Ember Slime**
+
+  ```
+  cute-fire-critter: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Big Ember Slime**
+
+  ```
+  cute-fire-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Gloom Slime**
+
+  ```
+  cute-dark-critter: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Big Gloom Slime**
+
+  ```
+  cute-dark-boss: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+
+### B. Regular enemies (the crowds, 31)
+
+Most of what you fight. By floor: Light, Water, Earth, Fire, Dark.
+
+- **Gleam Moth**
+
+  ```
+  gleam-moth: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Dawn Sentinel**
+
+  ```
+  dawn-sentinel: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Sunmane Lion**
+
+  ```
+  sunmane-lion: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Ruin Knight**
+
+  ```
+  ruin-knight: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Willow Wisp**
+
+  ```
+  willow-wisp: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Bouncy Slime**
+
+  ```
+  bouncy-slime: hopping in place, squash and stretch, steady looping bounce, camera static, plain white background stays white
+  ```
+- **Tidecaller Serpent**
+
+  ```
+  tidecaller-serpent: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Deepmaw Angler**
+
+  ```
+  deepmaw-angler: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Sky Manta**
+
+  ```
+  sky-manta: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Shellsnap Crab**
+
+  ```
+  shellsnap-crab: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Bubble Jelly**
+
+  ```
+  bubble-jelly: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Crag Tortoise**
+
+  ```
+  crag-tortoise: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Quartz Stag**
+
+  ```
+  quartz-stag: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Briar Boar**
+
+  ```
+  briar-boar: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Thornback Beetle**
+
+  ```
+  thornback-beetle: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- ~~Mudhide Mole~~ (done)
+- **Spore Puffer**
+
+  ```
+  spore-puffer: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Cinder Hound**
+
+  ```
+  cinder-hound: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Ashwing Phoenix**
+
+  ```
+  ashwing-phoenix: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Rift Chimera**
+
+  ```
+  rift-chimera: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- ~~Ember Imp~~ (done)
+- **Basalt Salamander**
+
+  ```
+  basalt-salamander: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- ~~Lava Toad~~ (done)
+- **Void Wretch**
+
+  ```
+  void-wretch: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Gloom Hound**
+
+  ```
+  gloom-hound: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Wraith Knight**
+
+  ```
+  wraith-knight: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Shade Wisp**
+
+  ```
+  shade-wisp: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Creeping Shade**
+
+  ```
+  creeping-shade: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Hollow Shade**
+
+  ```
+  hollow-shade: walking in place toward the camera, steady looping walk cycle, camera static, plain white background stays white
+  ```
+
+### C. Stage-end bosses (5)
+
+The big one at the end of every stage.
+
+- **Aurora Warden**
+
+  ```
+  aurora-warden: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Coral Golem**
+
+  ```
+  coral-golem: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Granite Brute**
+
+  ```
+  granite-brute: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Magma Colossus**
+
+  ```
+  magma-colossus: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Shadow Demon Lord**
+
+  ```
+  shadow-demon-lord: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+
+### D. Zone Guardians (30)
+
+One fight each per zone, so they're seen least. Do these last.
+
+- **Meadowhorn Ram**
+
+  ```
+  meadowhorn-ram: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Lantern Owl**
+
+  ```
+  lantern-owl: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Gilded Beetle Knight**
+
+  ```
+  gilded-beetle-knight: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Sunflare Gryphon**
+
+  ```
+  sunflare-gryphon: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Halo Colossus**
+
+  ```
+  halo-colossus: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Seraph Warden**
+
+  ```
+  seraph-warden: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Shellback King**
+
+  ```
+  shellback-king: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Tideglass Queen**
+
+  ```
+  tideglass-queen: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Coral Hydra**
+
+  ```
+  coral-hydra: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Storm Eel**
+
+  ```
+  storm-eel: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Abyss Kraken**
+
+  ```
+  abyss-kraken: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Drowned Titan**
+
+  ```
+  drowned-titan: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Mossback Troll**
+
+  ```
+  mossback-troll: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Thornmaw**
+
+  ```
+  thornmaw: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Ironhide Rhino**
+
+  ```
+  ironhide-rhino: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Crystal Basilisk**
+
+  ```
+  crystal-basilisk: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Rootwyrm**
+
+  ```
+  rootwyrm: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Mountain Heart**
+
+  ```
+  mountain-heart: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Cinder Ogre**
+
+  ```
+  cinder-ogre: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Ash Wyvern**
+
+  ```
+  ash-wyvern: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Salamander Queen**
+
+  ```
+  salamander-queen: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Obsidian Minotaur**
+
+  ```
+  obsidian-minotaur: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Flame Djinn**
+
+  ```
+  flame-djinn: floating in place, gently bobbing, drifting in a steady loop, camera static, plain white background stays white
+  ```
+- **Ember Tyrant**
+
+  ```
+  ember-tyrant: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Bone Gargoyle**
+
+  ```
+  bone-gargoyle: hovering in place, wings flapping in a steady loop, camera static, plain white background stays white
+  ```
+- **Shadow Weaver**
+
+  ```
+  shadow-weaver: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Wraith Lich**
+
+  ```
+  wraith-lich: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Nightmare Mare**
+
+  ```
+  nightmare-mare: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Void Behemoth**
+
+  ```
+  void-behemoth: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+- **Hollow King**
+
+  ```
+  hollow-king: stomping in place toward the camera, heavy slow steps, steady looping walk cycle, camera static, plain white background stays white
+  ```
+

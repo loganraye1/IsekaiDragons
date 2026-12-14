@@ -1,0 +1,267 @@
+// Turn a short looping clip of an enemy (Midjourney Animate, Kling, Runway...,
+// the enemy on a plain white background) into a sprite sheet the battle lane
+// plays, in one go:
+//
+//   node scripts/animate-enemy.js <video.mp4> <key> [--frames 12] [--size 384] [--fps N] [--keep-cool] [--keep-white]
+//   node scripts/animate-enemy.js --inbox "<Art Inbox folder>" [--force]
+//
+// 1. Finds one clean loop in the clip (the stretch whose end looks most like
+//    its start), so the animation doesn't jump when it repeats.
+// 2. Takes --frames evenly spaced frames from it (scripts/video-frames.js),
+//    cuts them out and packs them at one shared scale (scripts/pack-sheet.js)
+//    into assets/enemies/sheets/<key>.png.
+// 3. Clears the floor shadow: faint bluish pixels (only visible on dark
+//    ground), pale shadow touching the outside, and loose specks. --keep-cool
+//    skips the bluish pass for blue or icy enemies (it would eat their edges).
+//    Shut-in pockets of white background go too (--keep-white keeps them, for
+//    white or very shiny enemies).
+// 4. Adds or updates the enemy's line in src/constants/spriteSheets.ts (a walk,
+//    which the attack falls back to), at a pace a bit quicker than the clip.
+// 5. Writes <key>-preview.png next to the sheet's frames (in the temp folder),
+//    on black and on green: check it on black, faint shadow only shows there.
+//
+// --inbox: every .mp4 in the folder whose name holds an enemy key (start the
+// Midjourney prompt with the key, e.g. "lava-toad: hopping in place...", and
+// the download's name carries it), skipping enemies that already have a sheet
+// unless --force. Needs ffmpeg (winget install Gyan.FFmpeg).
+const { execFileSync } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { PNG } = require("pngjs");
+
+const ROOT = path.join(__dirname, "..");
+const SHEETS = path.join(ROOT, "assets", "enemies", "sheets");
+const SPEC = path.join(ROOT, "src", "constants", "spriteSheets.ts");
+const LANE = path.join(ROOT, "src", "constants", "laneArt.ts");
+
+const args = process.argv.slice(2);
+const has = (f) => args.includes(f);
+const opt = (f, d) => {
+  const i = args.indexOf(f);
+  return i >= 0 ? args[i + 1] : d;
+};
+const VALUE_FLAGS = ["--frames", "--size", "--fps", "--inbox"];
+const plain = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
+
+function tool(name) {
+  try {
+    execFileSync(name, ["-version"], { stdio: "ignore" });
+    return name;
+  } catch {
+    const root = path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Packages");
+    for (const pkg of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      if (!pkg.startsWith("Gyan.FFmpeg")) continue;
+      for (const sub of fs.readdirSync(path.join(root, pkg))) {
+        const exe = path.join(root, pkg, sub, "bin", `${name}.exe`);
+        if (fs.existsSync(exe)) return exe;
+      }
+    }
+    throw new Error(`${name} not found: install it with "winget install Gyan.FFmpeg"`);
+  }
+}
+const FFMPEG = tool("ffmpeg");
+
+// ---- 1. The loop: small grey copies of every frame, then the best (start, length). ----
+function findLoop(video) {
+  const S = 64;
+  const raw = execFileSync(FFMPEG, ["-v", "error", "-i", video, "-vf", `scale=${S}:${S},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1e9 });
+  const fpsOut = execFileSync(FFMPEG.replace(/ffmpeg(\.exe)?$/, "ffprobe$1"), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", video], { encoding: "utf8" }).trim();
+  const [a, b] = fpsOut.split("/").map(Number);
+  const rate = b ? a / b : a || 24;
+  const n = Math.floor(raw.length / (S * S));
+  const fr = (i) => raw.subarray(i * S * S, (i + 1) * S * S);
+  const diff = (x, y) => {
+    let s = 0;
+    for (let k = 0; k < x.length; k += 1) s += Math.abs(x[k] - y[k]);
+    return s / x.length;
+  };
+  // A loop of 0.5 to 3 s, starting in the first 2 s (clips often settle in at the start).
+  const minP = Math.round(rate * 0.5);
+  const maxP = Math.round(rate * 3);
+  let best = null;
+  for (let s = 0; s < Math.min(n, Math.round(rate * 2)); s += 1) {
+    for (let p = minP; p <= maxP && s + p < n; p += 1) {
+      let d = 0;
+      let c = 0;
+      for (let j = 0; j < Math.min(p, n - s - p); j += 2) {
+        d += diff(fr(s + j), fr(s + p + j));
+        c += 1;
+      }
+      d /= c;
+      if (!best || d < best.d - 0.05) best = { s, p, d };
+    }
+  }
+  if (!best) return { from: 0, to: n / rate, sec: n / rate, err: 0 };
+  return { from: best.s / rate, to: (best.s + best.p) / rate, sec: best.p / rate, err: best.d };
+}
+
+// ---- 3. Shadow clean-up on the packed sheet. ----
+function clean(file, keepCool) {
+  const p = PNG.sync.read(fs.readFileSync(file));
+  const { width: W, height: H, data: d } = p;
+  // Faint bluish pixels: the soft edge of the floor shadow.
+  if (!keepCool) {
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] && d[i + 3] < 235 && d[i + 2] > d[i] + 10) d[i + 3] = 0;
+    }
+  }
+  // Pale, cool, greyish pixels joined to the outside: the shadow's body.
+  const pale = (i) => {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mn = Math.min(r, g, b);
+    return mn > 95 && b >= r + 5 && b >= g - 10 && Math.max(r, g, b) - mn < 110;
+  };
+  const seen = new Uint8Array(W * H);
+  const q = [];
+  for (let k = 0; k < W * H; k += 1) if (d[k * 4 + 3] < 20) { seen[k] = 1; q.push(k); }
+  while (q.length && !keepCool) {
+    const k = q.pop();
+    const x = k % W, y = (k / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const K = Y * W + X;
+      if (seen[K]) continue;
+      if (d[K * 4 + 3] >= 20 && pale(K * 4)) { seen[K] = 1; d[K * 4 + 3] = 0; q.push(K); }
+    }
+  }
+  // Pockets of the white background shut in by the figure (between an arm and
+  // the body): patches of near-pure white, big enough not to be a highlight.
+  // --keep-white skips it for white or shiny enemies.
+  if (!has("--keep-white")) {
+    const white = (k) => d[k * 4 + 3] > 0 && Math.min(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]) > 232 && Math.max(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]) - Math.min(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]) < 22;
+    const done = new Uint8Array(W * H);
+    for (let s0 = 0; s0 < W * H; s0 += 1) {
+      if (done[s0] || !white(s0)) continue;
+      const st = [s0], comp = [];
+      done[s0] = 1;
+      while (st.length) {
+        const k = st.pop();
+        comp.push(k);
+        const x = k % W, y = (k / W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          const K = Y * W + X;
+          if (!done[K] && white(K)) { done[K] = 1; st.push(K); }
+        }
+      }
+      if (comp.length >= 60) for (const k of comp) d[k * 4 + 3] = 0;
+    }
+  }
+  // Loose specks.
+  const lab = new Int32Array(W * H).fill(-1);
+  for (let s = 0; s < W * H; s += 1) {
+    if (lab[s] >= 0 || d[s * 4 + 3] < 10) continue;
+    const st = [s], comp = [];
+    lab[s] = s;
+    while (st.length) {
+      const k = st.pop();
+      comp.push(k);
+      const x = k % W, y = (k / W) | 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const K = Y * W + X;
+        if (lab[K] < 0 && d[K * 4 + 3] >= 10) { lab[K] = s; st.push(K); }
+      }
+    }
+    if (comp.length < 300) for (const k of comp) d[k * 4 + 3] = 0;
+  }
+  fs.writeFileSync(file, PNG.sync.write(p));
+}
+
+// ---- 5. Preview: the sheet on black, then on green. ----
+function preview(file, out) {
+  const p = PNG.sync.read(fs.readFileSync(file));
+  const o = new PNG({ width: p.width * 2, height: p.height });
+  const bgs = [[0, 0, 0], [70, 110, 90]];
+  for (let half = 0; half < 2; half += 1) {
+    for (let y = 0; y < p.height; y += 1) for (let x = 0; x < p.width; x += 1) {
+      const i = (y * p.width + x) * 4, j = (y * o.width + x + half * p.width) * 4, a = p.data[i + 3] / 255;
+      for (let c = 0; c < 3; c += 1) o.data[j + c] = Math.round(p.data[i + c] * a + bgs[half][c] * (1 - a));
+      o.data[j + 3] = 255;
+    }
+  }
+  fs.writeFileSync(out, PNG.sync.write(o));
+}
+
+// ---- 4. The spriteSheets.ts line. ----
+function register(key, cols, rows, count, fps) {
+  let s = fs.readFileSync(SPEC, "utf8");
+  const crlf = s.includes("\r\n");
+  s = s.split("\r\n").join("\n");
+  const line = `  ${JSON.stringify(key)}: { image: require("../../assets/enemies/sheets/${key}.png"), cols: ${cols}, rows: ${rows}, anims: { walk: { from: 0, count: ${count}, fps: ${fps} } } }`;
+  const start = s.indexOf("export const enemySheets");
+  const open = s.indexOf("{", s.indexOf("=", start));
+  const close = s.indexOf("\n};", open);
+  let body = s.slice(open + 1, close === -1 ? s.indexOf("};", open) : close);
+  const lines = body.split("\n").filter((l) => l.trim() && !l.includes(`${JSON.stringify(key)}:`)).map((l) => l.replace(/,\s*$/, ""));
+  const keep = lines.filter((l) => l.trim().startsWith("//"));
+  const entries = lines.filter((l) => !l.trim().startsWith("//"));
+  entries.push(line);
+  const comment = keep.length ? keep : ["  // From image-to-video clips (scripts/animate-enemy.js), one loop each."];
+  body = "\n" + [...comment, ...entries.map((l, i) => (i < entries.length - 1 ? l + "," : l))].join("\n");
+  s = s.slice(0, open + 1) + body + "\n};" + s.slice((close === -1 ? s.indexOf("};", open) : close) + 3);
+  fs.writeFileSync(SPEC, crlf ? s.split("\n").join("\r\n") : s);
+}
+
+function animate(video, key) {
+  const frames = Number(opt("--frames", 12));
+  const size = Number(opt("--size", 384));
+  const cols = 4;
+  const rows = Math.ceil(frames / cols);
+  const loop = findLoop(video);
+  const dir = path.join(os.tmpdir(), `anim-${key}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  execFileSync("node", [path.join(__dirname, "video-frames.js"), video, dir, "--frames", String(frames), "--from", loop.from.toFixed(3), "--to", loop.to.toFixed(3)], { stdio: "ignore" });
+  const shots = fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort().map((f) => path.join(dir, f));
+  fs.mkdirSync(SHEETS, { recursive: true });
+  const out = path.join(SHEETS, `${key}.png`);
+  execFileSync("node", [path.join(__dirname, "pack-sheet.js"), out, ...shots, "--size", String(size), "--cols", String(cols), "--bg", "white"], { stdio: "ignore" });
+  clean(out, has("--keep-cool"));
+  // A bit quicker than the clip (clips run slow); 6 to 12 frames a second.
+  const fps = Number(opt("--fps", 0)) || Math.max(6, Math.min(12, Math.round((frames / loop.sec) * 1.35)));
+  register(key, cols, rows, frames, fps);
+  const prev = path.join(dir, `${key}-preview.png`);
+  preview(out, prev);
+  const fit = loop.err < 6 ? "clean loop" : loop.err < 12 ? "loop OK" : "loose loop: may hitch once a cycle";
+  console.log(`${key}: ${frames} frames from ${loop.from.toFixed(2)}-${loop.to.toFixed(2)} s (${loop.sec.toFixed(2)} s, ${fit}), ${fps} fps -> assets/enemies/sheets/${key}.png\n  preview: ${prev}`);
+}
+
+if (has("--inbox")) {
+  const inbox = opt("--inbox");
+  // Every enemy key: lane art, the roster's monsters, and the first floor's slimes.
+  const roster = fs.readFileSync(path.join(ROOT, "src", "idle", "idleRoster.ts"), "utf8");
+  const mkAt = roster.indexOf("export const MONSTER_KEYS");
+  const mk = roster.slice(mkAt, roster.indexOf("] as const", mkAt));
+  const keys = [...new Set([
+    ...[...fs.readFileSync(LANE, "utf8").matchAll(/^\s*"([a-z0-9-]+)": require\("\.\.\/\.\.\/assets\/enemies\/lane\//gm)].map((m) => m[1]),
+    ...[...mk.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]),
+    ...["light", "water", "earth", "fire", "dark"].flatMap((fl) => [`cute-${fl}-critter`, `cute-${fl}-boss`])
+  ])].sort((x, y) => y.length - x.length);
+  const done = new Set([...fs.readFileSync(SPEC, "utf8").matchAll(/^\s*"([a-z0-9-]+)": \{ image/gm)].map((m) => m[1]));
+  let n = 0;
+  for (const f of fs.readdirSync(inbox).filter((x) => x.toLowerCase().endsWith(".mp4"))) {
+    const name = f.toLowerCase().replace(/_/g, "-");
+    const key = keys.find((k) => name.includes(k));
+    if (!key) { console.log(`skipped (no enemy key in the name): ${f}`); continue; }
+    if (done.has(key) && !has("--force")) { console.log(`skipped (${key} already has a sheet; --force to redo): ${f}`); continue; }
+    try {
+      animate(path.join(inbox, f), key);
+      done.add(key);
+      n += 1;
+    } catch (e) {
+      console.log(`failed (${key}): ${f}: ${String(e.message).split("\n")[0].slice(0, 200)}`);
+    }
+  }
+  console.log(`${n} animated`);
+} else {
+  const [video, key] = plain;
+  if (!video || !key) {
+    console.error("usage: node scripts/animate-enemy.js <video.mp4> <key> [--frames 12] [--size 384] [--fps N] [--keep-cool]\n       node scripts/animate-enemy.js --inbox <folder> [--force]");
+    process.exit(1);
+  }
+  animate(video, key);
+}

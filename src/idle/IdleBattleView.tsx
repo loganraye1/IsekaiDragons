@@ -113,9 +113,13 @@ type Slot = Place & { key: string; i: number; rank: number; look: IdleEnemyLook;
 
 // How each enemy moves on the march (pure look; the fight doesn't care).
 type Gait = "walk" | "hop" | "fly" | "stomp";
-const FLYERS = new Set(["gleam-moth", "willow-wisp", "sky-manta", "shade-wisp", "ashwing-phoenix"]);
+const FLYERS = new Set([
+  "gleam-moth", "willow-wisp", "sky-manta", "shade-wisp", "ashwing-phoenix",
+  "bubble-jelly", "ember-imp", "lantern-owl", "sunflare-gryphon", "seraph-warden", "tideglass-queen", "flame-djinn", "bone-gargoyle"
+]);
+const HOPPERS = new Set(["bouncy-slime", "lava-toad"]);
 function gaitOf(look: IdleEnemyLook, heavy: boolean): Gait {
-  if (look.cute || look.key === "bouncy-slime") return "hop";
+  if (look.cute || HOPPERS.has(look.key)) return "hop";
   if (FLYERS.has(look.key)) return "fly";
   return heavy ? "stomp" : "walk";
 }
