@@ -13,7 +13,7 @@
 // Attacks: Claw (a lunge up at the front enemy), Tail Swipe (a sweep round the
 // ring), Breath (fired up the lane through the whole crowd).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, AppState, Easing, Image, ImageBackground, PixelRatio, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
@@ -779,7 +779,9 @@ export default function IdleBattleView({
     Animated.timing(hurt, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hpNow]);
-  const hurtFlashOpacity = hurtFlash.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.75, 0] });
+  // Made once: a new native animated node on every render, while the flash is
+  // running on the native driver, crashed the iPhone app (14 Dec 2026).
+  const hurtFlashOpacity = useMemo(() => hurtFlash.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.75, 0] }), [hurtFlash]);
 
   // ---- Idle bob; paused while the app is backgrounded ----
   useEffect(() => {
@@ -1446,7 +1448,9 @@ function LaneEnemy({
   const flashScale = flinch.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.3] });
   const glow = flinch.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.6, 0.35, 0] });
   // Every hit flashes the enemy's own shape (white, or the element's colour for Breath) and squashes it.
-  const hitFlash = flinch.interpolate({ inputRange: [0, 0.04, 0.3, 1], outputRange: [0, shownKind === "breath" ? 0.6 : 0.85, 0, 0], extrapolate: "clamp" });
+  // Made once per look (see hurtFlashOpacity): not a new native node each render.
+  const breathHit = shownKind === "breath";
+  const hitFlash = useMemo(() => flinch.interpolate({ inputRange: [0, 0.04, 0.3, 1], outputRange: [0, breathHit ? 0.6 : 0.85, 0, 0], extrapolate: "clamp" }), [flinch, breathHit]);
   // (Animated art: a small jolt, the white flash does the rest.)
   const squashX = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: sheet ? [1, 1.03, 0.99, 1, 1] : [1, 1.14, 0.95, 1.02, 1] });
   const squashY = flinch.interpolate({ inputRange: [0, 0.08, 0.35, 0.7, 1], outputRange: sheet ? [1, 0.97, 1.01, 1, 1] : [1, 0.86, 1.06, 0.98, 1] });

@@ -96,9 +96,31 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [main, rest, loop, play]);
 
+  // Every animated node is made once (per sheet, size and anim), never on a
+  // render: the fight re-renders many times a second, and a fresh native-driver
+  // node each time (translate interpolations, the flash and wash multiplies)
+  // while they animate crashed the iPhone app as a new game's dragon appeared
+  // (14 Dec 2026). The flash/wash opacity must itself be a stable node.
+  const flashOpacity = flash?.opacity;
+  const washOpacity = wash?.opacity;
+  const nodes = useMemo(() => {
+    const tr = (v: Clock, s: ReturnType<typeof steps>) => [
+      { translateX: v.interpolate({ inputRange: s.input, outputRange: s.xs, extrapolate: "clamp" }) },
+      { translateY: v.interpolate({ inputRange: s.input, outputRange: s.ys, extrapolate: "clamp" }) }
+    ];
+    return {
+      main: tr(mainClock, main),
+      rest: rest ? tr(restClock, rest) : null,
+      restOpacity: mainOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      flash: flashOpacity !== undefined ? Animated.multiply(mainOpacity, flashOpacity) : null,
+      wash: washOpacity !== undefined ? Animated.multiply(mainOpacity, washOpacity) : null
+    };
+  }, [mainClock, main, restClock, rest, mainOpacity, flashOpacity, washOpacity]);
+
   const sheetW = sheet.cols * size;
   const sheetH = sheet.rows * size;
-  const layer = (v: Clock, s: ReturnType<typeof steps>, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | number, tint?: string) => (
+  type Transform = typeof nodes.main;
+  const layer = (transform: Transform, opacity?: Animated.AnimatedInterpolation<number> | Animated.Value | Animated.AnimatedMultiplication | number, tint?: string) => (
     <Animated.View
       pointerEvents="none"
       style={{
@@ -108,10 +130,7 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
         width: sheetW,
         height: sheetH,
         opacity: opacity ?? 1,
-        transform: [
-          { translateX: v.interpolate({ inputRange: s.input, outputRange: s.xs, extrapolate: "clamp" }) },
-          { translateY: v.interpolate({ inputRange: s.input, outputRange: s.ys, extrapolate: "clamp" }) }
-        ]
+        transform
       }}
     >
       <ExpoImage
@@ -126,10 +145,10 @@ export default function SpriteSheet({ sheet, anim, size, loop = true, play = 0, 
   );
   return (
     <View style={{ width: size, height: size, overflow: "hidden" }}>
-      {rest ? layer(restClock, rest, mainOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })) : null}
-      {layer(mainClock, main, mainOpacity)}
-      {flash ? layer(mainClock, main, Animated.multiply(mainOpacity, flash.opacity) as unknown as Animated.Value, flash.color) : null}
-      {wash ? layer(mainClock, main, Animated.multiply(mainOpacity, wash.opacity) as unknown as Animated.Value, wash.color) : null}
+      {nodes.rest ? layer(nodes.rest, nodes.restOpacity) : null}
+      {layer(nodes.main, mainOpacity)}
+      {flash && nodes.flash ? layer(nodes.main, nodes.flash, flash.color) : null}
+      {wash && nodes.wash ? layer(nodes.main, nodes.wash, wash.color) : null}
     </View>
   );
 }
