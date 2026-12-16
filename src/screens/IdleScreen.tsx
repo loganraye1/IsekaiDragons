@@ -8,7 +8,8 @@
 
 import { StatusBar } from "expo-status-bar";
 import { memo, useEffect, useRef, useState, type ComponentProps } from "react";
-import { Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AppState, Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import KnockCard from "../idle/ui/KnockCard";
@@ -193,6 +194,23 @@ export default function IdleScreen() {
         : currentFloor(idle.state.tier, idle.state.depth);
   useEffect(() => setTrack(track), [track]);
   useEffect(() => () => setTrack(null), []);
+
+  // In the background the whole screen is let go (the fight's art and animations
+  // are hundreds of MB decoded) and the shared image cache emptied: iOS shuts
+  // down a background app that holds that much, so coming back (or an ad) started
+  // the game over from its loading screen (14 Dec 2026). It all loads again on return.
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "background") {
+        setAway(true);
+        void ExpoImage.clearMemoryCache().catch(() => undefined);
+      } else if (s === "active") setAway(false);
+    });
+    return () => sub.remove();
+  }, []);
+
+  if (away) return <View style={styles.root} />;
 
   if (!idle.ready || !prefsLoaded) {
     return (
