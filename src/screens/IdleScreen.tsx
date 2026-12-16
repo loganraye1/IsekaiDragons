@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { memo, useEffect, useRef, useState, type ComponentProps } from "react";
 import { AppState, Pressable, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Image as ExpoImage } from "expo-image";
+import { onAdShowing } from "../services/ads";
 import { uiTheme } from "../constants/theme";
 import IdleBattleView from "../idle/IdleBattleView";
 import KnockCard from "../idle/ui/KnockCard";
@@ -199,15 +200,29 @@ export default function IdleScreen() {
   // are hundreds of MB decoded) and the shared image cache emptied: iOS shuts
   // down a background app that holds that much, so coming back (or an ad) started
   // the game over from its loading screen (14 Dec 2026). It all loads again on return.
-  const [away, setAway] = useState(false);
+  // The same while a rewarded ad loads and plays (its video needs the room), and
+  // on iOS's low-memory warning the shared image cache is emptied at once.
+  const [backgrounded, setBackgrounded] = useState(false);
+  const [adShowing, setAdShowing] = useState(false);
+  const away = backgrounded || adShowing;
   useEffect(() => {
+    const clear = () => void ExpoImage.clearMemoryCache().catch(() => undefined);
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "background") {
-        setAway(true);
-        void ExpoImage.clearMemoryCache().catch(() => undefined);
-      } else if (s === "active") setAway(false);
+        setBackgrounded(true);
+        clear();
+      } else if (s === "active") setBackgrounded(false);
     });
-    return () => sub.remove();
+    const low = AppState.addEventListener("memoryWarning", clear);
+    const ads = onAdShowing((showing) => {
+      setAdShowing(showing);
+      if (showing) clear();
+    });
+    return () => {
+      sub.remove();
+      low.remove();
+      ads();
+    };
   }, []);
 
   if (away) return <View style={styles.root} />;
@@ -342,11 +357,15 @@ function formatDuration(ms: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+// Which report was doubled, kept outside the component: the screen is let go
+// while the ad plays, so the report is drawn afresh when it ends.
+let doubledReport: number | null = null;
+
 function OfflineReport({ idle }: { idle: IdleLoop }) {
   const r = idle.offlineReport;
   const ad = useAdReward(idle);
   // The report being doubled (by its elapsed time, which is unique per report).
-  const [doubled, setDoubled] = useState<number | null>(null);
+  const [doubled, setDoubled] = useState<number | null>(doubledReport);
   const [adNote, setAdNote] = useState<string | null>(null);
   if (!r || r.kills <= 0) return null;
   const isDoubled = doubled === r.elapsedMs;
@@ -354,7 +373,10 @@ function OfflineReport({ idle }: { idle: IdleLoop }) {
   const double = async () => {
     setAdNote(null);
     const res = await ad.reward((s, d) => doubleOfflineGold(s, r.goldGained, d));
-    if (res === "ok") setDoubled(r.elapsedMs);
+    if (res === "ok") {
+      doubledReport = r.elapsedMs;
+      setDoubled(r.elapsedMs);
+    }
     else if (res === "unfinished") setAdNote("The ad didn't finish, so no bonus this time.");
   };
   return (

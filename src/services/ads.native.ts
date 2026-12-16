@@ -15,6 +15,21 @@ const unitId = () => {
   return __DEV__ || !real ? mod!.TestIds.REWARDED : real;
 };
 
+// While an ad loads and plays, the game lets go of its screen (IdleScreen), so
+// the ad's video has the memory it needs: with the whole fight still loaded,
+// iOS shut the game down as the ad opened (TestFlight, 15 Dec 2026).
+const showingListeners = new Set<(showing: boolean) => void>();
+function setShowing(showing: boolean) {
+  showingListeners.forEach((l) => l(showing));
+}
+/** Told true while an ad is loading or on screen. */
+export function onAdShowing(listener: (showing: boolean) => void) {
+  showingListeners.add(listener);
+  return () => {
+    showingListeners.delete(listener);
+  };
+}
+
 export function adsAvailable() {
   return ready;
 }
@@ -40,6 +55,7 @@ export function showRewarded(): Promise<boolean> {
     const subs: Array<() => void> = [];
     const done = (v: boolean) => {
       subs.forEach((u) => u());
+      setShowing(false);
       track("rewarded_ad", { earned: v });
       resolve(v);
     };
@@ -47,6 +63,7 @@ export function showRewarded(): Promise<boolean> {
     subs.push(ad.addAdEventListener(m.RewardedAdEventType.EARNED_REWARD, () => (earned = true)));
     subs.push(ad.addAdEventListener(m.AdEventType.CLOSED, () => done(earned)));
     subs.push(ad.addAdEventListener(m.AdEventType.ERROR, () => done(false)));
+    setShowing(true);
     ad.load();
   });
 }

@@ -8,3 +8,7 @@ export async function initAds() {}
 export async function showRewarded(): Promise<boolean> {
   return false;
 }
+/** Told true while an ad is loading or on screen (never on the web). */
+export function onAdShowing(_listener: (showing: boolean) => void) {
+  return () => undefined;
+}
