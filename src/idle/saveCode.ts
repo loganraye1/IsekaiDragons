@@ -36,7 +36,7 @@ export type DecodeResult = { ok: true; state: IdleState } | { ok: false; error: 
 export function decodeSave(code: string): DecodeResult {
   // Pasting can add spaces or line breaks; none are part of a code.
   const clean = code.replace(/\s+/g, "");
-  if (!clean.startsWith(PREFIX)) return { ok: false, error: "That isn't an Isekai Dragons save code." };
+  if (!clean.startsWith(PREFIX)) return { ok: false, error: "That isn't a Reborn as a Dragon save code." };
   const rest = clean.slice(PREFIX.length);
   const dash = rest.lastIndexOf("-");
   if (dash < 0) return { ok: false, error: "This code looks incomplete. Copy the whole code and try again." };

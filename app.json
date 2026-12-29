@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Isekai Dragons",
+    "name": "Reborn as a Dragon",
     "slug": "isekai-dragons",
     "version": "1.0",
     "orientation": "portrait",
@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.logan.isekaidragons",
       "supportsTablet": false,
       "infoPlist": {
+        "CFBundleDisplayName": "Reborn Dragon",
         "ITSAppUsesNonExemptEncryption": false
       }
     },

@@ -1,4 +1,4 @@
-# Isekai Dragons
+# Reborn as a Dragon
 
 An idle prestige game about raising a dragon, built with Expo (SDK 58) and React Native.
 

@@ -185,7 +185,7 @@ export default function IdleSettingsPanel({
         </View>
       ) : null}
 
-      <Text style={styles.footer}>Isekai Dragons v{APP_VERSION}</Text>
+      <Text style={styles.footer}>Reborn as a Dragon v{APP_VERSION}</Text>
     </ScrollView>
   );
 }

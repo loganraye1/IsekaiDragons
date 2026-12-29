@@ -24,7 +24,7 @@ ok(C.decodeSave(spaced).ok, "line breaks and spaces from pasting are ignored");
 ok(!C.decodeSave(code.slice(0, -20)).ok, "cut-short code rejected");
 const flipped = code.slice(0, 30) + (code[30] === "A" ? "B" : "A") + code.slice(31);
 const fr = C.decodeSave(flipped); ok(!fr.ok && /damaged/.test(fr.error), "one changed character rejected (checksum)");
-ok(!C.decodeSave("hello world").ok && /isn't an Isekai Dragons/.test(C.decodeSave("hello").error), "random text rejected with a clear message");
+ok(!C.decodeSave("hello world").ok && /isn't a Reborn as a Dragon/.test(C.decodeSave("hello").error), "random text rejected with a clear message");
 // Valid checksum but bad contents
 const forge = (obj) => { const body = Buffer.from(JSON.stringify(obj)).toString("base64"); let h = 0x811c9dc5; for (let i = 0; i < body.length; i++) { h ^= body.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return `IDRG1-${body}-${h.toString(16).padStart(8, "0")}`; };
 ok(!C.decodeSave(forge({ ...st, tier: 99 })).ok, "impossible tier rejected");
