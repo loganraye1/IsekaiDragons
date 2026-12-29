@@ -38,7 +38,7 @@ export default function IdleEggScreen({ idle, signInOpen = false }: { idle: Idle
       <Image source={CHAMBER} blurRadius={8} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim]} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.kicker}>ISEKAI DRAGONS</Text>
+        <Text style={styles.kicker}>REBORN AS A DRAGON</Text>
         <SignInPrompt idle={idle} startOpen={signInOpen} />
         {idle.state.element ? <Incubate idle={idle} element={idle.state.element} /> : <PickEgg onPick={idle.pickEgg} />}
         <DevReset onReset={idle.resetSave} />

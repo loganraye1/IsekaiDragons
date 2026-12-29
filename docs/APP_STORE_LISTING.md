@@ -104,17 +104,6 @@ App Store Connect → App Information → Age Rating. Suggested answers (they sh
 
 Sign-in required: **No**. Contact: your name, phone and hello@clearpathwebaudit.com.
 
-## Screenshots still to make
+## Screenshots
 
-Apple needs at least 3 at 1290 × 2796 (iPhone 6.9"), and accepts up to 10. Suggested moments:
-
-1. The title art with the logo (first impression)
-2. A big fight: the crowd round the dragon, a Breath, a crit
-3. The Evolve moment ("You evolved into ...")
-4. Choosing a form at Evolve
-5. A dungeon run with skill picks
-6. The Forge with a Perfect-roll reveal
-7. The egg choice screen
-8. The spirits circle or the jewel hoard
-
-A short caption at the top of each (for example "Evolve into a legend") usually helps. Claude can set up the frames from the web version.
+Ready to upload, in order: `docs/store-screenshots/01-title.jpg` to `08-hoard.jpg` (1290 x 2796, iPhone 6.9"). Taken from the web version with saves made by the timeline sim, captions added. Retake any whose screen changes before release.

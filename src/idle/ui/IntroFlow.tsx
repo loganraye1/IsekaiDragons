@@ -88,8 +88,8 @@ function Title({ onBegin, onSignIn }: { onBegin: () => void; onSignIn: () => voi
       <Animated.View style={[styles.titleWrap, { width: w, opacity: fade }]}>
         <View style={styles.logoBlock}>
           <Text style={styles.kicker}>A SOUL. AN EGG. A NEW WORLD.</Text>
-          <Text style={styles.logo}>Isekai</Text>
-          <Text style={[styles.logo, styles.logo2]}>Dragons</Text>
+          <Text style={styles.logo}>Reborn</Text>
+          <Text style={[styles.logo, styles.logo2]}>as a Dragon</Text>
         </View>
         <Animated.View style={{ alignSelf: "flex-start", marginBottom: 6, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] }}>
           <Kindle size={64} mood="happy" />
